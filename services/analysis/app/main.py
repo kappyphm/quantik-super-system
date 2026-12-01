@@ -23,7 +23,7 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.cache import AnalysisCache
@@ -186,6 +186,69 @@ def create_app(
             )
         return {"status": "ready", "service": "analysis", "checks": checks}
 
+
+    def _market_error(exc: MarketDataError) -> HTTPException:
+        status = 503 if exc.code in {"VNSTOCK_NOT_INSTALLED", "PROVIDER_COOLDOWN"} else 502
+        if exc.code == "NO_DATA":
+            status = 404
+        return HTTPException(status_code=status, detail={"code": exc.code, "detail": exc.detail})
+
+    @app.get("/api/v1/market/latest")
+    def market_latest(
+        symbols: str = Query(default=""),
+        account_id: str = Depends(require_account_id),
+    ):
+        """Latest close per symbol, fetched fresh and never persisted (FR-POR-01)."""
+        codes = []
+        for raw in symbols.split(","):
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                codes.append(_normalize_symbol(raw))
+            except ValueError:
+                raise HTTPException(status_code=422, detail={"code": "SYMBOL_INVALID", "symbol": raw})
+        codes = list(dict.fromkeys(codes))[:50]
+        if not codes:
+            raise HTTPException(status_code=422, detail={"code": "SYMBOLS_REQUIRED"})
+        quotes = []
+        errors = []
+        for code in codes:
+            try:
+                bars = app.state.fetch_bars(code)
+            except MarketDataError as exc:
+                errors.append({"symbol": code, "code": exc.code})
+                continue
+            last = bars[-1]
+            prev = bars[-2] if len(bars) > 1 else last
+            change = (last["close"] / prev["close"] - 1.0) if prev["close"] else 0.0
+            quotes.append({
+                "symbol": code,
+                "date": last["date"],
+                "close": last["close"],
+                "prev_close": prev["close"],
+                "change_pct": round(change * 100, 4),
+                "volume": last["volume"],
+            })
+        return {"quotes": quotes, "errors": errors}
+
+    @app.get("/api/v1/market/candles")
+    def market_candles(
+        symbol: str = Query(default=""),
+        limit: int = Query(default=252, ge=1, le=252),
+        account_id: str = Depends(require_account_id),
+    ):
+        """Daily candles for one symbol, fetched fresh and never persisted."""
+        try:
+            code = _normalize_symbol(symbol)
+        except ValueError:
+            raise HTTPException(status_code=422, detail={"code": "SYMBOL_INVALID", "symbol": symbol})
+        try:
+            bars = app.state.fetch_bars(code)
+        except MarketDataError as exc:
+            raise _market_error(exc)
+        return {"symbol": code, "candles": bars[-limit:]}
+
     @app.post("/api/v1/analyses", status_code=202)
     def create_analysis(
         body: AnalysisRequest,
@@ -223,6 +286,34 @@ def create_app(
             session.commit()
             session.refresh(job)
             return {**job_view(job), "cached": True, "queued": False}
+
+        # FR-ID-02: plan concurrent limit (active_limit). Cache hits above
+        # complete instantly and do not occupy a slot; a new or queued job
+        # does. Reject before creating the job and refund the quota that
+        # decision 0003 already consumed for this request.
+        active_limit = consumed.get("active_limit")
+        if isinstance(active_limit, int) and not isinstance(active_limit, bool):
+            active_jobs = session.scalar(
+                select(func.count())
+                .select_from(Job)
+                .where(
+                    Job.account_id == account_id,
+                    Job.status.in_(("PENDING", "RUNNING")),
+                )
+            ) or 0
+            if active_jobs >= active_limit:
+                try:
+                    identity.refund(account_id, QUOTA_KIND, quota_date)
+                except IdentityUnavailable:
+                    pass
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "code": "CONCURRENT_LIMIT_EXCEEDED",
+                        "active_limit": active_limit,
+                        "active": active_jobs,
+                    },
+                )
 
         lock_token = cache.acquire_lock(symbol)
         if lock_token is None:

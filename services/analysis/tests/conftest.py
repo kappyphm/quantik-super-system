@@ -78,8 +78,9 @@ class FakeCache:
 class FakeIdentity:
     """httpx MockTransport handler emulating the identity entitlement API."""
 
-    def __init__(self, limit: int = 5):
+    def __init__(self, limit: int = 5, active_limit: int | None = None):
         self.limit = limit
+        self.active_limit = active_limit
         self.used = 0
         self.calls: list[tuple[str, dict]] = []
 
@@ -101,17 +102,17 @@ class FakeIdentity:
                     },
                 )
             self.used += 1
-            return httpx.Response(
-                200,
-                json={
-                    "allowed": True,
-                    "remaining": self.limit - self.used,
-                    "limit": self.limit,
-                    "used": self.used,
-                    "date": QUOTA_DATE,
-                    "kind": body.get("kind"),
-                },
-            )
+            payload = {
+                "allowed": True,
+                "remaining": self.limit - self.used,
+                "limit": self.limit,
+                "used": self.used,
+                "date": QUOTA_DATE,
+                "kind": body.get("kind"),
+            }
+            if self.active_limit is not None:
+                payload["active_limit"] = self.active_limit
+            return httpx.Response(200, json=payload)
         if request.url.path.endswith("/internal/entitlements/refund"):
             refunded = self.used > 0
             if refunded:
@@ -183,6 +184,7 @@ def make_client(keypair):
     def _make(
         *,
         quota_limit: int = 5,
+        active_limit: int | None = None,
         fetch_bars_fn=None,
         cache=None,
         sync_jobs: bool = True,
@@ -198,7 +200,7 @@ def make_client(keypair):
         db = Database(settings)
         db.init()
         fake_cache = cache if cache is not None else FakeCache()
-        fake_identity = FakeIdentity(limit=quota_limit)
+        fake_identity = FakeIdentity(limit=quota_limit, active_limit=active_limit)
         identity = IdentityClient(
             settings, transport=httpx.MockTransport(fake_identity.handler)
         )
