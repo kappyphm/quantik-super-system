@@ -3,6 +3,7 @@
 ## Xác thực
 - POST /api/v1/admin/auth/login | /refresh | /logout; GET /api/v1/admin/me.
 - GET /api/v1/auth/google/start; GET /api/v1/auth/google/callback; POST /api/v1/auth/exchange; POST /api/v1/auth/demo/exchange; POST /api/v1/auth/refresh; POST /api/v1/auth/logout.
+- Callback Google: trình duyệt (Accept text/html) nhận 302 về trang web /login/callback với access_token, refresh_token, expires_in, refresh_expires_in, account_id trong URL fragment; lỗi đăng nhập chuyển về /login?error=<mã lỗi>. Client API (không có Accept text/html hoặc ?format=json) nhận JSON token như cũ.
 - GET /api/v1/me; PATCH /api/v1/me/profile; GET /api/v1/me/usage.
 Phiên: cookie httpOnly, SameSite strict, secure ở production; lỗi xác thực trả AuthError có mã.
 

@@ -6,13 +6,13 @@ import json
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
 import jwt as pyjwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -351,24 +351,47 @@ def google_fetch_userinfo(access_token: str) -> dict:
     return response.json()
 
 
+def _web_origin() -> str:
+    parsed = urlparse(settings.google_redirect_uri_value())
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}"
+    return "http://localhost:8080"
+
+
+def _wants_html(request: Request) -> bool:
+    if request.query_params.get("format") == "json":
+        return False
+    return "text/html" in request.headers.get("accept", "")
+
+
+def _google_error(request: Request, status: int, code: str):
+    if _wants_html(request):
+        return RedirectResponse(
+            f"{_web_origin()}/login?error={code}", status_code=302
+        )
+    if status in (400, 401):
+        raise HTTPException(status_code=status, detail={"code": code})
+    return JSONResponse(status_code=status, content={"code": code})
+
+
 @app.get("/api/v1/auth/google/callback")
-def google_callback(code: str = "", session: Session = Depends(get_session)):
+def google_callback(request: Request, code: str = "", session: Session = Depends(get_session)):
     ensure_initialized()
     if not settings.google_configured():
-        return JSONResponse(status_code=501, content={"code": "GOOGLE_NOT_CONFIGURED"})
+        return _google_error(request, 501, "GOOGLE_NOT_CONFIGURED")
     if not code:
-        raise HTTPException(status_code=400, detail={"code": "GOOGLE_CODE_MISSING"})
+        return _google_error(request, 400, "GOOGLE_CODE_MISSING")
     try:
         tokens = google_exchange_code(code)
         profile = google_fetch_userinfo(tokens.get("access_token", ""))
     except Exception:
-        return JSONResponse(status_code=502, content={"code": "GOOGLE_EXCHANGE_FAILED"})
+        return _google_error(request, 502, "GOOGLE_EXCHANGE_FAILED")
     google_sub = profile.get("sub")
     email = profile.get("email")
     if not google_sub or not email:
-        return JSONResponse(status_code=502, content={"code": "GOOGLE_PROFILE_INVALID"})
+        return _google_error(request, 502, "GOOGLE_PROFILE_INVALID")
     if profile.get("email_verified") is False:
-        raise HTTPException(status_code=401, detail={"code": "GOOGLE_EMAIL_UNVERIFIED"})
+        return _google_error(request, 401, "GOOGLE_EMAIL_UNVERIFIED")
     account = session.scalar(select(Account).where(Account.google_sub == google_sub))
     if account is None:
         account = session.scalar(select(Account).where(Account.email == email))
@@ -388,7 +411,21 @@ def google_callback(code: str = "", session: Session = Depends(get_session)):
             account.display_name = profile.get("name")
     session.commit()
     session.refresh(account)
-    return token_response(session, account)
+    payload = token_response(session, account)
+    if _wants_html(request):
+        fragment = urlencode(
+            {
+                "access_token": payload["access_token"],
+                "refresh_token": payload["refresh_token"],
+                "expires_in": payload["expires_in"],
+                "refresh_expires_in": payload["refresh_expires_in"],
+                "account_id": payload["account"]["id"],
+            }
+        )
+        return RedirectResponse(
+            f"{_web_origin()}/login/callback#{fragment}", status_code=302
+        )
+    return payload
 
 
 class RefreshRequest(BaseModel):
