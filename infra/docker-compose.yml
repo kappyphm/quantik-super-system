@@ -1,0 +1,68 @@
+services:
+  identity-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - identity-db:/var/lib/postgresql/data
+  screening-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: screening
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - screening-db:/var/lib/postgresql/data
+  analysis-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: analysis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - analysis-db:/var/lib/postgresql/data
+  redis:
+    image: redis:7
+  identity:
+    build: ../services/identity
+    environment:
+      QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@identity-db:5432/identity
+      QUANTIK_INTERNAL_TOKEN: ${QUANTIK_INTERNAL_TOKEN}
+    depends_on:
+      - identity-db
+  screening:
+    build: ../services/screening
+    environment:
+      QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@screening-db:5432/screening
+      QUANTIK_INTERNAL_TOKEN: ${QUANTIK_INTERNAL_TOKEN}
+    depends_on:
+      - screening-db
+  analysis:
+    build: ../services/analysis
+    environment:
+      QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@analysis-db:5432/analysis
+      QUANTIK_INTERNAL_TOKEN: ${QUANTIK_INTERNAL_TOKEN}
+      QUANTIK_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - analysis-db
+      - redis
+  web:
+    build: ../apps/web
+    depends_on:
+      - identity
+      - screening
+      - analysis
+  gateway:
+    image: nginx:stable
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web
+      - identity
+      - screening
+      - analysis
+volumes:
+  identity-db:
+  screening-db:
+  analysis-db:
