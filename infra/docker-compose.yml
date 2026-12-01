@@ -42,9 +42,9 @@ services:
       PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
       PAYOS_API_KEY: ${PAYOS_API_KEY:-}
       PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
-      VNSTOCK_API_KEY: 
-      DNSE_API_KEY: 
-      DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
+      VNSTOCK_API_KEY: ${VNSTOCK_API_KEY:-}
+      DNSE_API_KEY: ${DNSE_API_KEY:-}
+      DNSE_API_SECRET: ${DNSE_API_SECRET:-}
     depends_on:
       - identity-db
   screening:
@@ -61,9 +61,9 @@ services:
       QUANTIK_INTERNAL_TOKEN: 
       HOME: /root
       QUANTIK_JWT_PUBLIC_KEY_PATH: /run/secrets/jwt-public.pem
-      VNSTOCK_API_KEY: 
-      DNSE_API_KEY: 
-      DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
+      VNSTOCK_API_KEY: ${VNSTOCK_API_KEY:-}
+      DNSE_API_KEY: ${DNSE_API_KEY:-}
+      DNSE_API_SECRET: ${DNSE_API_SECRET:-}
     depends_on:
       - screening-db
   analysis:
@@ -80,9 +80,9 @@ services:
       HOME: /root
       QUANTIK_IDENTITY_URL: http://identity:8000
       QUANTIK_JWT_PUBLIC_KEY_PATH: /run/secrets/jwt-public.pem
-      VNSTOCK_API_KEY: 
-      DNSE_API_KEY: 
-      DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
+      VNSTOCK_API_KEY: ${VNSTOCK_API_KEY:-}
+      DNSE_API_KEY: ${DNSE_API_KEY:-}
+      DNSE_API_SECRET: ${DNSE_API_SECRET:-}
       QUANTIK_REDIS_URL: redis://redis:6379/0
     depends_on:
       - analysis-db
