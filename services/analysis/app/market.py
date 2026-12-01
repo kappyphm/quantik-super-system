@@ -13,11 +13,15 @@ environment per screening-spec) only requires installing it; the
 adapter below already speaks the Vnstock().stock().quote.history API.
 """
 
+import logging
 import threading
 import time
 from datetime import date, timedelta
 
 LOOKBACK_DAYS = 252
+MAX_RETRIES = 2
+
+logger = logging.getLogger(__name__)
 
 
 class MarketDataError(Exception):
@@ -94,30 +98,52 @@ def _normalize_rows(rows) -> list[dict]:
     return bars[-LOOKBACK_DAYS:]
 
 
+def _fetch_frame(vnstock, symbol: str, start: date, end: date):
+    vnstock.sources.use("DNSE")
+    limit = min(20000, (end - start).days + 1)
+    if symbol.upper() == "VNINDEX":
+        return vnstock.Market().index(symbol).ohlcv(
+            start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
+    return vnstock.Market().equity(symbol).ohlcv(
+        start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
+
+
 def fetch_bars(symbol: str) -> list[dict]:
-    """Fetch up to 252 fresh daily bars for one symbol (in memory only)."""
+    """Fetch up to 252 fresh daily bars for one symbol (in memory only).
+
+    Non-auth provider errors retry up to MAX_RETRIES times with
+    exponential backoff. Auth errors fail immediately with a 300s
+    cooldown; the 60s cooldown trips only after retries are exhausted.
+    """
     vnstock = _import_vnstock()
-    _limiter.acquire()
     end = date.today()
     start = end - timedelta(days=LOOKBACK_DAYS * 2)
-    try:
-        vnstock.sources.use("DNSE")
-        limit = min(20000, (end - start).days + 1)
-        if symbol.upper() == "VNINDEX":
-            frame = vnstock.Market().index(symbol).ohlcv(
-                start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
-        else:
-            frame = vnstock.Market().equity(symbol).ohlcv(
-                start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
-    except MarketDataError:
-        raise
-    except Exception as exc:
-        message = str(exc)
-        if "VNSTOCK_AUTH" in message or "auth" in message.lower():
-            _limiter.cooldown(300)
-            raise MarketDataError("VNSTOCK_AUTH_FAILED", message) from exc
-        _limiter.cooldown(60)
-        raise MarketDataError("PROVIDER_ERROR", message) from exc
+    frame = None
+    attempt = 0
+    while True:
+        _limiter.acquire()
+        try:
+            frame = _fetch_frame(vnstock, symbol, start, end)
+            break
+        except MarketDataError:
+            raise
+        except Exception as exc:
+            message = str(exc)
+            if "VNSTOCK_AUTH" in message or "auth" in message.lower():
+                _limiter.cooldown(300)
+                raise MarketDataError("VNSTOCK_AUTH_FAILED", message) from exc
+            if attempt < MAX_RETRIES:
+                logger.warning(
+                    "provider fetch failed symbol=%s attempt=%d error=%s",
+                    symbol,
+                    attempt + 1,
+                    message,
+                )
+                time.sleep(float(2**attempt))
+                attempt += 1
+                continue
+            _limiter.cooldown(60)
+            raise MarketDataError("PROVIDER_ERROR", message) from exc
     bars = _normalize_rows(frame)
     if not bars:
         raise MarketDataError("NO_DATA", f"no bars returned for {symbol}")

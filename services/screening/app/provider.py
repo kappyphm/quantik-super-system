@@ -126,17 +126,31 @@ class VnstockProvider:
         return vnstock
 
     def _call(self, fn, *args, **kwargs):
-        self._reserve()
-        try:
-            return fn(*args, **kwargs)
-        except RetryableProviderError:
-            raise
-        except Exception as exc:
-            if _is_auth_error(exc):
-                self._trip_cooldown("VNSTOCK_AUTH_ERROR", AUTH_COOLDOWN_SECONDS)
-                raise RetryableProviderError("VNSTOCK_AUTH_ERROR", str(exc), AUTH_COOLDOWN_SECONDS) from exc
-            self._trip_cooldown("VNSTOCK_PROVIDER_ERROR", ERROR_COOLDOWN_SECONDS)
-            raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", str(exc), ERROR_COOLDOWN_SECONDS) from exc
+        """Call provider with bounded retries.
+
+        Non-auth errors retry up to provider_max_retries times with
+        exponential backoff (1s, 2s, ...). Auth errors never retry and
+        trip the 300s cooldown immediately. The 60s error cooldown trips
+        only after retries are exhausted.
+        """
+        max_retries = max(int(getattr(self.settings, "provider_max_retries", 2)), 0)
+        attempt = 0
+        while True:
+            self._reserve()
+            try:
+                return fn(*args, **kwargs)
+            except RetryableProviderError:
+                raise
+            except Exception as exc:
+                if _is_auth_error(exc):
+                    self._trip_cooldown("VNSTOCK_AUTH_ERROR", AUTH_COOLDOWN_SECONDS)
+                    raise RetryableProviderError("VNSTOCK_AUTH_ERROR", str(exc), AUTH_COOLDOWN_SECONDS) from exc
+                if attempt < max_retries:
+                    self._sleeper(float(2**attempt))
+                    attempt += 1
+                    continue
+                self._trip_cooldown("VNSTOCK_PROVIDER_ERROR", ERROR_COOLDOWN_SECONDS)
+                raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", str(exc), ERROR_COOLDOWN_SECONDS) from exc
 
     # -- public API ----------------------------------------------------------
     def _market(self):
