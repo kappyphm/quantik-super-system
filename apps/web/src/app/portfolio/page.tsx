@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AppShell,
   ErrorNotice,
+  PageHeading,
+  Panel,
   redirectIfAuthError,
   LoginRequired,
   useRequireAuth,
@@ -15,25 +17,16 @@ import {
   errorMessage,
   getMarketCandles,
   getMarketLatest,
-  getMe,
   getPortfolio,
-  listOrders,
   putPortfolio,
   type MarketCandle,
   type MarketQuote,
-  type MeResponse,
-  type Order,
   type PortfolioPosition,
 } from "@/lib/api";
-import { formatDate, formatDateTime, formatVnd, orderStatusLabel } from "@/lib/format";
+import { formatDate, formatVnd } from "@/lib/format";
 
 // Provider quotes VN equity prices in thousand VND; portfolio cost basis is VND.
 const PRICE_TO_VND = 1000;
-
-const USAGE_LABELS: Record<string, string> = {
-  analysis: "Phân tích",
-  screening: "Quét lọc",
-};
 
 interface ValuePoint {
   date: string;
@@ -103,11 +96,14 @@ function formatPct(value: number): string {
   return `${sign}${value.toFixed(2)}%`;
 }
 
+function pnlClass(value: number | null): string {
+  if (value === null || value === 0) return "";
+  return value > 0 ? "text-[var(--positive)]" : "text-[var(--negative)]";
+}
+
 export default function PortfolioPage() {
   const router = useRouter();
   const ready = useRequireAuth();
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [orders, setOrders] = useState<Order[] | null>(null);
   const [positions, setPositions] = useState<PortfolioPosition[] | null>(null);
   const [totalCostBasis, setTotalCostBasis] = useState(0);
   const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({});
@@ -117,6 +113,7 @@ export default function PortfolioPage() {
   const [symbol, setSymbol] = useState("");
   const [quantity, setQuantity] = useState("");
   const [avgCost, setAvgCost] = useState("");
+  const [editingSymbol, setEditingSymbol] = useState<string | null>(null);
   const [simSymbol, setSimSymbol] = useState("");
   const [simAction, setSimAction] = useState<"buy" | "sell">("buy");
   const [simQuantity, setSimQuantity] = useState("");
@@ -126,11 +123,9 @@ export default function PortfolioPage() {
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    Promise.all([getMe(), listOrders(), getPortfolio()])
-      .then(([meResponse, ordersResponse, portfolioResponse]) => {
+    getPortfolio()
+      .then((portfolioResponse) => {
         if (cancelled) return;
-        setMe(meResponse);
-        setOrders(ordersResponse.orders);
         setPositions(portfolioResponse.positions);
         setTotalCostBasis(portfolioResponse.total_cost_basis_vnd);
       })
@@ -180,7 +175,7 @@ export default function PortfolioPage() {
     };
   }, [positions]);
 
-  const loading = (me === null || orders === null || positions === null) && !error;
+  const loading = positions === null && !error;
 
   const valued = useMemo(() => {
     if (positions === null) return [];
@@ -257,7 +252,22 @@ export default function PortfolioPage() {
     };
   }, [simSymbol, simQuantity, simAction, positions, quotes, totalCurrentValue]);
 
-  async function handleAddPosition(event: React.FormEvent) {
+  function startEdit(position: PortfolioPosition) {
+    setEditingSymbol(position.symbol);
+    setSymbol(position.symbol);
+    setQuantity(String(position.quantity));
+    setAvgCost(String(position.avg_cost_vnd));
+    setError(null);
+  }
+
+  function cancelEdit() {
+    setEditingSymbol(null);
+    setSymbol("");
+    setQuantity("");
+    setAvgCost("");
+  }
+
+  async function handleSavePosition(event: React.FormEvent) {
     event.preventDefault();
     if (positions === null) return;
     const qty = Number.parseInt(quantity, 10);
@@ -284,9 +294,7 @@ export default function PortfolioPage() {
       const response = await putPortfolio(next);
       setPositions(response.positions);
       setTotalCostBasis(response.total_cost_basis_vnd);
-      setSymbol("");
-      setQuantity("");
-      setAvgCost("");
+      cancelEdit();
     } catch (err: unknown) {
       if (!redirectIfAuthError(err, router)) {
         setError(errorMessage(err));
@@ -303,6 +311,7 @@ export default function PortfolioPage() {
       const response = await deletePortfolioPosition(code);
       setPositions(response.positions);
       setTotalCostBasis(response.total_cost_basis_vnd);
+      if (editingSymbol === code) cancelEdit();
     } catch (err: unknown) {
       if (!redirectIfAuthError(err, router)) {
         setError(errorMessage(err));
@@ -322,317 +331,256 @@ export default function PortfolioPage() {
 
   return (
     <AppShell title="Danh mục">
-      <div className="flex flex-col gap-8">
+      <p className="eyebrow">QUANTIK / PORTFOLIO LAB</p>
+      <PageHeading
+        title="Portfolio Intelligence"
+        description="Hiểu nguồn rủi ro. Kiểm chứng kịch bản. Chủ động với danh mục."
+      />
+      <div className="flex flex-col gap-6">
         {error ? <ErrorNotice message={error} /> : null}
         {loading ? <p>Đang tải...</p> : null}
 
-        {me ? (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Tài khoản</h2>
-            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-              <div className="flex gap-2">
-                <dt className="font-medium">Email:</dt>
-                <dd>{me.account.email ?? "-"}</dd>
-              </div>
-              <div className="flex gap-2">
-                <dt className="font-medium">Tên hiển thị:</dt>
-                <dd>{me.account.display_name ?? "-"}</dd>
-              </div>
-              <div className="flex gap-2">
-                <dt className="font-medium">Gói hiện tại:</dt>
-                <dd>{me.plan.name}</dd>
-              </div>
-              <div className="flex gap-2">
-                <dt className="font-medium">Hiệu lực:</dt>
-                <dd>
-                  {me.subscription
-                    ? `Đến ${formatDate(me.subscription.valid_until)}`
-                    : "Không có gói trả phí đang hiệu lực"}
-                </dd>
-              </div>
-              {Object.entries(me.usage).map(([kind, usage]) => (
-                <div key={kind} className="flex gap-2">
-                  <dt className="font-medium">
-                    {USAGE_LABELS[kind] ?? kind} còn lại hôm nay:
-                  </dt>
-                  <dd>
-                    {usage.remaining}/{usage.limit}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+        {positions !== null && positions.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <section className="panel p-5">
+              <p className="text-sm text-[var(--muted)]">Tổng vốn đã bỏ</p>
+              <p className="mt-1 text-2xl font-semibold">{formatVnd(totalCostBasis)}</p>
+            </section>
+            <section className="panel p-5">
+              <p className="text-sm text-[var(--muted)]">Giá trị hiện tại</p>
+              <p className="mt-1 text-2xl font-semibold">
+                {hasQuotes ? formatVnd(Math.round(totalCurrentValue)) : "-"}
+              </p>
+            </section>
+            <section className="panel p-5">
+              <p className="text-sm text-[var(--muted)]">Lãi/lỗ chưa thực hiện</p>
+              <p className={`mt-1 text-2xl font-semibold ${pnlClass(hasQuotes ? totalPnl : null)}`}>
+                {hasQuotes
+                  ? `${formatVnd(Math.round(totalPnl))} (${formatPct(totalPnlPct)})`
+                  : "-"}
+              </p>
+            </section>
+          </div>
         ) : null}
 
         {positions !== null ? (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Vị thế nắm giữ</h2>
-            {positions.length === 0 ? (
-              <p>Chưa có vị thế nào. Thêm mã bạn đang nắm giữ ở biểu mẫu bên dưới.</p>
-            ) : (
-              <>
-                {marketLoading ? <p className="text-sm">Đang lấy giá thị trường...</p> : null}
-                {quoteErrors.length > 0 ? (
-                  <p className="text-sm">
-                    Chưa lấy được giá cho: {quoteErrors.join(", ")}.
-                  </p>
-                ) : null}
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-sm">
-                    <thead>
-                      <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                        <th className="px-2 py-2 font-medium">Mã</th>
-                        <th className="px-2 py-2 font-medium">Số lượng</th>
-                        <th className="px-2 py-2 font-medium">Giá vốn TB</th>
-                        <th className="px-2 py-2 font-medium">Giá hiện tại</th>
-                        <th className="px-2 py-2 font-medium">Giá trị hiện tại</th>
-                        <th className="px-2 py-2 font-medium">Lãi/lỗ</th>
-                        <th className="px-2 py-2 font-medium">Tỷ trọng</th>
-                        <th className="px-2 py-2 font-medium">Ghi chú</th>
-                        <th className="px-2 py-2 font-medium"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {valued.map(({ position, quote, currentValue, pnl, pnlPct }) => (
-                        <tr
-                          key={position.id}
-                          className="border-b border-zinc-200 dark:border-zinc-800"
-                        >
-                          <td className="px-2 py-2 font-medium">
-                            <Link href={`/analysis?symbol=${position.symbol}`} className="hover:underline">
-                              {position.symbol}
-                            </Link>
-                          </td>
-                          <td className="px-2 py-2">{position.quantity.toLocaleString("vi-VN")}</td>
-                          <td className="px-2 py-2">{formatVnd(position.avg_cost_vnd)}</td>
-                          <td className="px-2 py-2">
-                            {quote ? (
-                              <>
-                                {formatVnd(Math.round(quote.close * PRICE_TO_VND))}
-                                <span className="block text-xs">
-                                  {formatPct(quote.change_pct)} ({formatDate(quote.date)})
-                                </span>
-                              </>
-                            ) : (
-                              "-"
-                            )}
-                          </td>
-                          <td className="px-2 py-2">
-                            {currentValue !== null ? formatVnd(Math.round(currentValue)) : "-"}
-                          </td>
-                          <td className="px-2 py-2">
-                            {pnl !== null ? (
-                              <>
-                                {formatVnd(Math.round(pnl))}
-                                {pnlPct !== null ? (
-                                  <span className="block text-xs">{formatPct(pnlPct)}</span>
-                                ) : null}
-                              </>
-                            ) : (
-                              "-"
-                            )}
-                          </td>
-                          <td className="px-2 py-2">
-                            {currentValue !== null && totalCurrentValue > 0
-                              ? `${((currentValue / totalCurrentValue) * 100).toFixed(1)}%`
-                              : "-"}
-                          </td>
-                          <td className="px-2 py-2">{position.note ?? "-"}</td>
-                          <td className="px-2 py-2">
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => handleRemovePosition(position.symbol)}
-                              className="hover:underline disabled:opacity-50"
-                            >
-                              Xoá
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-sm">
-                  Tổng vốn đã bỏ: <span className="font-semibold">{formatVnd(totalCostBasis)}</span>
-                  {hasQuotes ? (
-                    <>
-                      {" · "}Giá trị hiện tại:{" "}
-                      <span className="font-semibold">{formatVnd(Math.round(totalCurrentValue))}</span>
-                      {" · "}Lãi/lỗ chưa thực hiện:{" "}
-                      <span className="font-semibold">
-                        {formatVnd(Math.round(totalPnl))} ({formatPct(totalPnlPct)})
-                      </span>
-                    </>
+          <Panel title="Vị thế nắm giữ">
+            <div className="flex flex-col gap-4 p-5">
+              {positions.length === 0 ? (
+                <p>Chưa có vị thế nào. Thêm mã bạn đang nắm giữ ở biểu mẫu bên dưới.</p>
+              ) : (
+                <>
+                  {marketLoading ? <p className="text-sm">Đang lấy giá thị trường...</p> : null}
+                  {quoteErrors.length > 0 ? (
+                    <p className="text-sm">Chưa lấy được giá cho: {quoteErrors.join(", ")}.</p>
                   ) : null}
-                </p>
-              </>
-            )}
-            <form onSubmit={handleAddPosition} className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-sm">
-                Mã cổ phiếu
-                <input
-                  value={symbol}
-                  onChange={(event) => setSymbol(event.target.value)}
-                  placeholder="FPT"
-                  className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 uppercase dark:border-zinc-700"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Số lượng
-                <input
-                  value={quantity}
-                  onChange={(event) => setQuantity(event.target.value)}
-                  inputMode="numeric"
-                  placeholder="100"
-                  className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Giá vốn trung bình (VND)
-                <input
-                  value={avgCost}
-                  onChange={(event) => setAvgCost(event.target.value)}
-                  inputMode="numeric"
-                  placeholder="120000"
-                  className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-                />
-              </label>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-              >
-                {saving ? "Đang lưu..." : "Thêm vị thế"}
-              </button>
-            </form>
-          </section>
+                  <div className="overflow-x-auto">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Mã</th>
+                          <th>Số lượng</th>
+                          <th>Giá vốn TB</th>
+                          <th>Giá hiện tại</th>
+                          <th>Giá trị hiện tại</th>
+                          <th>Lãi/lỗ</th>
+                          <th>Tỷ trọng</th>
+                          <th>Ghi chú</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {valued.map(({ position, quote, currentValue, pnl, pnlPct }) => (
+                          <tr key={position.id}>
+                            <td className="font-medium">
+                              <Link
+                                href={`/analysis?symbol=${position.symbol}`}
+                                className="text-link"
+                              >
+                                {position.symbol}
+                              </Link>
+                            </td>
+                            <td>{position.quantity.toLocaleString("vi-VN")}</td>
+                            <td>{formatVnd(position.avg_cost_vnd)}</td>
+                            <td>
+                              {quote ? (
+                                <>
+                                  {formatVnd(Math.round(quote.close * PRICE_TO_VND))}
+                                  <span className={`block text-xs ${pnlClass(quote.change_pct)}`}>
+                                    {formatPct(quote.change_pct)} ({formatDate(quote.date)})
+                                  </span>
+                                </>
+                              ) : (
+                                "-"
+                              )}
+                            </td>
+                            <td>
+                              {currentValue !== null ? formatVnd(Math.round(currentValue)) : "-"}
+                            </td>
+                            <td className={pnlClass(pnl)}>
+                              {pnl !== null ? (
+                                <>
+                                  {formatVnd(Math.round(pnl))}
+                                  {pnlPct !== null ? (
+                                    <span className="block text-xs">{formatPct(pnlPct)}</span>
+                                  ) : null}
+                                </>
+                              ) : (
+                                "-"
+                              )}
+                            </td>
+                            <td>
+                              {currentValue !== null && totalCurrentValue > 0
+                                ? `${((currentValue / totalCurrentValue) * 100).toFixed(1)}%`
+                                : "-"}
+                            </td>
+                            <td>{position.note ?? "-"}</td>
+                            <td>
+                              <div className="flex gap-3">
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => startEdit(position)}
+                                  className="text-link disabled:opacity-50"
+                                >
+                                  Sửa
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => handleRemovePosition(position.symbol)}
+                                  className="text-link disabled:opacity-50"
+                                >
+                                  Xoá
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+              <form onSubmit={handleSavePosition} className="flex flex-wrap items-end gap-3">
+                <label className="field">
+                  Mã cổ phiếu
+                  <input
+                    value={symbol}
+                    onChange={(event) => setSymbol(event.target.value)}
+                    placeholder="FPT"
+                    disabled={editingSymbol !== null}
+                    className="uppercase"
+                  />
+                </label>
+                <label className="field">
+                  Số lượng
+                  <input
+                    value={quantity}
+                    onChange={(event) => setQuantity(event.target.value)}
+                    inputMode="numeric"
+                    placeholder="100"
+                  />
+                </label>
+                <label className="field">
+                  Giá vốn trung bình (VND)
+                  <input
+                    value={avgCost}
+                    onChange={(event) => setAvgCost(event.target.value)}
+                    inputMode="numeric"
+                    placeholder="120000"
+                  />
+                </label>
+                <button type="submit" disabled={saving} className="btn-primary">
+                  {saving ? "Đang lưu..." : editingSymbol ? "Lưu vị thế" : "Thêm vị thế"}
+                </button>
+                {editingSymbol ? (
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="btn-secondary"
+                  >
+                    Huỷ sửa
+                  </button>
+                ) : null}
+              </form>
+            </div>
+          </Panel>
         ) : null}
 
         {positions !== null && positions.length > 0 ? (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Mô phỏng danh mục</h2>
-            {chart ? (
-              <>
-                <svg
-                  viewBox={`0 0 ${chart.width} ${chart.height}`}
-                  className="w-full max-w-2xl text-emerald-600 dark:text-emerald-400"
-                  role="img"
-                  aria-label="Đường giá trị danh mục theo phiên"
-                >
-                  <polyline
-                    points={chart.points}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
+          <Panel title="Mô phỏng danh mục">
+            <div className="flex flex-col gap-4 p-5">
+              {chart ? (
+                <>
+                  <svg
+                    viewBox={`0 0 ${chart.width} ${chart.height}`}
+                    className="w-full max-w-2xl text-[var(--positive)]"
+                    role="img"
+                    aria-label="Đường giá trị danh mục theo phiên"
+                  >
+                    <polyline
+                      points={chart.points}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+                  {stats ? (
+                    <p className="text-sm">
+                      {stats.sessions} phiên · Thay đổi kỳ: {formatPct(stats.periodReturnPct)} ·
+                      Sụt giảm tối đa: {stats.maxDrawdownPct.toFixed(2)}%
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="text-sm">Đang tải dữ liệu nến để dựng đường giá trị...</p>
+              )}
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="field">
+                  Mã
+                  <input
+                    value={simSymbol}
+                    onChange={(event) => setSimSymbol(event.target.value)}
+                    placeholder="FPT"
+                    className="uppercase"
                   />
-                </svg>
-                {stats ? (
-                  <p className="text-sm">
-                    {stats.sessions} phiên · Thay đổi kỳ: {formatPct(stats.periodReturnPct)} ·
-                    Sụt giảm tối đa: {stats.maxDrawdownPct.toFixed(2)}%
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className="text-sm">Đang tải dữ liệu nến để dựng đường giá trị...</p>
-            )}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-sm">
-                Mã
-                <input
-                  value={simSymbol}
-                  onChange={(event) => setSimSymbol(event.target.value)}
-                  placeholder="FPT"
-                  className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 uppercase dark:border-zinc-700"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Thao tác
-                <select
-                  value={simAction}
-                  onChange={(event) => setSimAction(event.target.value as "buy" | "sell")}
-                  className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-                >
-                  <option value="buy">Mua thêm</option>
-                  <option value="sell">Bán bớt</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Số lượng
-                <input
-                  value={simQuantity}
-                  onChange={(event) => setSimQuantity(event.target.value)}
-                  inputMode="numeric"
-                  placeholder="100"
-                  className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-                />
-              </label>
-            </div>
-            {simulation && "error" in simulation ? (
-              <p className="text-sm">{simulation.error}</p>
-            ) : simulation ? (
-              <p className="text-sm">
-                {simulation.code} tại {formatVnd(Math.round(simulation.price))}:{" "}
-                {simulation.currentQty.toLocaleString("vi-VN")} →{" "}
-                {simulation.nextQty.toLocaleString("vi-VN")} cổ phiếu, giá vốn TB mới{" "}
-                {formatVnd(simulation.nextAvgCost)}, giá trị vị thế{" "}
-                {formatVnd(Math.round(simulation.nextValue))} ({simulation.nextWeightPct.toFixed(1)}%
-                danh mục), tổng giá trị danh mục {formatVnd(Math.round(simulation.nextTotalValue))}.
-                Kết quả chỉ để tham khảo, không được lưu.
-              </p>
-            ) : null}
-          </section>
-        ) : null}
-
-        {orders !== null ? (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Đơn hàng</h2>
-            {orders.length === 0 ? (
-              <p>Chưa có đơn hàng nào.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                      <th className="px-2 py-2 font-medium">Mã tham chiếu</th>
-                      <th className="px-2 py-2 font-medium">Gói</th>
-                      <th className="px-2 py-2 font-medium">Số tiền</th>
-                      <th className="px-2 py-2 font-medium">Trạng thái</th>
-                      <th className="px-2 py-2 font-medium">Ngày tạo</th>
-                      <th className="px-2 py-2 font-medium"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.map((order) => (
-                      <tr
-                        key={order.id}
-                        className="border-b border-zinc-200 dark:border-zinc-800"
-                      >
-                        <td className="px-2 py-2">{order.reference_code}</td>
-                        <td className="px-2 py-2">{order.plan_code}</td>
-                        <td className="px-2 py-2">{formatVnd(order.amount_vnd)}</td>
-                        <td className="px-2 py-2">
-                          {orderStatusLabel(order.status)}
-                        </td>
-                        <td className="px-2 py-2">
-                          {formatDateTime(order.created_at)}
-                        </td>
-                        <td className="px-2 py-2">
-                          <Link
-                            href={`/orders/${order.id}`}
-                            className="hover:underline"
-                          >
-                            Chi tiết
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                </label>
+                <label className="field">
+                  Thao tác
+                  <select
+                    value={simAction}
+                    onChange={(event) => setSimAction(event.target.value as "buy" | "sell")}
+                  >
+                    <option value="buy">Mua thêm</option>
+                    <option value="sell">Bán bớt</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Số lượng
+                  <input
+                    value={simQuantity}
+                    onChange={(event) => setSimQuantity(event.target.value)}
+                    inputMode="numeric"
+                    placeholder="100"
+                  />
+                </label>
               </div>
-            )}
-          </section>
+              {simulation && "error" in simulation ? (
+                <p className="text-sm">{simulation.error}</p>
+              ) : simulation ? (
+                <p className="text-sm">
+                  {simulation.code} tại {formatVnd(Math.round(simulation.price))}:{" "}
+                  {simulation.currentQty.toLocaleString("vi-VN")} →{" "}
+                  {simulation.nextQty.toLocaleString("vi-VN")} cổ phiếu, giá vốn TB mới{" "}
+                  {formatVnd(simulation.nextAvgCost)}, giá trị vị thế{" "}
+                  {formatVnd(Math.round(simulation.nextValue))} ({simulation.nextWeightPct.toFixed(1)}%
+                  danh mục), tổng giá trị danh mục {formatVnd(Math.round(simulation.nextTotalValue))}.
+                  Kết quả chỉ để tham khảo, không được lưu.
+                </p>
+              ) : null}
+            </div>
+          </Panel>
         ) : null}
       </div>
     </AppShell>
