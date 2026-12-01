@@ -27,3 +27,13 @@
 2. Kiểm tra hoạt động và kiểm tra conflict trên branch.
 3. Sạch conflict và chạy được mới đẩy merge.
 4. Không push trực tiếp vào main, không force push vào main.
+
+## Giới hạn scope và WIP (Khánh chốt 2026-12-01)
+- Luôn giới hạn scope công việc: đang làm việc nào chỉ làm việc đó, không nhảy sang việc khác.
+- Luôn giữ WIP thấp: mỗi AI chỉ giữ 1 việc đang làm tại một thời điểm.
+
+## Mô hình nhánh và release (Khánh chốt 2026-12-01)
+- PR vào main thường là PR release: khối lượng code ở mức trung bình cao, không quá lớn cũng không quá nhỏ. Không tạo PR vào main cho thay đổi vụn vặt như sửa 1 comment.
+- Nhánh tính năng lớn tách thành các nhánh con theo hoạt động; nhánh fix và hotfix riêng.
+- Quy trình riêng cho từng loại: release, dev, fix, hotfix. Không làm kiểu tách nhánh, code, commit rồi đẩy PR thẳng vào main, như vậy không khác push thẳng vào main.
+- Nhánh con merge vào nhánh tính năng; nhánh tính năng hoàn chỉnh mới mở PR release vào main.
