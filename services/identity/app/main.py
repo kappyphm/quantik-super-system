@@ -132,6 +132,32 @@ def quota_limit(plan: Plan, kind: str) -> int:
     return plan.analysis_quota if kind == "analysis" else plan.screening_quota
 
 
+def feature_enabled(plan: Plan, kind: str) -> bool:
+    """Plan feature gate (FR-ID-02): features {screening, analysis}.
+
+    A kind is allowed unless the plan explicitly disables it, so plans
+    seeded before a feature key existed keep working.
+    """
+    features = plan.features or {}
+    return features.get(kind, True) is not False
+
+
+def feature_denied(plan: Plan, kind: str, date: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=403,
+        content={
+            "allowed": False,
+            "code": "FEATURE_NOT_INCLUDED",
+            "remaining": 0,
+            "limit": 0,
+            "used": 0,
+            "date": date,
+            "kind": kind,
+            "active_limit": plan.active_limit,
+        },
+    )
+
+
 def get_bucket(session: Session, account_id: str, kind: str, date: str) -> QuotaBucket:
     bucket = session.scalar(
         select(QuotaBucket).where(
@@ -555,8 +581,10 @@ def consume(
     if account is None:
         raise HTTPException(status_code=404, detail={"code": "ACCOUNT_NOT_FOUND"})
     plan = effective_plan(session, account.id)
-    limit = quota_limit(plan, body.kind)
     today = vn_today()
+    if not feature_enabled(plan, body.kind):
+        return feature_denied(plan, body.kind, today)
+    limit = quota_limit(plan, body.kind)
     bucket = get_bucket(session, account.id, body.kind, today)
     if bucket.used >= limit:
         return JSONResponse(
@@ -569,6 +597,7 @@ def consume(
                 "used": bucket.used,
                 "date": today,
                 "kind": body.kind,
+                "active_limit": plan.active_limit,
             },
         )
     bucket.used += 1
@@ -589,6 +618,7 @@ def consume(
         "used": bucket.used,
         "date": today,
         "kind": body.kind,
+        "active_limit": plan.active_limit,
     }
 
 
@@ -646,8 +676,10 @@ def quota_check(
     if account is None:
         raise HTTPException(status_code=404, detail={"code": "ACCOUNT_NOT_FOUND"})
     plan = effective_plan(session, account.id)
-    limit = quota_limit(plan, body.kind)
     today = vn_today()
+    if not feature_enabled(plan, body.kind):
+        return feature_denied(plan, body.kind, today)
+    limit = quota_limit(plan, body.kind)
     bucket = session.scalar(
         select(QuotaBucket).where(
             QuotaBucket.account_id == account.id,
@@ -664,6 +696,7 @@ def quota_check(
         "limit": limit,
         "used": used,
         "date": today,
+        "active_limit": plan.active_limit,
     }
 
 

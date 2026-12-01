@@ -23,7 +23,7 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.cache import AnalysisCache
@@ -223,6 +223,34 @@ def create_app(
             session.commit()
             session.refresh(job)
             return {**job_view(job), "cached": True, "queued": False}
+
+        # FR-ID-02: plan concurrent limit (active_limit). Cache hits above
+        # complete instantly and do not occupy a slot; a new or queued job
+        # does. Reject before creating the job and refund the quota that
+        # decision 0003 already consumed for this request.
+        active_limit = consumed.get("active_limit")
+        if isinstance(active_limit, int) and not isinstance(active_limit, bool):
+            active_jobs = session.scalar(
+                select(func.count())
+                .select_from(Job)
+                .where(
+                    Job.account_id == account_id,
+                    Job.status.in_(("PENDING", "RUNNING")),
+                )
+            ) or 0
+            if active_jobs >= active_limit:
+                try:
+                    identity.refund(account_id, QUOTA_KIND, quota_date)
+                except IdentityUnavailable:
+                    pass
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "code": "CONCURRENT_LIMIT_EXCEEDED",
+                        "active_limit": active_limit,
+                        "active": active_jobs,
+                    },
+                )
 
         lock_token = cache.acquire_lock(symbol)
         if lock_token is None:

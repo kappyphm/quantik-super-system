@@ -1,8 +1,11 @@
+{"ts": "2026-12-02T01:15:41+0700", "level": "INFO", "logger": "analysis", "msg": "logging configured service=analysis", "request_id": "-"}
+{"ts": "2026-12-02T01:15:41+0700", "level": "WARNING", "logger": "app.config", "msg": "configuration incomplete (allowed outside production): QUANTIK_DATABASE_URL is required; QUANTIK_INTERNAL_TOKEN is required; JWT public key is required", "request_id": "-"}
+{"ts": "2026-12-02T01:15:41+0700", "level": "INFO", "logger": "analysis", "msg": "logging configured service=analysis", "request_id": "-"}
 {
   "openapi": "3.1.0",
   "info": {
     "title": "Quantik Analysis",
-    "version": "0.2.0"
+    "version": "0.1.0"
   },
   "paths": {
     "/health": {
