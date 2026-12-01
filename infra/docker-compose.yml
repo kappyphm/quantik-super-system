@@ -30,6 +30,7 @@ services:
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@identity-db:5432/identity
       QUANTIK_INTERNAL_TOKEN: 
+      HOME: /root
       VNSTOCK_API_KEY: 
       DNSE_API_KEY: 
       DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
@@ -43,6 +44,7 @@ services:
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@screening-db:5432/screening
       QUANTIK_INTERNAL_TOKEN: 
+      HOME: /root
       VNSTOCK_API_KEY: 
       DNSE_API_KEY: 
       DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
@@ -56,6 +58,7 @@ services:
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@analysis-db:5432/analysis
       QUANTIK_INTERNAL_TOKEN: 
+      HOME: /root
       VNSTOCK_API_KEY: 
       DNSE_API_KEY: 
       DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
