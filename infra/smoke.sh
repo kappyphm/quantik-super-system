@@ -18,7 +18,7 @@ for svc in identity screening analysis; do
 done
 
 step "web home via gateway"
-curl -fsS "$BASE/" | head -c 200; echo
+curl -fsS "$BASE/" -o /tmp/quantik-smoke-home.html && head -c 200 /tmp/quantik-smoke-home.html; echo
 
 step "demo login + me + plans"
 TOKEN=$(curl -fsS -X POST "$BASE/api/identity/api/v1/auth/demo/exchange" \
