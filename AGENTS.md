@@ -25,3 +25,5 @@
 - Kiểm chứng phải qua đường người dùng thật (domain công khai + proxy FE + xác thực), không chỉ gọi API trực tiếp.
 - Mọi quyết định kiến trúc ghi vào docs/decisions, 1 file 1 quyết định.
 - Merge: luôn pull main về branch, kiểm tra hoạt động và conflict trước, sạch mới merge. Không push trực tiếp hay force vào main.
+- Giới hạn scope, giữ WIP thấp: 1 việc tại một thời điểm, không nhảy việc.
+- PR vào main là PR release khối lượng trung bình cao; việc nhỏ đi qua nhánh tính năng và nhánh con, không PR vụn vào main. Có quy trình riêng cho release, dev, fix, hotfix.
