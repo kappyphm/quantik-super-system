@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = "quantik-identity"
     jwt_audience: str = "quantik"
     access_token_ttl_seconds: int = 3600
+    refresh_token_ttl_seconds: int = 2592000  # 30 days
 
     demo_code: str = "demo"
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
