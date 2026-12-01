@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel
@@ -52,15 +54,16 @@ install_observability(app, settings, "screening")
 
 
 def _run_header(run: ScreeningRun) -> dict:
+    meta = run.meta or {}
     return {
         "run_id": run.id,
         "target_session": run.target_session,
         "slot": run.slot,
         "status": run.status,
         "data_session": run.data_session,
-        "stale_sessions": 0,
-        "stale_reasons": [],
-        "expected_session": run.target_session,
+        "stale_sessions": meta.get("stale_sessions", 0),
+        "stale_reasons": meta.get("stale_reasons", []),
+        "expected_session": meta.get("expected_session", run.target_session),
         "latest_attempt": run.published_at.isoformat() if run.published_at else None,
         "symbol_count": run.symbol_count,
         "eligible_count": run.eligible_count,
@@ -132,7 +135,9 @@ def board(run_id: str, x_account_id: str = Header(default="anonymous")):
 
 
 @app.get("/api/v1/screenings/{run_id}/results")
-def results(run_id: str, group: str = Query(default="all")):
+def results(run_id: str, group: str = Query(default="all"), x_account_id: str = Header(default="anonymous")):
+    if not consume_screening(x_account_id, settings):
+        raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
     with session_scope(settings) as session:
         run = session.get(ScreeningRun, run_id)
         if run is None:
@@ -148,6 +153,7 @@ def results(run_id: str, group: str = Query(default="all")):
 class RunRequest(BaseModel):
     slot: str = "ALL"
     symbols: list[str] | None = None
+    expected_session: str | None = None  # explicit target session (backfill); default: from clock
 
 
 @app.post("/internal/screening/run")
@@ -155,7 +161,7 @@ def internal_run(body: RunRequest, x_internal_token: str = Header(default="")):
     if not settings.internal_token or x_internal_token != settings.internal_token:
         raise HTTPException(status_code=401, detail="INVALID_INTERNAL_TOKEN")
     try:
-        summary = run_screening(slot=body.slot, symbols=body.symbols, settings=settings)
+        summary = run_screening(slot=body.slot, symbols=body.symbols, settings=settings, now=datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")), expected_session=body.expected_session)
     except RetryableProviderError as exc:
         raise HTTPException(
             status_code=503,

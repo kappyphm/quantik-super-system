@@ -62,7 +62,7 @@ def test_api_endpoints(monkeypatch):
 
     resp = client.post(
         "/internal/screening/run",
-        json={"slot": "PM", "symbols": ["AAA", "BBB"]},
+        json={"slot": "PM", "symbols": ["AAA", "BBB"], "expected_session": "2026-03-01"},
         headers={"X-Internal-Token": "test-internal-token"},
     )
     assert resp.status_code == 200, resp.text

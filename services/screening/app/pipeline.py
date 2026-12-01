@@ -7,7 +7,8 @@ Only scoring results are persisted; raw prices never touch the DB.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from sqlalchemy import select
@@ -22,6 +23,45 @@ from app.scoring import rank_results, score_symbol
 logger = logging.getLogger(__name__)
 
 VALID_SLOTS = ("AM", "PM", "ALL")
+
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+_MARKET_CLOSE = time(15, 0)
+
+
+def _previous_weekday(day: date) -> date:
+    day -= timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def expected_session_for(now: datetime, slot: str) -> str:
+    """Most recent trading session whose data should exist at `now` (weekday calendar).
+
+    AM runs mid-session, so the expected session is the previous trading day.
+    PM/ALL expect today once the market has closed, otherwise the previous day.
+    """
+    local = now.astimezone(VN_TZ) if now.tzinfo else now.replace(tzinfo=VN_TZ)
+    today = local.date()
+    if slot == "AM":
+        return _previous_weekday(today).isoformat()
+    if today.weekday() < 5 and local.time() >= _MARKET_CLOSE:
+        return today.isoformat()
+    return _previous_weekday(today).isoformat()
+
+
+def count_stale_sessions(data_session: str | None, expected_session: str | None) -> int:
+    """Trading sessions (weekdays) in (data_session, expected_session]."""
+    if not data_session or not expected_session or data_session >= expected_session:
+        return 0
+    day = date.fromisoformat(data_session)
+    end = date.fromisoformat(expected_session)
+    count = 0
+    while day < end:
+        day += timedelta(days=1)
+        if day.weekday() < 5:
+            count += 1
+    return count
 
 
 def _resolve_universe(symbols: list[str] | None, provider, settings: Settings) -> list[str]:
@@ -73,6 +113,8 @@ def run_screening(
     settings: Settings | None = None,
     top_n: int | None = None,
     session: Session | None = None,
+    now: datetime | None = None,
+    expected_session: str | None = None,
 ) -> dict[str, Any]:
     """Run one screening synchronously. Returns a run summary dict.
 
@@ -88,12 +130,12 @@ def run_screening(
     provider = provider or VnstockProvider(settings)
 
     if session is not None:
-        return _run(slot, symbols, provider, settings, top_n, session)
+        return _run(slot, symbols, provider, settings, top_n, session, now, expected_session)
     with session_scope(settings) as owned:
-        return _run(slot, symbols, provider, settings, top_n, owned)
+        return _run(slot, symbols, provider, settings, top_n, owned, now, expected_session)
 
 
-def _run(slot, symbols, provider, settings, top_n, session: Session) -> dict[str, Any]:
+def _run(slot, symbols, provider, settings, top_n, session: Session, now=None, expected_session=None) -> dict[str, Any]:
     run = ScreeningRun(slot=slot, status="RUNNING")
     session.add(run)
     session.flush()
@@ -125,7 +167,7 @@ def _run(slot, symbols, provider, settings, top_n, session: Session) -> dict[str
             scored_all.append(score_symbol(symbol, bars, index_bars))
 
         ranked = rank_results(scored_all, top_n=top_n)
-        now = datetime.now(timezone.utc)
+        published_now = datetime.now(timezone.utc)
 
         for scored in scored_all:
             session.add(
@@ -145,29 +187,48 @@ def _run(slot, symbols, provider, settings, top_n, session: Session) -> dict[str
                 )
             )
 
-        run.status = "PUBLISHED"
-        run.target_session = data_session
+        # FR-SCR-06: flag data older than the expected session; data more than
+        # max_stale_sessions behind is not published (WAITING_DATA).
+        if expected_session is None:
+            expected_session = expected_session_for(now, slot) if now is not None else data_session
+        stale_sessions = count_stale_sessions(data_session, expected_session)
+        stale_reasons = ["DATA_SESSION_BEHIND_EXPECTED"] if stale_sessions else []
+        publish = stale_sessions <= settings.max_stale_sessions
+
+        run.status = "PUBLISHED" if publish else "WAITING_DATA"
+        run.target_session = expected_session
         run.data_session = data_session
         run.symbol_count = len(scored_all)
         run.eligible_count = sum(1 for s in scored_all if s["ranking_eligible"])
-        run.published_at = now
-        run.meta = {"failures": failures, "top_n": top_n, "universe_size": len(universe)}
+        run.published_at = published_now if publish else None
+        run.meta = {
+            "failures": failures,
+            "top_n": top_n,
+            "universe_size": len(universe),
+            "expected_session": expected_session,
+            "stale_sessions": stale_sessions,
+            "stale_reasons": stale_reasons,
+        }
 
-        # Atomic publish: pointer for this slot and for ALL move together.
-        for publish_slot in {slot, "ALL"}:
-            existing = session.get(PublishedScreening, publish_slot)
-            if existing is None:
-                session.add(PublishedScreening(slot=publish_slot, run_id=run_id, published_at=now))
-            else:
-                existing.run_id = run_id
-                existing.published_at = now
+        if publish:
+            # Atomic publish: pointer for this slot and for ALL move together.
+            for publish_slot in {slot, "ALL"}:
+                existing = session.get(PublishedScreening, publish_slot)
+                if existing is None:
+                    session.add(PublishedScreening(slot=publish_slot, run_id=run_id, published_at=published_now))
+                else:
+                    existing.run_id = run_id
+                    existing.published_at = published_now
         session.flush()
 
         return {
             "run_id": run_id,
             "slot": slot,
-            "status": "PUBLISHED",
+            "status": run.status,
             "data_session": data_session,
+            "expected_session": expected_session,
+            "stale_sessions": stale_sessions,
+            "stale_reasons": stale_reasons,
             "symbol_count": run.symbol_count,
             "eligible_count": run.eligible_count,
             "overall_top": [r["symbol"] for r in ranked["overall"]],

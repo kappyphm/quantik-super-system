@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     vnstock_api_key: str = ""
     screening_symbols: str = ""  # comma-separated fallback universe for smoke runs
     top_n: int = 70
+    max_stale_sessions: int = 5  # FR-SCR-06: older data than this is not published
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
     rate_limit_per_minute: int = 300
     provider_max_retries: int = 2
