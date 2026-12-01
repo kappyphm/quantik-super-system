@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   useRequireAuth,
 } from "@/components/app-shell";
 import {
+  ApiError,
   errorMessage,
   getLatestScreening,
   getScreeningBoard,
@@ -27,18 +29,25 @@ const GROUPS = [
   { value: "all", label: "Tất cả" },
 ];
 
+function isQuotaError(err: unknown): boolean {
+  return err instanceof ApiError && err.code === "SCREENING_QUOTA_EXCEEDED";
+}
+
 export default function ScreenerPage() {
   const router = useRouter();
   const ready = useRequireAuth();
+  const [activated, setActivated] = useState(false);
   const [group, setGroup] = useState("overall");
   const [header, setHeader] = useState<ScreeningRunHeader | null>(null);
   const [rows, setRows] = useState<ScreeningRow[]>([]);
   const [noRun, setNoRun] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quotaExhausted, setQuotaExhausted] = useState(false);
+  const [selected, setSelected] = useState<ScreeningRow | null>(null);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !activated) return;
     let cancelled = false;
     (async () => {
       try {
@@ -56,10 +65,16 @@ export default function ScreenerPage() {
             : await getScreeningResults(latest.run.run_id, group);
         if (cancelled) return;
         setNoRun(false);
+        setQuotaExhausted(false);
         setHeader(data.header);
         setRows(data.rows);
       } catch (err) {
-        if (!cancelled && !redirectIfAuthError(err, router)) {
+        if (cancelled) return;
+        if (isQuotaError(err)) {
+          setQuotaExhausted(true);
+          return;
+        }
+        if (!redirectIfAuthError(err, router)) {
           setError(errorMessage(err));
         }
       } finally {
@@ -69,42 +84,95 @@ export default function ScreenerPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, group, router]);
+  }, [ready, activated, group, router]);
 
   function onGroupChange(value: string) {
     setGroup(value);
     setLoading(true);
     setError(null);
+    setSelected(null);
   }
 
   if (!ready) {
     return (
-      <AppShell title="Quét lọc">
+      <AppShell title="Quét toàn sàn">
         <LoginRequired />
       </AppShell>
     );
   }
 
-  return (
-    <AppShell title="Quét lọc">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <label htmlFor="screener-group" className="text-sm font-medium">
-            Nhóm
-          </label>
-          <select
-            id="screener-group"
-            value={group}
-            onChange={(event) => onGroupChange(event.target.value)}
-            className="rounded border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-          >
-            {GROUPS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+  if (!activated) {
+    return (
+      <AppShell title="Quét toàn sàn">
+        <div className="flex flex-col gap-6">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Hai bảng xếp hạng theo bản quét gần nhất đã công bố.
+          </p>
+          <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
+            <p className="text-xs font-semibold tracking-wide text-orange-600">
+              PHÂN TÍCH TOÀN THỊ TRƯỜNG
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold">
+              Khai mở góc nhìn toàn sàn.
+            </h2>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+              Khám phá các mã nổi bật, các mã cần thận trọng và các chỉ số
+              đánh giá.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setActivated(true);
+                setLoading(true);
+              }}
+              className="mt-4 rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
+            >
+              Kích hoạt kết quả
+            </button>
+          </section>
         </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell title="Quét toàn sàn">
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Hai bảng xếp hạng theo bản quét gần nhất đã công bố.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {GROUPS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => onGroupChange(item.value)}
+              className={
+                group === item.value
+                  ? "rounded bg-orange-500 px-3 py-1.5 text-sm font-medium text-white"
+                  : "rounded border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+              }
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {quotaExhausted ? (
+          <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
+            <h2 className="font-semibold">Bạn đã dùng hết lượt quét lọc hôm nay.</h2>
+            <p className="mt-1 text-sm">
+              Nâng cấp gói để xem thêm kết quả quét toàn sàn.
+            </p>
+            <Link
+              href="/plans"
+              className="mt-3 inline-block rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
+            >
+              Xem các gói phân tích
+            </Link>
+          </section>
+        ) : null}
 
         {error ? <ErrorNotice message={error} /> : null}
         {loading ? <p>Đang tải...</p> : null}
@@ -126,7 +194,7 @@ export default function ScreenerPage() {
           </p>
         ) : null}
 
-        {!loading && !noRun && header && rows.length === 0 ? (
+        {!loading && !noRun && header && rows.length === 0 && !quotaExhausted ? (
           <p>Phiên quét này chưa có kết quả.</p>
         ) : null}
 
@@ -148,7 +216,8 @@ export default function ScreenerPage() {
                 {rows.map((row) => (
                   <tr
                     key={row.symbol}
-                    className="border-b border-zinc-200 dark:border-zinc-800"
+                    onClick={() => setSelected(row)}
+                    className="cursor-pointer border-b border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
                   >
                     <td className="px-2 py-2">
                       {group === "distribution"
@@ -166,6 +235,61 @@ export default function ScreenerPage() {
               </tbody>
             </table>
           </div>
+        ) : null}
+
+        {selected ? (
+          <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">{selected.symbol} · Chi tiết screening</h2>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="text-sm underline"
+              >
+                Đóng
+              </button>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+              <div>
+                <dt className="text-zinc-500">Điểm tổng</dt>
+                <dd>{selected.overall_score}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Đánh giá</dt>
+                <dd>{selected.assessment}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Hạng tổng thể</dt>
+                <dd>{selected.rank_overall ?? "-"}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Hạng phân phối</dt>
+                <dd>{selected.rank_distribution ?? "-"}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Đạt điều kiện cứng</dt>
+                <dd>{selected.hard_pass ? "Có" : "Không"}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Giá</dt>
+                <dd>{summarizeRecord(selected.price_summary)}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Bối cảnh khối lượng</dt>
+                <dd>{summarizeRecord(selected.volume_context)}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500">Lý do loại</dt>
+                <dd>{joinReasons(selected.rejection_reasons) || "-"}</dd>
+              </div>
+            </dl>
+            <Link
+              href={`/analysis?symbol=${encodeURIComponent(selected.symbol)}`}
+              className="mt-4 inline-block rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
+            >
+              Mở Quant để phân tích chuyên sâu
+            </Link>
+          </section>
         ) : null}
       </div>
     </AppShell>
