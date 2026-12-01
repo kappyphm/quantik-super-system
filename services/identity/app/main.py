@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.observability import install as install_observability
 from app.db import Database
-from app.models import Account, Order, Plan, PortfolioPosition, QuotaBucket, Subscription, UsageLedger
+from app.models import Account, Order, Plan, PortfolioPosition, QuotaBucket, RefreshSession, Subscription, UsageLedger
 from app.security import issue_access_token, verify_access_token
 
 settings = Settings()
@@ -153,6 +153,55 @@ def require_internal_token(x_internal_token: str | None = Header(default=None)) 
         raise HTTPException(status_code=401, detail={"code": "INTERNAL_TOKEN_INVALID"})
 
 
+def _hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def issue_refresh_token(session: Session, account_id: str, family_id: str | None = None) -> str:
+    raw = secrets.token_urlsafe(48)
+    row = RefreshSession(
+        account_id=account_id,
+        family_id=family_id or new_family_id(),
+        token_hash=_hash_refresh_token(raw),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.refresh_token_ttl_seconds),
+    )
+    session.add(row)
+    session.flush()
+    return raw
+
+
+def new_family_id() -> str:
+    import uuid
+
+    return str(uuid.uuid4())
+
+
+def revoke_refresh_family(session: Session, family_id: str) -> None:
+    now = datetime.now(timezone.utc)
+    rows = session.scalars(
+        select(RefreshSession).where(
+            RefreshSession.family_id == family_id, RefreshSession.revoked_at.is_(None)
+        )
+    )
+    for row in rows:
+        row.revoked_at = now
+
+
+def token_response(session: Session, account: Account) -> dict:
+    session.commit()
+    access = issue_access_token(settings, account.id, account.email)
+    refresh = issue_refresh_token(session, account.id)
+    session.commit()
+    return {
+        "access_token": access,
+        "refresh_token": refresh,
+        "token_type": "bearer",
+        "expires_in": settings.access_token_ttl_seconds,
+        "refresh_expires_in": settings.refresh_token_ttl_seconds,
+        "account": account_view(account),
+    }
+
+
 def require_account(
     authorization: str | None = Header(default=None),
     session: Session = Depends(get_session),
@@ -222,13 +271,7 @@ def demo_exchange(body: DemoExchange, session: Session = Depends(get_session)):
         session.add(account)
         session.commit()
         session.refresh(account)
-    token = issue_access_token(settings, account.id, account.email)
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "expires_in": settings.access_token_ttl_seconds,
-        "account": account_view(account),
-    }
+    return token_response(session, account)
 
 
 @app.get("/api/v1/auth/google/start")
@@ -315,13 +358,61 @@ def google_callback(code: str = "", session: Session = Depends(get_session)):
             account.display_name = profile.get("name")
     session.commit()
     session.refresh(account)
-    token = issue_access_token(settings, account.id, account.email)
+    return token_response(session, account)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+@app.post("/api/v1/auth/refresh")
+def refresh(body: RefreshRequest, session: Session = Depends(get_session)):
+    row = session.scalar(
+        select(RefreshSession).where(RefreshSession.token_hash == _hash_refresh_token(body.refresh_token))
+    )
+    if row is None:
+        raise HTTPException(status_code=401, detail={"code": "REFRESH_TOKEN_INVALID"})
+    if row.revoked_at is not None:
+        # An already-rotated token presented again: treat as theft, kill the family.
+        revoke_refresh_family(session, row.family_id)
+        session.commit()
+        raise HTTPException(status_code=401, detail={"code": "REFRESH_TOKEN_REUSED"})
+    expires_at = row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        row.revoked_at = datetime.now(timezone.utc)
+        session.commit()
+        raise HTTPException(status_code=401, detail={"code": "REFRESH_TOKEN_EXPIRED"})
+    account = session.get(Account, row.account_id)
+    if account is None:
+        raise HTTPException(status_code=401, detail={"code": "ACCOUNT_NOT_FOUND"})
+    row.revoked_at = datetime.now(timezone.utc)
+    new_raw = issue_refresh_token(session, account.id, family_id=row.family_id)
+    new_row = session.scalar(
+        select(RefreshSession).where(RefreshSession.token_hash == _hash_refresh_token(new_raw))
+    )
+    row.replaced_by_id = new_row.id if new_row else None
+    session.commit()
     return {
-        "access_token": token,
+        "access_token": issue_access_token(settings, account.id, account.email),
+        "refresh_token": new_raw,
         "token_type": "bearer",
         "expires_in": settings.access_token_ttl_seconds,
+        "refresh_expires_in": settings.refresh_token_ttl_seconds,
         "account": account_view(account),
     }
+
+
+@app.post("/api/v1/auth/logout")
+def logout(body: RefreshRequest, session: Session = Depends(get_session)):
+    row = session.scalar(
+        select(RefreshSession).where(RefreshSession.token_hash == _hash_refresh_token(body.refresh_token))
+    )
+    if row is not None:
+        revoke_refresh_family(session, row.family_id)
+        session.commit()
+    return {"status": "ok"}
 
 
 @app.get("/api/v1/me")
