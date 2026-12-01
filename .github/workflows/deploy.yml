@@ -93,7 +93,7 @@ jobs:
         run: |
           curl -fsS -o /dev/null -w "home %{http_code}\n" https://quantik.io.vn/
           curl -fsS https://quantik.io.vn/ | grep -qi "quantik" && echo "homepage contains Quantik content"
-          curl -fsS https://quantik.io.vn/api/v1/plans >/dev/null && echo "plans OK"
+          curl -fsS https://quantik.io.vn/api/identity/api/v1/plans >/dev/null && echo "plans OK"
 
       - name: Rollback on failure
         if: failure()

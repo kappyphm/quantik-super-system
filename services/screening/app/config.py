@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
     rate_limit_per_minute: int = 300
     provider_max_retries: int = 2
+    screening_scheduler_enabled: bool = False
 
     class Config:
         env_prefix = "QUANTIK_"

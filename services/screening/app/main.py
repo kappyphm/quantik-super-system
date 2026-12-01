@@ -34,7 +34,17 @@ async def lifespan(app: FastAPI):
         init_db(settings)
     except Exception:
         logger.exception("init_db failed at startup; /health still served")
-    yield
+    if settings.screening_scheduler_enabled:
+        from app.scheduler import start_scheduler, stop_scheduler
+
+        start_scheduler()
+        logger.info("screening scheduler enabled (AM 11:30, PM 15:00 Asia/Ho_Chi_Minh)")
+        try:
+            yield
+        finally:
+            stop_scheduler()
+    else:
+        yield
 
 
 app = FastAPI(title="Quantik Screening", lifespan=lifespan)
