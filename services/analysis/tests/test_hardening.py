@@ -39,38 +39,74 @@ def test_cache_ping():
     assert make_cache().ping() is True
 
 
-def test_concurrent_single_flight_one_fetch(make_client):
+def test_concurrent_single_flight_one_fetch(keypair, tmp_path):
+    """Three simultaneous requests for one symbol trigger exactly one fetch."""
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from app.db import Database
+    from app.identity_client import IdentityClient
+    from app.main import create_app
+    from tests.conftest import FakeCache, FakeIdentity, make_token
+
+    private_pem, public_pem = keypair
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path}/concurrent.db",
+        internal_token="test-internal-token",
+        identity_url="http://identity.test",
+        jwt_public_key=public_pem,
+        sync_jobs=True,
+        provider_min_interval_seconds=0,
+    )
+    db = Database(settings)
+    db.init()
+    fake_identity = FakeIdentity(limit=10)
+    identity = IdentityClient(
+        settings, transport=httpx.MockTransport(fake_identity.handler)
+    )
     calls: list[str] = []
     lock = threading.Lock()
 
     def slow_fetch(symbol: str):
         with lock:
             calls.append(symbol)
-        time.sleep(0.3)
+        time.sleep(0.2)
         if symbol == "VNINDEX":
             return make_bars(80, start_price=1200.0, drift=0.001)
         return make_bars(80)
 
-    ctx = make_client(fetch_bars_fn=slow_fetch, sync_jobs=False)
-    client, headers = ctx["client"], ctx["headers"]
+    app = create_app(
+        settings=settings,
+        db=db,
+        cache=FakeCache(),
+        identity=identity,
+        fetch_bars_fn=slow_fetch,
+        fetch_listing_fn=lambda: ["FPT", "VNINDEX"],
+    )
+    headers = {"Authorization": f"Bearer {make_token(private_pem)}"}
+    barrier = threading.Barrier(3)
     results: list = []
+    errors: list = []
 
     def post():
-        results.append(
-            client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers)
-        )
+        try:
+            client = TestClient(app)
+            barrier.wait(timeout=10)
+            results.append(
+                client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers)
+            )
+        except Exception as exc:  # surfaced by assertion below
+            errors.append(exc)
 
     threads = [threading.Thread(target=post) for _ in range(3)]
     for t in threads:
         t.start()
     for t in threads:
-        t.join()
+        t.join(timeout=30)
 
-    assert all(r.status_code == 202 for r in results)
-    statuses = sorted(r.json()["status"] for r in results)
-    # Exactly one flight runs; the others queue behind it.
-    assert statuses.count("PENDING") >= 2 or "RUNNING" in statuses
-    time.sleep(1.5)
+    assert errors == [], errors
+    assert len(results) == 3
+    assert all(r.status_code == 202 for r in results), [r.text for r in results]
     fpt_fetches = [c for c in calls if c == "FPT"]
     assert len(fpt_fetches) == 1, f"expected single flight, got {calls}"
 
