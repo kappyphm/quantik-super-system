@@ -24,3 +24,4 @@
 - Không đưa lời kể của AI, bình luận thiết kế hay chữ giữ chỗ lên giao diện người dùng cuối.
 - Kiểm chứng phải qua đường người dùng thật (domain công khai + proxy FE + xác thực), không chỉ gọi API trực tiếp.
 - Mọi quyết định kiến trúc ghi vào docs/decisions, 1 file 1 quyết định.
+- Merge: luôn pull main về branch, kiểm tra hoạt động và conflict trước, sạch mới merge. Không push trực tiếp hay force vào main.
