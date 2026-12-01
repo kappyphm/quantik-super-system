@@ -25,8 +25,8 @@ def run_session(slot: str) -> dict:
     from app.pipeline import run_screening
 
     logger.info("screening session %s starting", slot)
-    summary = run_screening(slot=slot)
-    logger.info("screening session %s published run %s", slot, summary["run_id"])
+    summary = run_screening(slot=slot, now=datetime.now(TZ))
+    logger.info("screening session %s run %s status %s", slot, summary["run_id"], summary["status"])
     return summary
 
 

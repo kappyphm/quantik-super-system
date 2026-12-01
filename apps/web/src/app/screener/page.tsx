@@ -110,6 +110,13 @@ export default function ScreenerPage() {
           </p>
         ) : null}
 
+        {!loading && header && header.stale_sessions > 0 ? (
+          <p className="text-sm text-amber-600 dark:text-amber-400">
+            Dữ liệu đang chậm {header.stale_sessions} phiên so với phiên mục
+            tiêu {header.expected_session ?? "-"}.
+          </p>
+        ) : null}
+
         {!loading && !noRun && header && rows.length === 0 ? (
           <p>Phiên quét này chưa có kết quả.</p>
         ) : null}
