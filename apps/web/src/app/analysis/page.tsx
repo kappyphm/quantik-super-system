@@ -1,7 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   AppShell,
   ErrorNotice,
@@ -9,6 +15,7 @@ import {
   useRequireAuth,
 } from "@/components/app-shell";
 import {
+  analysisJobErrorMessage,
   createAnalysis,
   errorMessage,
   getAnalysis,
@@ -68,10 +75,17 @@ function ReportView({ report }: { report: unknown }) {
   );
 }
 
-export default function AnalysisPage() {
+function AnalysisContent() {
   const router = useRouter();
-  useRequireAuth();
-  const [symbol, setSymbol] = useState("");
+  const ready = useRequireAuth();
+  const searchParams = useSearchParams();
+  const initialSymbol = (searchParams.get("symbol") ?? "")
+    .trim()
+    .toUpperCase();
+  const [symbol, setSymbol] = useState(
+    SYMBOL_PATTERN.test(initialSymbol) ? initialSymbol : "",
+  );
+  const autoRanRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,13 +111,7 @@ export default function AnalysisPage() {
     };
   }, [job, router]);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalized = symbol.trim().toUpperCase();
-    if (!SYMBOL_PATTERN.test(normalized)) {
-      setError("Mã chứng khoán không hợp lệ.");
-      return;
-    }
+  async function runAnalysis(normalized: string) {
     setError(null);
     setJob(null);
     setSubmitting(true);
@@ -115,6 +123,25 @@ export default function AnalysisPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  useEffect(() => {
+    if (!ready || autoRanRef.current) return;
+    if (!SYMBOL_PATTERN.test(initialSymbol)) return;
+    autoRanRef.current = true;
+    void runAnalysis(initialSymbol);
+    // Chỉ chạy một lần khi mở trang với mã trên URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, initialSymbol]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalized = symbol.trim().toUpperCase();
+    if (!SYMBOL_PATTERN.test(normalized)) {
+      setError("Mã chứng khoán không hợp lệ.");
+      return;
+    }
+    await runAnalysis(normalized);
   }
 
   const failed = job !== null && isFailedAnalysisStatus(job.status);
@@ -182,9 +209,10 @@ export default function AnalysisPage() {
 
             {failed && (job.error_code || job.error_detail) ? (
               <ErrorNotice
-                message={[job.error_code, job.error_detail]
-                  .filter(Boolean)
-                  .join(": ")}
+                message={analysisJobErrorMessage(
+                  job.error_code,
+                  job.error_detail,
+                )}
               />
             ) : null}
 
@@ -198,5 +226,19 @@ export default function AnalysisPage() {
         ) : null}
       </div>
     </AppShell>
+  );
+}
+
+export default function AnalysisPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto w-full max-w-5xl px-4 py-8">
+          <p>Đang tải...</p>
+        </main>
+      }
+    >
+      <AnalysisContent />
+    </Suspense>
   );
 }

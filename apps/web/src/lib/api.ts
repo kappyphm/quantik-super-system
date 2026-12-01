@@ -114,7 +114,20 @@ const ERROR_MESSAGES: Record<string, string> = {
   RUN_NOT_FOUND: "Không tìm thấy phiên quét.",
   FREE_PLAN_MISSING: "Hệ thống chưa cấu hình gói miễn phí.",
   KIND_INVALID: "Loại hạn mức không hợp lệ.",
+  VNSTOCK_AUTH_FAILED: "Nguồn dữ liệu thị trường từ chối xác thực. Vui lòng thử lại sau.",
+  VNSTOCK_NOT_INSTALLED: "Nguồn dữ liệu thị trường chưa sẵn sàng trên hệ thống.",
+  PROVIDER_ERROR: "Nguồn dữ liệu thị trường đang gặp lỗi. Vui lòng thử lại sau.",
+  PROVIDER_COOLDOWN: "Nguồn dữ liệu thị trường đang tạm nghỉ sau lỗi xác thực. Vui lòng thử lại sau ít phút.",
 };
+
+export function analysisJobErrorMessage(
+  errorCode: string | null | undefined,
+  errorDetail: string | null | undefined,
+): string {
+  if (errorCode && ERROR_MESSAGES[errorCode]) return ERROR_MESSAGES[errorCode];
+  if (errorCode && errorDetail) return `${errorCode}: ${errorDetail}`;
+  return errorCode ?? errorDetail ?? "Phân tích thất bại.";
+}
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -278,6 +291,12 @@ export function listOrders(): Promise<{ orders: Order[] }> {
 
 export function getOrder(orderId: string): Promise<Order> {
   return request<Order>(IDENTITY_BASE, `/orders/${encodeURIComponent(orderId)}`);
+}
+
+export function cancelOrder(orderId: string): Promise<Order> {
+  return request<Order>(IDENTITY_BASE, `/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST",
+  });
 }
 
 export function createPayosLink(orderId: string): Promise<PayosLinkResponse> {

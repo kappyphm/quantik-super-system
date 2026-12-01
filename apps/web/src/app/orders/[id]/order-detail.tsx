@@ -10,6 +10,7 @@ import {
   useRequireAuth,
 } from "@/components/app-shell";
 import {
+  cancelOrder,
   createPayosLink,
   errorMessage,
   getOrder,
@@ -24,6 +25,8 @@ export default function OrderDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -62,6 +65,23 @@ export default function OrderDetail({ id }: { id: string }) {
       if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
     } finally {
       setPaying(false);
+    }
+  }
+
+  async function onCancel() {
+    if (!order) return;
+    setError(null);
+    setNotice(null);
+    setCancelling(true);
+    try {
+      const response = await cancelOrder(order.id);
+      setOrder(response);
+      setConfirmCancel(false);
+      setNotice("Đơn hàng đã được huỷ.");
+    } catch (err) {
+      if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -112,15 +132,48 @@ export default function OrderDetail({ id }: { id: string }) {
             </dl>
 
             {order.status === "pending" ? (
-              <div>
-                <button
-                  type="button"
-                  onClick={onPay}
-                  disabled={paying}
-                  className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-                >
-                  {paying ? "Đang tạo liên kết..." : "Thanh toán qua PayOS"}
-                </button>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={onPay}
+                    disabled={paying || cancelling}
+                    className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+                  >
+                    {paying ? "Đang tạo liên kết..." : "Thanh toán qua PayOS"}
+                  </button>
+                  {!confirmCancel ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancel(true)}
+                      disabled={paying || cancelling}
+                      className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-zinc-700"
+                    >
+                      Huỷ đơn hàng
+                    </button>
+                  ) : null}
+                </div>
+                {confirmCancel ? (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <span>Huỷ đơn hàng này?</span>
+                    <button
+                      type="button"
+                      onClick={onCancel}
+                      disabled={cancelling}
+                      className="rounded bg-red-700 px-4 py-2 font-medium text-white disabled:opacity-50"
+                    >
+                      {cancelling ? "Đang huỷ..." : "Xác nhận huỷ"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancel(false)}
+                      disabled={cancelling}
+                      className="rounded border border-zinc-300 px-4 py-2 font-medium disabled:opacity-50 dark:border-zinc-700"
+                    >
+                      Giữ lại
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
