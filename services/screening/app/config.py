@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     # Day 2 additions (all QUANTIK_-prefixed):
     environment: str = "development"
-    identity_url: str = ""
+    identity_url: str = "http://identity:8000"
     vnstock_api_key: str = ""
     screening_symbols: str = ""  # comma-separated fallback universe for smoke runs
     top_n: int = 70

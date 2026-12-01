@@ -1,17 +1,24 @@
 name: Deploy
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy
+        required: true
+        default: main
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Deploy over SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          DEPLOY_REF: ${{ inputs.ref }}
         run: |
           mkdir -p ~/.ssh
           printf '%s' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" 'cd /opt/quantik-super-system && infra/deploy.sh'
+          DEPLOY_HOST="$VPS_USER@$VPS_HOST" DEPLOY_KEY="$HOME/.ssh/id_deploy" DEPLOY_DIR=/opt/quantik-super infra/deploy.sh "$DEPLOY_REF"

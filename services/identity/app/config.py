@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     def google_client_secret_value(self) -> str:
         return self.google_client_secret or os.environ.get("GOOGLE_CLIENT_SECRET", "")
 
+    def google_redirect_uri_value(self) -> str:
+        return os.environ.get("GOOGLE_REDIRECT_URI", "") or self.google_redirect_uri
+
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id_value() and self.google_client_secret_value())
+
     def payos_client_id_value(self) -> str:
         return self.payos_client_id or os.environ.get("PAYOS_CLIENT_ID", "")
 

@@ -9,7 +9,8 @@
    - `curl http://localhost:8080/api/screening/health/ready`
    - `curl http://localhost:8080/api/analysis/health/ready`
    - Mở `http://localhost:8080/` cho web.
-4. Dừng: `docker compose -f infra/docker-compose.yml down`
+4. Kiểm thử toàn trình qua gateway: `infra/smoke.sh http://localhost:8080` (health của 3 service, đăng nhập demo, gói/đơn, screening mới nhất, 1 job phân tích). Thoát mã 2 nghĩa là DNSE từ chối khoá hiện tại (`VNSTOCK_AUTH_FAILED`): gia hạn khoá DNSE hoặc chạy lại xác thực vnstock rồi chạy lại smoke.
+5. Dừng: `docker compose -f infra/docker-compose.yml down`
 
 ## Lưu ý vận hành
 
