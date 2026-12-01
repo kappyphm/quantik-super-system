@@ -11,14 +11,14 @@ import httpx
 import jwt as pyjwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.observability import install as install_observability
 from app.db import Database
-from app.models import Account, Order, Plan, QuotaBucket, Subscription, UsageLedger
+from app.models import Account, Order, Plan, PortfolioPosition, QuotaBucket, Subscription, UsageLedger
 from app.security import issue_access_token, verify_access_token
 
 settings = Settings()
@@ -356,6 +356,92 @@ def me(account: Account = Depends(require_account), session: Session = Depends(g
         ),
         "usage": usage,
     }
+
+
+
+class PortfolioPositionIn(BaseModel):
+    symbol: str
+    quantity: int = Field(gt=0)
+    avg_cost_vnd: int = Field(default=0, ge=0)
+    note: str | None = None
+
+    @field_validator("symbol")
+    @classmethod
+    def _symbol(cls, value: str) -> str:
+        symbol = value.strip().upper()
+        if not symbol or len(symbol) > 16 or not symbol.isalnum():
+            raise ValueError("symbol must be 1-16 alphanumeric characters")
+        return symbol
+
+
+class PortfolioPut(BaseModel):
+    positions: list[PortfolioPositionIn]
+
+
+def position_view(position: PortfolioPosition) -> dict:
+    return {
+        "id": position.id,
+        "symbol": position.symbol,
+        "quantity": position.quantity,
+        "avg_cost_vnd": position.avg_cost_vnd,
+        "cost_basis_vnd": position.quantity * position.avg_cost_vnd,
+        "note": position.note,
+        "updated_at": position.updated_at.isoformat() if position.updated_at else None,
+    }
+
+
+@app.get("/api/v1/portfolio")
+def get_portfolio(account: Account = Depends(require_account), session: Session = Depends(get_session)):
+    positions = session.scalars(
+        select(PortfolioPosition)
+        .where(PortfolioPosition.account_id == account.id)
+        .order_by(PortfolioPosition.symbol)
+    ).all()
+    return {
+        "positions": [position_view(p) for p in positions],
+        "total_cost_basis_vnd": sum(p.quantity * p.avg_cost_vnd for p in positions),
+    }
+
+
+@app.put("/api/v1/portfolio")
+def put_portfolio(body: PortfolioPut, account: Account = Depends(require_account), session: Session = Depends(get_session)):
+    symbols = [p.symbol for p in body.positions]
+    if len(symbols) != len(set(symbols)):
+        raise HTTPException(status_code=422, detail={"code": "PORTFOLIO_DUPLICATE_SYMBOL"})
+    existing = {
+        p.symbol: p
+        for p in session.scalars(
+            select(PortfolioPosition).where(PortfolioPosition.account_id == account.id)
+        ).all()
+    }
+    for symbol, position in existing.items():
+        if symbol not in symbols:
+            session.delete(position)
+    for item in body.positions:
+        position = existing.get(item.symbol)
+        if position is None:
+            session.add(PortfolioPosition(account_id=account.id, symbol=item.symbol, quantity=item.quantity, avg_cost_vnd=item.avg_cost_vnd, note=item.note))
+        else:
+            position.quantity = item.quantity
+            position.avg_cost_vnd = item.avg_cost_vnd
+            position.note = item.note
+    session.commit()
+    return get_portfolio(account=account, session=session)
+
+
+@app.delete("/api/v1/portfolio/{symbol}")
+def delete_portfolio_position(symbol: str, account: Account = Depends(require_account), session: Session = Depends(get_session)):
+    position = session.scalar(
+        select(PortfolioPosition).where(
+            PortfolioPosition.account_id == account.id,
+            PortfolioPosition.symbol == symbol.strip().upper(),
+        )
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail={"code": "PORTFOLIO_POSITION_NOT_FOUND"})
+    session.delete(position)
+    session.commit()
+    return get_portfolio(account=account, session=session)
 
 
 @app.get("/api/v1/plans")

@@ -233,6 +233,45 @@ export function createOrder(planCode: string): Promise<Order> {
   });
 }
 
+export interface PortfolioPosition {
+  id: string;
+  symbol: string;
+  quantity: number;
+  avg_cost_vnd: number;
+  cost_basis_vnd: number;
+  note: string | null;
+  updated_at: string | null;
+}
+
+export interface PortfolioResponse {
+  positions: PortfolioPosition[];
+  total_cost_basis_vnd: number;
+}
+
+export interface PortfolioPositionInput {
+  symbol: string;
+  quantity: number;
+  avg_cost_vnd: number;
+  note?: string | null;
+}
+
+export function getPortfolio(): Promise<PortfolioResponse> {
+  return request<PortfolioResponse>(IDENTITY_BASE, "/portfolio");
+}
+
+export function putPortfolio(positions: PortfolioPositionInput[]): Promise<PortfolioResponse> {
+  return request<PortfolioResponse>(IDENTITY_BASE, "/portfolio", {
+    method: "PUT",
+    body: JSON.stringify({ positions }),
+  });
+}
+
+export function deletePortfolioPosition(symbol: string): Promise<PortfolioResponse> {
+  return request<PortfolioResponse>(IDENTITY_BASE, `/portfolio/${encodeURIComponent(symbol)}`, {
+    method: "DELETE",
+  });
+}
+
 export function listOrders(): Promise<{ orders: Order[] }> {
   return request<{ orders: Order[] }>(IDENTITY_BASE, "/orders");
 }
