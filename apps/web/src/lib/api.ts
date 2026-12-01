@@ -288,6 +288,46 @@ export function deletePortfolioPosition(symbol: string): Promise<PortfolioRespon
   });
 }
 
+export interface MarketQuote {
+  symbol: string;
+  date: string;
+  close: number;
+  prev_close: number;
+  change_pct: number;
+  volume: number;
+}
+
+export interface MarketLatestResponse {
+  quotes: MarketQuote[];
+  errors: { symbol: string; code: string }[];
+}
+
+export interface MarketCandle {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export function getMarketLatest(symbols: string[]): Promise<MarketLatestResponse> {
+  return request<MarketLatestResponse>(
+    ANALYSIS_BASE,
+    `/market/latest?symbols=${encodeURIComponent(symbols.join(","))}`,
+  );
+}
+
+export function getMarketCandles(
+  symbol: string,
+  limit = 252,
+): Promise<{ symbol: string; candles: MarketCandle[] }> {
+  return request<{ symbol: string; candles: MarketCandle[] }>(
+    ANALYSIS_BASE,
+    `/market/candles?symbol=${encodeURIComponent(symbol)}&limit=${limit}`,
+  );
+}
+
 export function listOrders(): Promise<{ orders: Order[] }> {
   return request<{ orders: Order[] }>(IDENTITY_BASE, "/orders");
 }
