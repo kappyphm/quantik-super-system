@@ -1,24 +1,115 @@
 name: Deploy
+
 on:
+  push:
+    branches: [develop]
   workflow_dispatch:
     inputs:
       ref:
         description: Git ref to deploy
         required: true
-        default: main
+        default: develop
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy over SSH
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Set up SSH
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          DEPLOY_REF: ${{ inputs.ref }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           mkdir -p ~/.ssh
           printf '%s' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          DEPLOY_HOST="$VPS_USER@$VPS_HOST" DEPLOY_KEY="$HOME/.ssh/id_deploy" DEPLOY_DIR=/opt/quantik-super infra/deploy.sh "$DEPLOY_REF"
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Backup current VPS state
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          TS=$(date +%Y%m%d-%H%M%S)
+          echo "DEPLOY_TS=$TS" >> "$GITHUB_ENV"
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
+            set -e
+            mkdir -p /opt/quantik-super/backups/$TS
+            cd /opt/quantik-super
+            tar --exclude=infra/.env --exclude=infra/secrets --exclude=backups --exclude=.git -czf backups/$TS/source.tgz . || true
+            for db in identity screening analysis; do
+              docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env exec -T \${db}-db pg_dump -U postgres \$db > backups/$TS/\$db.sql || echo \"backup skipped for \$db\"
+            done
+          "
+
+      - name: Sync source to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          rsync -az --delete \
+            --exclude .git --exclude node_modules --exclude .next --exclude __pycache__ \
+            --exclude infra/.env --exclude infra/secrets --exclude backups \
+            -e "ssh -i ~/.ssh/id_deploy" \
+            ./ "$VPS_USER@$VPS_HOST:/opt/quantik-super/"
+
+      - name: Build and start stack
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
+            set -e
+            cd /opt/quantik-super
+            docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env up -d --build
+            docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env restart gateway
+          "
+
+      - name: Wait for readiness
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
+            set -e
+            cd /opt/quantik-super
+            for svc in identity screening analysis; do
+              for i in \$(seq 1 30); do
+                curl -fsS http://127.0.0.1:8080/api/\$svc/health/ready >/dev/null 2>&1 && break || sleep 5
+              done
+              curl -fsS http://127.0.0.1:8080/api/\$svc/health/ready
+              echo
+            done
+          "
+
+      - name: Smoke through public origin
+        run: |
+          curl -fsS -o /dev/null -w "home %{http_code}\n" https://quantik.io.vn/
+          curl -fsS https://quantik.io.vn/ | grep -qi "quantik" && echo "homepage contains Quantik content"
+          curl -fsS https://quantik.io.vn/api/v1/plans >/dev/null && echo "plans OK"
+
+      - name: Rollback on failure
+        if: failure()
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
+            set -e
+            cd /opt/quantik-super
+            if [ -f backups/$DEPLOY_TS/source.tgz ]; then
+              tar -xzf backups/$DEPLOY_TS/source.tgz
+              docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env up -d --build
+              docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env restart gateway
+              echo rolled back
+            else
+              echo 'no backup tarball; manual rollback required'
+            fi
+          " || true
