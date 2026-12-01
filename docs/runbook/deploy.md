@@ -4,7 +4,7 @@
 
 - VPS: `root@103.90.225.237`, thư mục ứng dụng `/opt/quantik-super`, khoá SSH do người vận hành giữ.
 - Repo clone tại `/opt/quantik-super`, file `infra/.env` và thư mục `infra/secrets/` đặt trên VPS, không commit vào git.
-- Chứng chỉ TLS cho `quantik.io.vn` cấp bằng certbot (webroot), đặt tại `/etc/letsencrypt/live/quantik.io.vn/`. Gateway production đọc chứng chỉ qua mount read-only trong `infra/docker-compose.prod.yml`.
+- TLS kết thúc tại nginx trên host VPS: cài `infra/host-nginx-quantik.conf` thành `/etc/nginx/sites-available/quantik` (symlink vào `sites-enabled`), chứng chỉ certbot tại `/etc/letsencrypt/live/quantik.io.vn/`, gia hạn bằng `certbot renew` (webroot `/var/www/html`). Gateway container chỉ bind `127.0.0.1:8080` và nhận traffic từ nginx host.
 
 ## Deploy
 
