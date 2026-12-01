@@ -1,3 +1,5 @@
+import logging
+
 from pydantic_settings import BaseSettings
 
 
@@ -12,9 +14,34 @@ class Settings(BaseSettings):
     vnstock_api_key: str = ""
     screening_symbols: str = ""  # comma-separated fallback universe for smoke runs
     top_n: int = 70
+    cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
+    rate_limit_per_minute: int = 300
+    provider_max_retries: int = 2
 
     class Config:
         env_prefix = "QUANTIK_"
+
+
+    def validate_runtime(self) -> list[str]:
+        """Return configuration problems. Production must fail fast on these."""
+        problems: list[str] = []
+        if not self.database_url:
+            problems.append("QUANTIK_DATABASE_URL is required")
+        if not self.internal_token:
+            problems.append("QUANTIK_INTERNAL_TOKEN is required")
+        if not self.identity_url:
+            problems.append("QUANTIK_IDENTITY_URL is required")
+        return problems
+
+    def enforce_runtime_config(self) -> None:
+        problems = self.validate_runtime()
+        if problems and self.environment == "production":
+            raise RuntimeError("invalid configuration: " + "; ".join(problems))
+        if problems:
+            logging.getLogger(__name__).warning(
+                "configuration incomplete (allowed outside production): %s",
+                "; ".join(problems),
+            )
 
 
 def get_settings() -> Settings:

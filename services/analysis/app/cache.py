@@ -44,3 +44,10 @@ class AnalysisCache:
 
     def is_locked(self, symbol: str) -> bool:
         return self._redis.exists(f"analysis-lock:{symbol}") == 1
+
+
+    def ping(self) -> bool:
+        try:
+            return bool(self._redis.ping())
+        except Exception:
+            return False

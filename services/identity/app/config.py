@@ -1,3 +1,4 @@
+import logging
 import os
 
 from pydantic_settings import BaseSettings
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = 3600
 
     demo_code: str = "demo"
+    cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
+    rate_limit_per_minute: int = 300
 
     # Google OAuth. Plain GOOGLE_* env is read as fallback in code because
     # pydantic-settings only maps the QUANTIK_ prefix.
@@ -60,6 +63,30 @@ class Settings(BaseSettings):
             and self.payos_api_key_value()
             and self.payos_checksum_key_value()
         )
+
+
+    def validate_runtime(self) -> list[str]:
+        """Return configuration problems. Production must fail fast on these."""
+        problems: list[str] = []
+        if not self.database_url:
+            problems.append("QUANTIK_DATABASE_URL is required")
+        if not self.internal_token:
+            problems.append("QUANTIK_INTERNAL_TOKEN is required")
+        if not (self.jwt_private_key or self.jwt_private_key_path):
+            problems.append("JWT private key is required")
+        if not (self.jwt_public_key or self.jwt_public_key_path):
+            problems.append("JWT public key is required")
+        return problems
+
+    def enforce_runtime_config(self) -> None:
+        problems = self.validate_runtime()
+        if problems and self.environment == "production":
+            raise RuntimeError("invalid configuration: " + "; ".join(problems))
+        if problems:
+            logging.getLogger(__name__).warning(
+                "configuration incomplete (allowed outside production): %s",
+                "; ".join(problems),
+            )
 
     def resolved_database_url(self) -> str:
         if self.database_url:
