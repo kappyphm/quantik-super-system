@@ -11,6 +11,8 @@ import {
 import {
   AppShell,
   ErrorNotice,
+  PageHeading,
+  Panel,
   redirectIfAuthError,
   LoginRequired,
   useRequireAuth,
@@ -20,6 +22,7 @@ import {
   createAnalysis,
   errorMessage,
   getAnalysis,
+  listAnalyses,
   type AnalysisJob,
   type AnalysisReport,
   type DeepModule,
@@ -144,7 +147,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="panel p-5">
         <h3 className="text-base font-semibold">Tổng quan</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div className="flex gap-2">
@@ -209,7 +212,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         ) : null}
       </section>
 
-      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="panel p-5">
         <h3 className="text-base font-semibold">Kế hoạch giao dịch</h3>
         {plan?.valid ? null : (
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
@@ -260,7 +263,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         </dl>
       </section>
 
-      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="panel p-5">
         <h3 className="text-base font-semibold">Mô phỏng rủi ro 10 phiên</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex gap-2">
@@ -286,7 +289,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         </dl>
       </section>
 
-      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="panel p-5">
         <h3 className="text-base font-semibold">Radar</h3>
         <div className="mt-3 flex flex-col gap-2">
           {Object.keys(RADAR_LABELS).map((axis) => {
@@ -297,7 +300,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
                 <span className="w-44 shrink-0">{RADAR_LABELS[axis]}</span>
                 <span className="h-2 flex-1 rounded bg-zinc-200 dark:bg-zinc-800">
                   <span
-                    className="block h-2 rounded bg-zinc-900 dark:bg-zinc-100"
+                    className="block h-2 rounded bg-[var(--accent)]"
                     style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }}
                   />
                 </span>
@@ -308,7 +311,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         </div>
       </section>
 
-      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="panel p-5">
         <h3 className="text-base font-semibold">Chấm điểm 21 tiêu chí</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex gap-2">
@@ -330,7 +333,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         </dl>
       </section>
 
-      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="panel p-5">
         <h3 className="text-base font-semibold">Module thành phần</h3>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
@@ -360,7 +363,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         ) : null}
       </section>
 
-      <details className="rounded border border-zinc-200 p-3 dark:border-zinc-800">
+      <details className="panel p-4">
         <summary className="cursor-pointer text-sm font-medium">Dữ liệu báo cáo (JSON)</summary>
         <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify(report, null, 2)}</pre>
       </details>
@@ -387,7 +390,7 @@ function LegacyReportView({ report }: { report: AnalysisReport }) {
       {nested.map(([key, value]) => (
         <details
           key={key}
-          className="rounded border border-zinc-200 p-3 dark:border-zinc-800"
+          className="panel p-4"
         >
           <summary className="cursor-pointer text-sm font-medium">{key}</summary>
           <pre className="mt-2 overflow-x-auto text-xs">
@@ -417,6 +420,43 @@ function AnalysisContent() {
   const [submitting, setSubmitting] = useState(false);
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<AnalysisJob[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  async function loadHistory() {
+    setHistoryLoading(true);
+    try {
+      const response = await listAnalyses(20);
+      setHistory(response.jobs);
+    } catch (err) {
+      if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (ready) void loadHistory();
+    // Chỉ tải lịch sử khi đã đăng nhập.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  useEffect(() => {
+    if (job && isTerminalAnalysisStatus(job.status)) void loadHistory();
+    // Làm mới lịch sử khi job hiện tại kết thúc.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.status]);
+
+  async function openHistoryJob(jobId: string) {
+    setError(null);
+    try {
+      const response = await getAnalysis(jobId);
+      setJob(response);
+      if (response.symbol) setSymbol(response.symbol);
+    } catch (err) {
+      if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
+    }
+  }
 
   useEffect(() => {
     if (!job?.job_id || isTerminalAnalysisStatus(job.status)) return;
@@ -484,31 +524,28 @@ function AnalysisContent() {
 
   return (
     <AppShell title="Phân tích">
-      <div className="flex flex-col gap-6">
-        <form
-          onSubmit={onSubmit}
-          className="flex max-w-md flex-col gap-3"
-        >
-          <label htmlFor="analysis-symbol" className="text-sm font-medium">
-            Mã chứng khoán
-          </label>
+      <PageHeading
+        title="Phân tích Quant"
+        description="Hiểu tín hiệu, xem các kịch bản và biết những rủi ro cần theo dõi."
+      >
+        <form onSubmit={onSubmit} className="flex items-center gap-2.5">
           <input
             id="analysis-symbol"
             type="text"
+            aria-label="Mã chứng khoán"
+            placeholder="FPT"
             value={symbol}
             onChange={(event) => setSymbol(event.target.value.toUpperCase())}
             required
             autoComplete="off"
-            className="rounded border border-zinc-300 px-3 py-2 uppercase dark:border-zinc-700 dark:bg-zinc-900"
+            className="min-h-[42px] w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-3 uppercase"
           />
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            {submitting ? "Đang gửi yêu cầu..." : "Phân tích"}
+          <button type="submit" disabled={submitting} className="btn-primary">
+            {submitting ? "Đang gửi yêu cầu..." : "Chọn mã"}
           </button>
         </form>
+      </PageHeading>
+      <div className="flex flex-col gap-6">
 
         {error ? <ErrorNotice message={error} /> : null}
 
@@ -560,6 +597,56 @@ function AnalysisContent() {
             ) : null}
           </section>
         ) : null}
+
+        <Panel title="Lịch sử phân tích">
+          {historyLoading ? (
+            <p className="px-[22px] py-4 text-sm text-[var(--muted)]">Đang tải...</p>
+          ) : history.length === 0 ? (
+            <p className="px-[22px] py-4 text-sm text-[var(--muted)]">
+              Chưa có yêu cầu phân tích nào.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-left">
+                    <th className="px-[22px] py-3 font-medium">Mã</th>
+                    <th className="py-3 font-medium">Trạng thái</th>
+                    <th className="py-3 font-medium">Thời gian tạo</th>
+                    <th className="py-3 pr-[22px] font-medium">Báo cáo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((item) => (
+                    <tr
+                      key={item.job_id ?? `${item.symbol}-${item.created_at}`}
+                      className="border-b border-[var(--border)]"
+                    >
+                      <td className="px-[22px] py-3 font-medium">{item.symbol ?? "-"}</td>
+                      <td className="py-3">{analysisStatusLabel(item.status)}</td>
+                      <td className="py-3">
+                        {item.created_at ? formatDateTime(item.created_at) : "-"}
+                      </td>
+                      <td className="py-3 pr-[22px]">
+                        {item.job_id ? (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => void openHistoryJob(item.job_id as string)}
+                          >
+                            Xem
+                          </button>
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
       </div>
     </AppShell>
   );

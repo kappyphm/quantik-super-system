@@ -620,3 +620,12 @@ export function createAnalysis(symbol: string): Promise<AnalysisJob> {
 export function getAnalysis(jobId: string): Promise<AnalysisJob> {
   return request<AnalysisJob>(ANALYSIS_BASE, `/analyses/${encodeURIComponent(jobId)}`);
 }
+
+export interface AnalysisListResponse {
+  jobs: AnalysisJob[];
+  next_cursor: string | null;
+}
+
+export function listAnalyses(limit = 20): Promise<AnalysisListResponse> {
+  return request<AnalysisListResponse>(ANALYSIS_BASE, `/analyses?limit=${limit}`);
+}
