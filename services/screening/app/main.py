@@ -16,6 +16,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from app.config import Settings
+from app.observability import install as install_observability
 from app.db import init_db, session_scope
 from app.identity_client import consume_screening
 from app.models import ScreeningResult, ScreeningRun
@@ -24,6 +25,7 @@ from app.provider import RetryableProviderError
 
 logger = logging.getLogger(__name__)
 settings = Settings()
+settings.enforce_runtime_config()
 
 
 @asynccontextmanager
@@ -36,6 +38,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Quantik Screening", lifespan=lifespan)
+install_observability(app, settings, "screening")
 
 
 def _run_header(run: ScreeningRun) -> dict:
@@ -75,6 +78,26 @@ def _board_row(result: ScreeningResult) -> dict:
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "screening"}
+
+
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok", "service": "screening"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import text
+
+    from app.db import get_engine
+
+    try:
+        with get_engine(settings).connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "service": "screening", "checks": {"database": "fail"}})
+    return {"status": "ready", "service": "screening", "checks": {"database": "ok"}}
 
 
 @app.get("/api/v1/screenings/latest")

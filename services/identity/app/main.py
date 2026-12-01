@@ -16,11 +16,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.observability import install as install_observability
 from app.db import Database
 from app.models import Account, Order, Plan, QuotaBucket, Subscription, UsageLedger
 from app.security import issue_access_token, verify_access_token
 
 settings = Settings()
+settings.enforce_runtime_config()
 db = Database(settings)
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -34,6 +36,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Quantik Identity", lifespan=lifespan)
+install_observability(app, settings, "identity")
 
 
 def get_session():
@@ -189,6 +192,23 @@ class CreateOrder(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "identity"}
+
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok", "service": "identity"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    from sqlalchemy import text
+
+    try:
+        with db.session() as session:
+            session.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "service": "identity", "checks": {"database": "fail"}})
+    return {"status": "ready", "service": "identity", "checks": {"database": "ok", "payos": "configured" if settings.payos_configured() else "stub"}}
+
 
 
 @app.post("/api/v1/auth/demo/exchange")

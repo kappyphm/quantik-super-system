@@ -31,6 +31,7 @@ from app.config import Settings
 from app.db import Database
 from app.identity_client import IdentityClient, IdentityUnavailable, QuotaExceeded
 from app.market import MarketDataError, configure_rate_limiter, fetch_bars, fetch_listing
+from app.observability import install as install_observability
 from app.models import Job, Report
 from app.pipeline import QUOTA_KIND, run_analysis_job
 from app.security import verify_access_token
@@ -92,6 +93,7 @@ def create_app(
     fetch_listing_fn=None,
 ) -> FastAPI:
     settings = settings or Settings()
+    settings.enforce_runtime_config()
     db = db or Database(settings)
     cache = cache or AnalysisCache(
         settings.redis_url, lock_ttl_seconds=settings.lock_ttl_seconds
@@ -105,6 +107,7 @@ def create_app(
         yield
 
     app = FastAPI(title="Quantik Analysis", lifespan=lifespan)
+    install_observability(app, settings, "analysis")
     app.state.settings = settings
     app.state.db = db
     app.state.cache = cache
@@ -154,6 +157,34 @@ def create_app(
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "analysis"}
+
+    @app.get("/health/live")
+    def health_live():
+        return {"status": "ok", "service": "analysis"}
+
+    @app.get("/health/ready")
+    def health_ready(request: Request):
+        from sqlalchemy import text
+
+        checks = {}
+        try:
+            with request.app.state.db.session() as session:
+                session.execute(text("SELECT 1"))
+            checks["database"] = "ok"
+        except Exception:
+            checks["database"] = "fail"
+        try:
+            cache_obj = request.app.state.cache
+            ping = getattr(cache_obj, "ping", None)
+            checks["redis"] = "ok" if (ping is None or ping()) else "fail"
+        except Exception:
+            checks["redis"] = "fail"
+        if "fail" in checks.values():
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "service": "analysis", "checks": checks},
+            )
+        return {"status": "ready", "service": "analysis", "checks": checks}
 
     @app.post("/api/v1/analyses", status_code=202)
     def create_analysis(
