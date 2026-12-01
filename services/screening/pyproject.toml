@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.55.0",
+    "vnstock>=6.0.2",
 ]
 
 [project.scripts]
@@ -21,6 +22,9 @@ quantik-screening = "quantik_screening:main"
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
+
+[[tool.uv.index]]
+url = "https://vnstocks.com/api/packages"
 
 [dependency-groups]
 dev = [
