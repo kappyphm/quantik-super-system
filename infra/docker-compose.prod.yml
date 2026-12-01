@@ -51,6 +51,7 @@ services:
     mem_limit: 1024m
     environment:
       QUANTIK_ENVIRONMENT: production
+      QUANTIK_SCREENING_SCHEDULER_ENABLED: "true"
     depends_on:
       screening-db:
         condition: service_healthy
