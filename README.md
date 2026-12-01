@@ -5,6 +5,7 @@ Hệ thống Quantik xây lại từ đầu. Production hiện tại (quantik.io
 ## Cấu trúc
 - `services/screening` — quét lọc toàn sàn (Long phụ trách docs + nghiệp vụ), DB riêng
 - `services/analysis` — phân tích chuyên sâu theo yêu cầu từng mã (Khánh phụ trách), DB riêng
+- `services/identity` — tài khoản, gói đăng ký, quota, thanh toán PayOS, DB riêng
 - `apps/web` — frontend, giao diện giữ sát production hiện tại; trang chủ đóng băng, cấm thay đổi
 - `packages/contracts` — hợp đồng API dùng chung, chỉ chứa schema
 - `infra` — compose, deploy

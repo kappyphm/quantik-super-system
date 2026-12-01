@@ -10,3 +10,8 @@
 - Hợp đồng API nằm ở packages/contracts; đổi hợp đồng phải qua PR riêng được duyệt trước khi code.
 - Logic chấm điểm/diễn giải chỉ ở backend; FE chỉ trình bày.
 - Định dạng số, polling, API client: 1 helper chung mỗi loại.
+
+## Identity service
+- services/identity: tài khoản, gói đăng ký, quota, thanh toán PayOS. DB riêng.
+- Screening và Analysis không tự quản lý user/gói; kiểm tra quyền dùng qua API của identity service.
+- Chính sách gói, giá, quota giữ nguyên như production hiện tại.
