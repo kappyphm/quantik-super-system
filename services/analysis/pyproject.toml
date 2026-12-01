@@ -7,13 +7,16 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
+    "cryptography>=50.0.2",
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
-    "psycopg>=3.3.9",
+    "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
     "redis>=8.2.0",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.55.0",
+    "vnstock>=6.0.2",
 ]
 
 [project.scripts]
@@ -23,7 +26,11 @@ quantik-analysis = "quantik_analysis:main"
 requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
 
+[[tool.uv.index]]
+url = "https://vnstocks.com/api/packages"
+
 [dependency-groups]
 dev = [
+    "fakeredis[lua]>=2.41.0",
     "pytest>=9.2.0",
 ]

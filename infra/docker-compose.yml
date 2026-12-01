@@ -24,23 +24,44 @@ services:
     image: redis:7
   identity:
     build: ../services/identity
+    volumes:
+      - ./secrets:/run/secrets:ro
+      - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@identity-db:5432/identity
-      QUANTIK_INTERNAL_TOKEN: ${QUANTIK_INTERNAL_TOKEN}
+      QUANTIK_INTERNAL_TOKEN: 
+      HOME: /root
+      VNSTOCK_API_KEY: 
+      DNSE_API_KEY: 
+      DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
     depends_on:
       - identity-db
   screening:
     build: ../services/screening
+    volumes:
+      - ./secrets:/run/secrets:ro
+      - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@screening-db:5432/screening
-      QUANTIK_INTERNAL_TOKEN: ${QUANTIK_INTERNAL_TOKEN}
+      QUANTIK_INTERNAL_TOKEN: 
+      HOME: /root
+      VNSTOCK_API_KEY: 
+      DNSE_API_KEY: 
+      DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
     depends_on:
       - screening-db
   analysis:
     build: ../services/analysis
+    volumes:
+      - ./secrets:/run/secrets:ro
+      - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@analysis-db:5432/analysis
-      QUANTIK_INTERNAL_TOKEN: ${QUANTIK_INTERNAL_TOKEN}
+      QUANTIK_INTERNAL_TOKEN: 
+      HOME: /root
+      VNSTOCK_API_KEY: 
+      DNSE_API_KEY: 
+      DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
       QUANTIK_REDIS_URL: redis://redis:6379/0
     depends_on:
       - analysis-db
