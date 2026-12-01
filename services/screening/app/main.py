@@ -1,9 +1,75 @@
-from fastapi import FastAPI
+"""Quantik Screening API.
+
+Endpoints:
+  GET  /health
+  GET  /api/v1/screenings/latest?slot=AM|PM|ALL
+  GET  /api/v1/screenings/{run_id}/board          (entitlement-checked)
+  GET  /api/v1/screenings/{run_id}/results?group=overall|distribution|strong|accumulation|all
+  POST /internal/screening/run                     (X-Internal-Token, sync smoke trigger)
+"""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Header, HTTPException, Query
+from pydantic import BaseModel
 
 from app.config import Settings
+from app.db import init_db, session_scope
+from app.identity_client import consume_screening
+from app.models import ScreeningResult, ScreeningRun
+from app.pipeline import get_published_run, get_run_results, run_screening
+from app.provider import RetryableProviderError
 
+logger = logging.getLogger(__name__)
 settings = Settings()
-app = FastAPI(title="Quantik Screening")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        init_db(settings)
+    except Exception:
+        logger.exception("init_db failed at startup; /health still served")
+    yield
+
+
+app = FastAPI(title="Quantik Screening", lifespan=lifespan)
+
+
+def _run_header(run: ScreeningRun) -> dict:
+    return {
+        "run_id": run.id,
+        "target_session": run.target_session,
+        "slot": run.slot,
+        "status": run.status,
+        "data_session": run.data_session,
+        "stale_sessions": 0,
+        "stale_reasons": [],
+        "expected_session": run.target_session,
+        "latest_attempt": run.published_at.isoformat() if run.published_at else None,
+        "symbol_count": run.symbol_count,
+        "eligible_count": run.eligible_count,
+    }
+
+
+def _board_row(result: ScreeningResult) -> dict:
+    payload = result.payload or {}
+    return {
+        "symbol": result.symbol,
+        "groups": payload.get("groups", {}),
+        "assessment": result.assessment,
+        "price_summary": payload.get("price_summary", {}),
+        "overall_score": result.overall_score,
+        "rejection_reasons": payload.get("rejection_reasons", []),
+        "volume_context": payload.get("volume_context", {}),
+        "units": {"price": "VND", "volume": "shares"},
+        "rank_overall": result.rank_overall,
+        "rank_distribution": result.rank_distribution,
+        "hard_pass": result.hard_pass,
+        "ranking_eligible": result.ranking_eligible,
+    }
 
 
 @app.get("/health")
@@ -13,9 +79,55 @@ def health():
 
 @app.get("/api/v1/screenings/latest")
 def latest(slot: str = "ALL"):
-    return {"slot": slot, "run": None}
+    with session_scope(settings) as session:
+        run = get_published_run(session, slot)
+        if run is None:
+            return {"slot": slot.upper(), "run": None}
+        return {"slot": slot.upper(), "run": _run_header(run)}
 
 
 @app.get("/api/v1/screenings/{run_id}/board")
-def board(run_id: str):
-    return {"run_id": run_id, "rows": []}
+def board(run_id: str, x_account_id: str = Header(default="anonymous")):
+    if not consume_screening(x_account_id, settings):
+        raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
+    with session_scope(settings) as session:
+        run = session.get(ScreeningRun, run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="RUN_NOT_FOUND")
+        rows = get_run_results(session, run_id, group="overall")
+        return {"header": _run_header(run), "rows": [_board_row(r) for r in rows]}
+
+
+@app.get("/api/v1/screenings/{run_id}/results")
+def results(run_id: str, group: str = Query(default="all")):
+    with session_scope(settings) as session:
+        run = session.get(ScreeningRun, run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="RUN_NOT_FOUND")
+        rows = get_run_results(session, run_id, group=group)
+        return {
+            "header": _run_header(run),
+            "group": group,
+            "rows": [_board_row(r) for r in rows],
+        }
+
+
+class RunRequest(BaseModel):
+    slot: str = "ALL"
+    symbols: list[str] | None = None
+
+
+@app.post("/internal/screening/run")
+def internal_run(body: RunRequest, x_internal_token: str = Header(default="")):
+    if not settings.internal_token or x_internal_token != settings.internal_token:
+        raise HTTPException(status_code=401, detail="INVALID_INTERNAL_TOKEN")
+    try:
+        summary = run_screening(slot=body.slot, symbols=body.symbols, settings=settings)
+    except RetryableProviderError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": exc.code, "retryable": True, "retry_after_seconds": exc.retry_after_seconds},
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return summary

@@ -1,23 +1,189 @@
-from fastapi import FastAPI
+import hashlib
+import hmac
+import json
+import secrets
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
+
+import httpx
+import jwt as pyjwt
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.db import Database
+from app.models import Account, Order, Plan, QuotaBucket, Subscription, UsageLedger
+from app.security import issue_access_token, verify_access_token
 
 settings = Settings()
-app = FastAPI(title="Quantik Identity")
+db = Database(settings)
+
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+QUOTA_KINDS = ("screening", "analysis")
 
 
-class Plan(BaseModel):
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init()
+    yield
+
+
+app = FastAPI(title="Quantik Identity", lifespan=lifespan)
+
+
+def get_session():
+    with db.session() as session:
+        yield session
+
+
+def vn_today() -> str:
+    return datetime.now(VN_TZ).date().isoformat()
+
+
+def ensure_initialized() -> None:
+    # TestClient without lifespan context still needs tables; init is idempotent.
+    db.init()
+
+
+def account_view(account: Account) -> dict:
+    return {
+        "id": account.id,
+        "email": account.email,
+        "display_name": account.display_name,
+        "is_demo": account.is_demo,
+    }
+
+
+def plan_view(plan: Plan) -> dict:
+    return {
+        "id": plan.id,
+        "code": plan.code,
+        "name": plan.name,
+        "price_vnd": plan.price_vnd,
+        "currency": "VND",
+        "duration_days": plan.duration_days,
+        "analysis_quota": plan.analysis_quota,
+        "daily_request_limit": plan.analysis_quota,
+        "screening_quota": plan.screening_quota,
+        "active_limit": plan.active_limit,
+        "features": plan.features or {},
+        "available": plan.available,
+        "replaces_plan_id": plan.replaces_plan_id,
+        "renewal": "PREPAID_NEXT_PERIOD",
+        "quota_period": "DAY",
+        "quota_timezone": "Asia/Ho_Chi_Minh",
+    }
+
+
+def order_view(order: Order) -> dict:
+    return {
+        "id": order.id,
+        "account_id": order.account_id,
+        "plan_code": order.plan_code,
+        "amount_vnd": order.amount_vnd,
+        "currency": "VND",
+        "status": order.status,
+        "reference_code": order.reference_code,
+        "payos_order_code": order.payos_order_code,
+        "created_at": order.created_at.isoformat() if order.created_at else None,
+        "paid_at": order.paid_at.isoformat() if order.paid_at else None,
+    }
+
+
+def get_plan_by_code(session: Session, code: str) -> Plan | None:
+    return session.scalar(select(Plan).where(Plan.code == code))
+
+
+def active_subscription(session: Session, account_id: str) -> Subscription | None:
+    now = datetime.now(timezone.utc)
+    stmt = (
+        select(Subscription)
+        .where(
+            Subscription.account_id == account_id,
+            Subscription.status == "active",
+            Subscription.valid_until > now,
+        )
+        .order_by(Subscription.valid_until.desc())
+    )
+    return session.scalar(stmt)
+
+
+def effective_plan(session: Session, account_id: str) -> Plan:
+    sub = active_subscription(session, account_id)
+    if sub is not None:
+        plan = session.get(Plan, sub.plan_id)
+        if plan is not None:
+            return plan
+    free = get_plan_by_code(session, "free")
+    if free is None:
+        raise HTTPException(status_code=500, detail={"code": "FREE_PLAN_MISSING"})
+    return free
+
+
+def quota_limit(plan: Plan, kind: str) -> int:
+    return plan.analysis_quota if kind == "analysis" else plan.screening_quota
+
+
+def get_bucket(session: Session, account_id: str, kind: str, date: str) -> QuotaBucket:
+    bucket = session.scalar(
+        select(QuotaBucket).where(
+            QuotaBucket.account_id == account_id,
+            QuotaBucket.kind == kind,
+            QuotaBucket.date == date,
+        )
+    )
+    if bucket is None:
+        bucket = QuotaBucket(account_id=account_id, kind=kind, date=date, used=0)
+        session.add(bucket)
+        session.flush()
+    return bucket
+
+
+def require_internal_token(x_internal_token: str | None = Header(default=None)) -> None:
+    expected = settings.internal_token
+    if not expected or not x_internal_token or not secrets.compare_digest(x_internal_token, expected):
+        raise HTTPException(status_code=401, detail={"code": "INTERNAL_TOKEN_INVALID"})
+
+
+def require_account(
+    authorization: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+) -> Account:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail={"code": "AUTH_REQUIRED"})
+    token = authorization.removeprefix("Bearer ").strip()
+    try:
+        claims = verify_access_token(settings, token)
+    except pyjwt.PyJWTError:
+        raise HTTPException(status_code=401, detail={"code": "TOKEN_INVALID"})
+    account = session.get(Account, claims.get("sub", ""))
+    if account is None:
+        raise HTTPException(status_code=401, detail={"code": "ACCOUNT_NOT_FOUND"})
+    return account
+
+
+class DemoExchange(BaseModel):
     code: str
-    price_vnd: int
-    duration_days: int
-    analysis_quota: int
-    screening_quota: int
 
 
-class QuotaCheck(BaseModel):
+class ConsumeRequest(BaseModel):
     account_id: str
     kind: str
+
+
+class RefundRequest(BaseModel):
+    account_id: str
+    kind: str
+    date: str | None = None
+
+
+class CreateOrder(BaseModel):
+    plan_code: str
 
 
 @app.get("/health")
@@ -25,16 +191,375 @@ def health():
     return {"status": "ok", "service": "identity"}
 
 
+@app.post("/api/v1/auth/demo/exchange")
+def demo_exchange(body: DemoExchange, session: Session = Depends(get_session)):
+    ensure_initialized()
+    if body.code != settings.demo_code:
+        raise HTTPException(status_code=401, detail={"code": "DEMO_CODE_INVALID"})
+    account = session.scalar(select(Account).where(Account.email == "demo@quantik.local"))
+    if account is None:
+        account = Account(email="demo@quantik.local", display_name="Demo", is_demo=True)
+        session.add(account)
+        session.commit()
+        session.refresh(account)
+    token = issue_access_token(settings, account.id, account.email)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": settings.access_token_ttl_seconds,
+        "account": account_view(account),
+    }
+
+
+@app.get("/api/v1/auth/google/start")
+def google_start():
+    client_id = settings.google_client_id_value()
+    if not client_id:
+        return JSONResponse(
+            status_code=501,
+            content={"code": "GOOGLE_NOT_CONFIGURED", "authorization_url": None},
+        )
+    params = {
+        "client_id": client_id,
+        "redirect_uri": settings.google_redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+        "prompt": "consent",
+    }
+    return {"authorization_url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)}
+
+
+@app.get("/api/v1/auth/google/callback")
+def google_callback(code: str = ""):
+    # Stub exchange: real token exchange + userinfo lookup lands with the
+    # production OAuth client. Documented in identity-billing-spec scope.
+    if not settings.google_client_id_value():
+        return JSONResponse(status_code=501, content={"code": "GOOGLE_NOT_CONFIGURED"})
+    return JSONResponse(
+        status_code=501,
+        content={"code": "GOOGLE_EXCHANGE_NOT_IMPLEMENTED", "detail": "stub exchange"},
+    )
+
+
+@app.get("/api/v1/me")
+def me(account: Account = Depends(require_account), session: Session = Depends(get_session)):
+    plan = effective_plan(session, account.id)
+    today = vn_today()
+    usage = {}
+    for kind in QUOTA_KINDS:
+        bucket = session.scalar(
+            select(QuotaBucket).where(
+                QuotaBucket.account_id == account.id,
+                QuotaBucket.kind == kind,
+                QuotaBucket.date == today,
+            )
+        )
+        limit = quota_limit(plan, kind)
+        used = bucket.used if bucket else 0
+        usage[kind] = {"used": used, "limit": limit, "remaining": max(limit - used, 0), "date": today}
+    sub = active_subscription(session, account.id)
+    return {
+        "account": account_view(account),
+        "plan": plan_view(plan),
+        "subscription": (
+            {
+                "id": sub.id,
+                "plan_code": sub.plan_code,
+                "valid_from": sub.valid_from.isoformat(),
+                "valid_until": sub.valid_until.isoformat(),
+            }
+            if sub
+            else None
+        ),
+        "usage": usage,
+    }
+
+
 @app.get("/api/v1/plans")
-def list_plans():
-    return {"plans": []}
+def list_plans(session: Session = Depends(get_session)):
+    ensure_initialized()
+    plans = session.scalars(select(Plan).where(Plan.available.is_(True)).order_by(Plan.price_vnd)).all()
+    return {"plans": [plan_view(p) for p in plans]}
+
+
+@app.post("/internal/entitlements/consume")
+def consume(
+    body: ConsumeRequest,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    if body.kind not in QUOTA_KINDS:
+        raise HTTPException(status_code=422, detail={"code": "KIND_INVALID"})
+    account = session.get(Account, body.account_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail={"code": "ACCOUNT_NOT_FOUND"})
+    plan = effective_plan(session, account.id)
+    limit = quota_limit(plan, body.kind)
+    today = vn_today()
+    bucket = get_bucket(session, account.id, body.kind, today)
+    if bucket.used >= limit:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "allowed": False,
+                "code": "QUOTA_EXCEEDED",
+                "remaining": 0,
+                "limit": limit,
+                "used": bucket.used,
+                "date": today,
+                "kind": body.kind,
+            },
+        )
+    bucket.used += 1
+    session.add(
+        UsageLedger(
+            account_id=account.id,
+            entry_type="consume",
+            quota_kind=body.kind,
+            date=today,
+            amount=1,
+        )
+    )
+    session.commit()
+    return {
+        "allowed": True,
+        "remaining": limit - bucket.used,
+        "limit": limit,
+        "used": bucket.used,
+        "date": today,
+        "kind": body.kind,
+    }
+
+
+@app.post("/internal/entitlements/refund")
+def refund(
+    body: RefundRequest,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    if body.kind not in QUOTA_KINDS:
+        raise HTTPException(status_code=422, detail={"code": "KIND_INVALID"})
+    account = session.get(Account, body.account_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail={"code": "ACCOUNT_NOT_FOUND"})
+    date = body.date or vn_today()
+    bucket = get_bucket(session, account.id, body.kind, date)
+    refunded = 0
+    if bucket.used > 0:
+        bucket.used -= 1
+        refunded = 1
+        session.add(
+            UsageLedger(
+                account_id=account.id,
+                entry_type="refund",
+                quota_kind=body.kind,
+                date=date,
+                amount=1,
+            )
+        )
+    session.commit()
+    plan = effective_plan(session, account.id)
+    limit = quota_limit(plan, body.kind)
+    return {
+        "refunded": refunded == 1,
+        "remaining": max(limit - bucket.used, 0),
+        "limit": limit,
+        "used": bucket.used,
+        "date": date,
+        "kind": body.kind,
+    }
 
 
 @app.post("/internal/quota/check")
-def quota_check(body: QuotaCheck):
-    return {"allowed": True, "account_id": body.account_id, "kind": body.kind}
+def quota_check(
+    body: ConsumeRequest,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    # Non-consuming check kept for screening compatibility.
+    ensure_initialized()
+    if body.kind not in QUOTA_KINDS:
+        raise HTTPException(status_code=422, detail={"code": "KIND_INVALID"})
+    account = session.get(Account, body.account_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail={"code": "ACCOUNT_NOT_FOUND"})
+    plan = effective_plan(session, account.id)
+    limit = quota_limit(plan, body.kind)
+    today = vn_today()
+    bucket = session.scalar(
+        select(QuotaBucket).where(
+            QuotaBucket.account_id == account.id,
+            QuotaBucket.kind == body.kind,
+            QuotaBucket.date == today,
+        )
+    )
+    used = bucket.used if bucket else 0
+    return {
+        "allowed": used < limit,
+        "account_id": body.account_id,
+        "kind": body.kind,
+        "remaining": max(limit - used, 0),
+        "limit": limit,
+        "used": used,
+        "date": today,
+    }
 
 
-@app.post("/api/v1/orders")
-def create_order():
-    return {"status": "not_implemented"}
+@app.post("/api/v1/orders", status_code=201)
+def create_order(
+    body: CreateOrder,
+    account: Account = Depends(require_account),
+    session: Session = Depends(get_session),
+):
+    ensure_initialized()
+    plan = get_plan_by_code(session, body.plan_code)
+    if plan is None or not plan.available:
+        raise HTTPException(status_code=404, detail={"code": "PLAN_NOT_FOUND"})
+    order = Order(
+        account_id=account.id,
+        plan_id=plan.id,
+        plan_code=plan.code,
+        amount_vnd=plan.price_vnd,
+        status="pending",
+        reference_code="QK" + secrets.token_hex(6).upper(),
+    )
+    session.add(order)
+    session.commit()
+    session.refresh(order)
+    return order_view(order)
+
+
+@app.get("/api/v1/orders")
+def list_orders(account: Account = Depends(require_account), session: Session = Depends(get_session)):
+    orders = session.scalars(
+        select(Order).where(Order.account_id == account.id).order_by(Order.created_at.desc())
+    ).all()
+    return {"orders": [order_view(o) for o in orders]}
+
+
+@app.get("/api/v1/orders/{order_id}")
+def get_order(
+    order_id: str,
+    account: Account = Depends(require_account),
+    session: Session = Depends(get_session),
+):
+    order = session.get(Order, order_id)
+    if order is None or order.account_id != account.id:
+        raise HTTPException(status_code=404, detail={"code": "ORDER_NOT_FOUND"})
+    return order_view(order)
+
+
+def payos_signature(payload: dict, checksum_key: str) -> str:
+    # PayOS signs the sorted key=value string of the data object.
+    items = sorted((k, v) for k, v in payload.items() if v is not None)
+    raw = "&".join(f"{k}={v}" for k, v in items)
+    return hmac.new(checksum_key.encode(), raw.encode(), hashlib.sha256).hexdigest()
+
+
+@app.post("/api/v1/orders/{order_id}/payos-link")
+def payos_link(
+    order_id: str,
+    account: Account = Depends(require_account),
+    session: Session = Depends(get_session),
+):
+    order = session.get(Order, order_id)
+    if order is None or order.account_id != account.id:
+        raise HTTPException(status_code=404, detail={"code": "ORDER_NOT_FOUND"})
+    if order.status != "pending":
+        raise HTTPException(status_code=409, detail={"code": "ORDER_NOT_PENDING"})
+    if not settings.payos_configured():
+        return {"checkout_url": None, "status": "payos_not_configured"}
+    order_code = int(datetime.now(timezone.utc).timestamp()) % 1_000_000_000
+    payload = {
+        "orderCode": order_code,
+        "amount": order.amount_vnd,
+        "description": order.reference_code,
+        "cancelUrl": "https://quantik.io.vn/account/orders",
+        "returnUrl": "https://quantik.io.vn/account/orders",
+    }
+    payload["signature"] = payos_signature(payload, settings.payos_checksum_key_value())
+    try:
+        response = httpx.post(
+            f"{settings.payos_base_url}/v2/payment-requests",
+            json=payload,
+            headers={
+                "x-client-id": settings.payos_client_id_value(),
+                "x-api-key": settings.payos_api_key_value(),
+            },
+            timeout=15,
+        )
+        data = response.json()
+    except Exception:
+        return JSONResponse(status_code=502, content={"code": "PAYOS_UNAVAILABLE"})
+    checkout_url = (data.get("data") or {}).get("checkoutUrl")
+    if not checkout_url:
+        return JSONResponse(status_code=502, content={"code": "PAYOS_LINK_FAILED", "payos": data})
+    order.payos_order_code = order_code
+    session.commit()
+    return {"checkout_url": checkout_url, "status": "created", "order_code": order_code}
+
+
+def grant_subscription(session: Session, order: Order) -> Subscription:
+    plan = session.get(Plan, order.plan_id)
+    now = datetime.now(timezone.utc)
+    sub = Subscription(
+        account_id=order.account_id,
+        plan_id=order.plan_id,
+        plan_code=order.plan_code,
+        status="active",
+        valid_from=now,
+        valid_until=now + timedelta(days=plan.duration_days if plan else 30),
+    )
+    session.add(sub)
+    session.add(
+        UsageLedger(
+            account_id=order.account_id,
+            entry_type="grant",
+            amount=order.amount_vnd,
+            ref_type="order",
+            ref_id=order.id,
+        )
+    )
+    return sub
+
+
+@app.post("/api/v1/payments/payos/webhook")
+async def payos_webhook(request: Request, session: Session = Depends(get_session)):
+    ensure_initialized()
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail={"code": "WEBHOOK_BODY_INVALID"})
+    data = body.get("data") or {}
+    signature = body.get("signature") or ""
+    checksum_key = settings.payos_checksum_key_value()
+    if checksum_key:
+        expected = payos_signature(data, checksum_key)
+        if not signature or not hmac.compare_digest(signature, expected):
+            raise HTTPException(status_code=400, detail={"code": "WEBHOOK_SIGNATURE_INVALID"})
+    elif settings.environment != "development":
+        raise HTTPException(status_code=400, detail={"code": "WEBHOOK_NOT_CONFIGURED"})
+    # Development without a checksum key accepts the payload (documented stub).
+    code = str(body.get("code", "00"))
+    order_code = data.get("orderCode")
+    reference = data.get("description") or data.get("reference_code")
+    order = None
+    if order_code is not None:
+        order = session.scalar(select(Order).where(Order.payos_order_code == int(order_code)))
+    if order is None and reference:
+        order = session.scalar(select(Order).where(Order.reference_code == str(reference)))
+    if order is None:
+        raise HTTPException(status_code=404, detail={"code": "ORDER_NOT_FOUND"})
+    if code not in ("00", "0"):
+        return {"success": False, "code": code}
+    if order.status == "paid":
+        return {"success": True, "already_paid": True}
+    order.status = "paid"
+    order.paid_at = datetime.now(timezone.utc)
+    sub = grant_subscription(session, order)
+    session.commit()
+    session.refresh(sub)
+    return {"success": True, "subscription_id": sub.id, "plan_code": sub.plan_code}
