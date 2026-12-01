@@ -20,10 +20,13 @@ import {
   errorMessage,
   getAnalysis,
   type AnalysisJob,
+  type AnalysisReport,
+  type DeepModule,
 } from "@/lib/api";
 import {
   analysisStatusLabel,
   formatDateTime,
+  formatVnd,
   isFailedAnalysisStatus,
   isTerminalAnalysisStatus,
 } from "@/lib/format";
@@ -40,11 +43,331 @@ function isPrimitive(value: unknown): boolean {
   );
 }
 
-function ReportView({ report }: { report: unknown }) {
-  if (report == null) return null;
-  if (typeof report !== "object") {
-    return <p className="text-sm">{String(report)}</p>;
+function fmtPct(value: number | null | undefined, digits = 2): string {
+  if (value == null || Number.isNaN(value)) return "-";
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+function fmtNum(value: number | null | undefined, digits = 2): string {
+  if (value == null || Number.isNaN(value)) return "-";
+  return value.toLocaleString("vi-VN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  BUY_NOW: "Mua ngay",
+  WATCH: "Theo dõi",
+  AVOID: "Tránh",
+};
+
+const TIMING_LABELS: Record<string, string> = {
+  READY: "Sẵn sàng",
+  WATCH: "Chờ thêm",
+  BLOCKED: "Bị chặn",
+};
+
+const MODULE_LABELS: Record<string, string> = {
+  dist: "Phân phối lợi suất",
+  stats: "Thống kê lợi suất",
+  vol: "Biến động",
+  ac: "Tự tương quan",
+  arima: "ARIMA (AR)",
+  garch: "GARCH(1,1)",
+  hmm: "Chế độ HMM",
+  alpha: "Alpha so chỉ số",
+  sr: "Hỗ trợ / kháng cự",
+  trend: "Xu hướng",
+  flow: "Dòng tiền (CMF)",
+  momentum_alpha: "Động lượng",
+  hurst: "Hurst",
+  mean_reversion: "Hồi quy trung bình",
+};
+
+const RADAR_LABELS: Record<string, string> = {
+  distribution: "Phân phối",
+  arima: "ARIMA",
+  garch: "GARCH",
+  context: "Bối cảnh chỉ số",
+  directional_alpha: "Alpha hướng",
+  simulation_risk: "Rủi ro mô phỏng",
+  trade_plan: "Kế hoạch giao dịch",
+};
+
+const GROUP_LABELS: Record<string, string> = {
+  strong: "MẠNH",
+  accumulation: "TÍCH LŨY",
+  distribution: "PHÂN PHỐI",
+};
+
+function moduleSummary(mod: DeepModule): string {
+  if (mod.available === false) return `Không khả dụng: ${mod.reason ?? "-"}`;
+  const picks: [string, string][] = [
+    ["sharpe", "Sharpe"],
+    ["cmf_20", "CMF20"],
+    ["state", "Trạng thái"],
+    ["regime", "Chế độ"],
+    ["score", "Điểm"],
+    ["alpha_composite", "Alpha"],
+    ["conditional_vol_annualized", "Vol GARCH/năm"],
+    ["next_return_forecast", "Dự báo 1 phiên"],
+    ["efficiency_ratio_20", "ER20"],
+    ["support", "Hỗ trợ"],
+    ["resistance", "Kháng cự"],
+    ["is_gaussian", "Chuẩn"],
+    ["vol_ratio", "Tỷ lệ vol"],
+  ];
+  const parts: string[] = [];
+  for (const [key, label] of picks) {
+    const value = mod[key];
+    if (value === undefined || value === null) continue;
+    parts.push(`${label}: ${typeof value === "number" ? fmtNum(value, 4) : String(value)}`);
+    if (parts.length >= 2) break;
   }
+  return parts.length > 0 ? parts.join(" · ") : "Đã tính";
+}
+
+function DeepReportView({ report }: { report: AnalysisReport }) {
+  const deep = report.deep;
+  if (!deep) return <LegacyReportView report={report} />;
+  const final = deep.final_score;
+  const agreement = deep.agreement;
+  const plan = deep.trade_plan;
+  const sim = deep.simulation_risk;
+  const radar = deep.radar ?? {};
+  const modules = deep.modules ?? {};
+  const errors = deep.component_errors ?? {};
+  const groups = report.scoring?.groups ?? {};
+  const action = deep.action?.action ?? report.action;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold">Tổng quan</h3>
+        <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex gap-2">
+            <dt className="font-medium">Điểm cuối:</dt>
+            <dd>{fmtNum(final?.score ?? report.final_score)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Xếp hạng:</dt>
+            <dd>{final?.rank ?? report.rank ?? "-"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Hành động:</dt>
+            <dd>{action ? (ACTION_LABELS[action] ?? action) : "-"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Dự báo 10 phiên:</dt>
+            <dd>{fmtPct(agreement?.forecast_ret ?? report.forecast_ret)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Dự báo ròng sau chi phí:</dt>
+            <dd>{fmtPct(agreement?.net_forecast_ret ?? report.net_forecast_ret)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Thời điểm:</dt>
+            <dd>
+              {agreement?.timing
+                ? (TIMING_LABELS[agreement.timing] ?? agreement.timing)
+                : "-"}
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Phiên dữ liệu:</dt>
+            <dd>{report.last_session ?? "-"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Số phiên:</dt>
+            <dd>{report.bars_count ?? "-"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Chế độ VNINDEX:</dt>
+            <dd>{deep.index_regime?.regime ?? "-"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Chất lượng dữ liệu:</dt>
+            <dd>
+              {fmtNum(deep.data_quality?.score)} ({deep.data_quality?.status ?? "-"})
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Thanh khoản (hạng):</dt>
+            <dd>{deep.liquidity?.tier ?? "-"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Chi phí vòng:</dt>
+            <dd>{fmtNum(deep.cost?.roundtrip_bps)} bps</dd>
+          </div>
+        </dl>
+        {deep.action?.reason_codes && deep.action.reason_codes.length > 0 ? (
+          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+            Mã lý do: {deep.action.reason_codes.join(", ")}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold">Kế hoạch giao dịch</h3>
+        {plan?.valid ? null : (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Kế hoạch chưa hợp lệ{plan?.reason ? `: ${plan.reason}` : ""}.
+          </p>
+        )}
+        <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex gap-2">
+            <dt className="font-medium">Giá vào:</dt>
+            <dd>{fmtNum(plan?.entry, 0)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Dừng lỗ:</dt>
+            <dd>
+              {fmtNum(plan?.stop_loss, 0)} ({fmtPct(plan?.stop_pct)})
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Chốt lời:</dt>
+            <dd>
+              {fmtNum(plan?.take_profit, 0)} ({fmtPct(plan?.target_pct)})
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Tỷ lệ lãi/lỗ:</dt>
+            <dd>{fmtNum(plan?.reward_risk)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Khối lượng:</dt>
+            <dd>
+              {plan?.quantity_shares != null
+                ? `${plan.quantity_shares.toLocaleString("vi-VN")} cổ phiếu`
+                : "-"}
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Giá trị vị thế:</dt>
+            <dd>{formatVnd(plan?.position_value_vnd)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Rủi ro tối đa:</dt>
+            <dd>{formatVnd(plan?.risk_vnd)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">ATR(14):</dt>
+            <dd>{fmtNum(plan?.atr14, 0)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold">Mô phỏng rủi ro 10 phiên</h3>
+        <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div className="flex gap-2">
+            <dt className="font-medium">Xác suất tăng:</dt>
+            <dd>{fmtPct(sim?.prob_up, 1)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Xác suất lỗ trên 3%:</dt>
+            <dd>{fmtPct(sim?.lock_risk_prob_loss_gt_3pct, 1)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Lợi suất phân vị 5%:</dt>
+            <dd>{fmtPct(sim?.return_p05)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Lợi suất trung vị:</dt>
+            <dd>{fmtPct(sim?.return_p50)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Lợi suất phân vị 95%:</dt>
+            <dd>{fmtPct(sim?.return_p95)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold">Radar</h3>
+        <div className="mt-3 flex flex-col gap-2">
+          {Object.keys(RADAR_LABELS).map((axis) => {
+            const raw = radar[axis];
+            const value = typeof raw === "number" ? raw : null;
+            return (
+              <div key={axis} className="flex items-center gap-3 text-sm">
+                <span className="w-44 shrink-0">{RADAR_LABELS[axis]}</span>
+                <span className="h-2 flex-1 rounded bg-zinc-200 dark:bg-zinc-800">
+                  <span
+                    className="block h-2 rounded bg-zinc-900 dark:bg-zinc-100"
+                    style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }}
+                  />
+                </span>
+                <span className="w-14 text-right">{fmtNum(value, 1)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold">Chấm điểm 21 tiêu chí</h3>
+        <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div className="flex gap-2">
+            <dt className="font-medium">Điểm tổng:</dt>
+            <dd>{fmtNum(report.scoring?.overall_score)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="font-medium">Đánh giá:</dt>
+            <dd>{report.scoring?.assessment ?? "-"}</dd>
+          </div>
+          {Object.entries(groups).map(([group, summary]) => (
+            <div key={group} className="flex gap-2">
+              <dt className="font-medium">{GROUP_LABELS[group] ?? group}:</dt>
+              <dd>
+                {fmtNum(summary.score)} ({summary.true_count ?? "-"}/7 đạt)
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold">Module thành phần</h3>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-zinc-200 text-left dark:border-zinc-800">
+                <th className="py-2 pr-3 font-medium">Module</th>
+                <th className="py-2 font-medium">Kết quả</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(modules).map(([name, mod]) => (
+                <tr key={name} className="border-b border-zinc-100 dark:border-zinc-900">
+                  <td className="py-2 pr-3 font-medium">{MODULE_LABELS[name] ?? name}</td>
+                  <td className="py-2">{moduleSummary(mod)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {Object.keys(errors).length > 0 ? (
+          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+            Thành phần lỗi:{" "}
+            {Object.entries(errors)
+              .map(([name, reason]) => `${MODULE_LABELS[name] ?? name} (${reason})`)
+              .join(", ")}
+          </p>
+        ) : null}
+      </section>
+
+      <details className="rounded border border-zinc-200 p-3 dark:border-zinc-800">
+        <summary className="cursor-pointer text-sm font-medium">Dữ liệu báo cáo (JSON)</summary>
+        <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify(report, null, 2)}</pre>
+      </details>
+    </div>
+  );
+}
+
+function LegacyReportView({ report }: { report: AnalysisReport }) {
   const entries = Object.entries(report as Record<string, unknown>);
   const primitives = entries.filter(([, value]) => isPrimitive(value));
   const nested = entries.filter(([, value]) => !isPrimitive(value));
@@ -73,6 +396,10 @@ function ReportView({ report }: { report: unknown }) {
       ))}
     </div>
   );
+}
+
+function ReportView({ report }: { report: AnalysisReport }) {
+  return <DeepReportView report={report} />;
 }
 
 function AnalysisContent() {

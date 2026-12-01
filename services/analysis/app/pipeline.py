@@ -16,6 +16,7 @@ from sqlalchemy import select
 from app.identity_client import IdentityClient, IdentityUnavailable
 from app.market import MarketDataError
 from app.models import Job, Report
+from app.deep import build_deep_report
 from app.scoring import score_symbol, validate_bars
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,12 @@ def run_analysis_job(
                 index_bars = None
 
             scored = score_symbol(symbol, bars, index_bars)
+            deep = build_deep_report(symbol, bars, index_bars, scored)
+            if deep["data_quality"]["hard_fail"]:
+                codes = ",".join(d["code"] for d in deep["data_quality"]["deductions"])
+                _fail_job(session, identity, job, "DATA_QUALITY_FAIL", codes)
+                _fail_queued(session, identity, symbol, "DATA_QUALITY_FAIL", codes)
+                return
             payload = {
                 "symbol": symbol,
                 "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -122,6 +129,14 @@ def run_analysis_job(
                 "last_session": bars[-1]["date"],
                 "index_available": index_bars is not None,
                 "scoring": scored,
+                "deep": deep,
+                "final_score": deep["final_score"]["score"],
+                "rank": deep["final_score"]["rank"],
+                "action": deep["action"]["action"],
+                "forecast_ret": deep["agreement"]["forecast_ret"],
+                "net_forecast_ret": deep["agreement"]["net_forecast_ret"],
+                "trade_plan": deep["trade_plan"],
+                "radar": deep["radar"],
             }
             report = Report(job_id=job.id, symbol=symbol, payload=payload)
             session.add(report)

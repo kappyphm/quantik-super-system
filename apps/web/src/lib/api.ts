@@ -380,11 +380,109 @@ export function getScreeningResults(
 
 // ---- Analysis ----
 
+export interface DeepModule {
+  available?: boolean;
+  reason?: string;
+  method?: string;
+  [key: string]: unknown;
+}
+
+export interface TradePlan {
+  valid?: boolean;
+  reason?: string | null;
+  entry?: number | null;
+  stop_loss?: number | null;
+  take_profit?: number | null;
+  stop_pct?: number | null;
+  target_pct?: number | null;
+  reward_risk?: number | null;
+  atr14?: number | null;
+  quantity_shares?: number | null;
+  position_value_vnd?: number | null;
+  risk_vnd?: number | null;
+  [key: string]: unknown;
+}
+
+export interface DeepReport {
+  policy?: string;
+  data_quality?: {
+    score?: number | null;
+    status?: string;
+    sessions?: number | null;
+    deductions?: { code?: string; points?: number; detail?: string }[];
+    [key: string]: unknown;
+  };
+  liquidity?: {
+    adv20_vnd?: number | null;
+    tier?: string;
+    slippage_bps_per_side?: number | null;
+    meets_min_adv20?: boolean;
+    [key: string]: unknown;
+  };
+  modules?: Record<string, DeepModule>;
+  simulation_risk?: {
+    available?: boolean;
+    prob_up?: number | null;
+    lock_risk_prob_loss_gt_3pct?: number | null;
+    return_p05?: number | null;
+    return_p50?: number | null;
+    return_p95?: number | null;
+    [key: string]: unknown;
+  };
+  index_regime?: { regime?: string; [key: string]: unknown };
+  agreement?: {
+    direction?: number | null;
+    forecast_ret?: number | null;
+    net_forecast_ret?: number | null;
+    timing?: string;
+    signal_strong?: boolean;
+    [key: string]: unknown;
+  };
+  cost?: { roundtrip_bps?: number | null; [key: string]: unknown };
+  trade_plan?: TradePlan;
+  final_score?: {
+    score?: number | null;
+    rank?: string;
+    factors?: Record<string, number>;
+    [key: string]: unknown;
+  };
+  action?: { action?: string; reason_codes?: string[]; [key: string]: unknown };
+  radar?: Record<string, number | string | undefined>;
+  component_errors?: Record<string, string>;
+  [key: string]: unknown;
+}
+
+export interface AnalysisReport {
+  symbol?: string;
+  generated_at?: string;
+  bars_count?: number;
+  last_session?: string;
+  index_available?: boolean;
+  scoring?: {
+    overall_score?: number | null;
+    assessment?: string;
+    groups?: Record<
+      string,
+      { score?: number | null; true_count?: number; coverage_ratio?: number | null }
+    >;
+    [key: string]: unknown;
+  };
+  deep?: DeepReport;
+  final_score?: number | null;
+  rank?: string;
+  action?: string;
+  forecast_ret?: number | null;
+  net_forecast_ret?: number | null;
+  trade_plan?: TradePlan;
+  radar?: Record<string, number | string | undefined>;
+  [key: string]: unknown;
+}
+
 export interface AnalysisJob {
   job_id?: string;
   symbol?: string;
   status: string;
-  report?: unknown;
+  report?: AnalysisReport | null;
   report_id?: string | null;
   error_code?: string | null;
   error_detail?: string | null;
