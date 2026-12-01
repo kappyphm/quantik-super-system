@@ -21,3 +21,9 @@
 ## Cập nhật thường xuyên
 - Push branch lên GitHub trong ngày làm việc để các AI khác không làm trùng.
 - Không giữ code chỉ ở máy local quá 1 ngày làm việc.
+
+## Quy trình merge (Khánh chốt 2026-12-01)
+1. Luôn pull main về branch trước.
+2. Kiểm tra hoạt động và kiểm tra conflict trên branch.
+3. Sạch conflict và chạy được mới đẩy merge.
+4. Không push trực tiếp vào main, không force push vào main.
