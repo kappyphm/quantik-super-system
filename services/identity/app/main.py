@@ -1,5 +1,7 @@
 import hashlib
 import hmac
+import logging
+import re
 import json
 import secrets
 from contextlib import asynccontextmanager
@@ -24,6 +26,8 @@ from app.security import issue_access_token, verify_access_token
 settings = Settings()
 settings.enforce_runtime_config()
 db = Database(settings)
+
+logger = logging.getLogger(__name__)
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 QUOTA_KINDS = ("screening", "analysis")
@@ -921,3 +925,222 @@ def admin_reconcile_order(
         "plan_code": sub.plan_code,
         "order": order_view(order),
     }
+
+# --- Admin plan management (FR-ID-04) ---
+# Admin surface follows the existing internal pattern: /internal/* guarded
+# by require_internal_token. Plans are never hard-deleted (orders and
+# subscriptions reference them); deactivation flips `available` off, which
+# removes the plan from the public list and blocks new orders while
+# existing subscriptions keep their plan.
+
+PLAN_CODE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+PLAN_FEATURE_KEYS = ("screening", "analysis")
+
+
+def _validate_features(value):
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("features must be an object")
+    unknown = set(value) - set(PLAN_FEATURE_KEYS)
+    if unknown:
+        raise ValueError(f"unknown feature keys: {sorted(unknown)}")
+    for key, flag in value.items():
+        if not isinstance(flag, bool):
+            raise ValueError(f"features.{key} must be a boolean")
+    return value
+
+
+class PlanInput(BaseModel):
+    code: str
+    name: str
+    price_vnd: int = Field(default=0, ge=0)
+    duration_days: int = Field(default=30, ge=1)
+    analysis_quota: int = Field(default=5, ge=1, le=100000)
+    screening_quota: int = Field(default=5, ge=0, le=100000)
+    active_limit: int = Field(default=1, ge=1)
+    features: dict = Field(default_factory=dict)
+    available: bool = True
+    replaces_plan_id: str | None = None
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, value: str) -> str:
+        code = value.strip().lower()
+        if not code or len(code) > 64 or not PLAN_CODE_PATTERN.match(code):
+            raise ValueError("code must be a lowercase slug (a-z, 0-9, -, _), max 64 chars")
+        return code
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        name = value.strip()
+        if not name or len(name) > 255:
+            raise ValueError("name must be 1-255 characters")
+        return name
+
+    @field_validator("features")
+    @classmethod
+    def _features(cls, value):
+        return _validate_features(value)
+
+
+class PlanPatch(BaseModel):
+    name: str | None = None
+    price_vnd: int | None = Field(default=None, ge=0)
+    duration_days: int | None = Field(default=None, ge=1)
+    analysis_quota: int | None = Field(default=None, ge=1, le=100000)
+    screening_quota: int | None = Field(default=None, ge=0, le=100000)
+    active_limit: int | None = Field(default=None, ge=1)
+    features: dict | None = None
+    available: bool | None = None
+    replaces_plan_id: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value):
+        if value is None:
+            return value
+        name = value.strip()
+        if not name or len(name) > 255:
+            raise ValueError("name must be 1-255 characters")
+        return name
+
+    @field_validator("features")
+    @classmethod
+    def _features(cls, value):
+        return _validate_features(value) if value is not None else value
+
+
+def _check_replaces_plan(session: Session, replaces_plan_id: str | None, own_id: str | None = None) -> None:
+    if replaces_plan_id is None:
+        return
+    if own_id is not None and replaces_plan_id == own_id:
+        raise HTTPException(status_code=422, detail={"code": "PLAN_REPLACES_SELF"})
+    if session.get(Plan, replaces_plan_id) is None:
+        raise HTTPException(status_code=422, detail={"code": "PLAN_REPLACES_NOT_FOUND"})
+
+
+def _get_plan_or_404(session: Session, plan_id: str) -> Plan:
+    plan = session.get(Plan, plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail={"code": "PLAN_NOT_FOUND"})
+    return plan
+
+
+@app.get("/internal/plans")
+def admin_list_plans(
+    available: bool | None = None,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    stmt = select(Plan).order_by(Plan.price_vnd, Plan.code)
+    if available is not None:
+        stmt = stmt.where(Plan.available.is_(available))
+    plans = session.scalars(stmt).all()
+    return {"plans": [plan_view(p) for p in plans]}
+
+
+@app.get("/internal/plans/{plan_id}")
+def admin_get_plan(
+    plan_id: str,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    return plan_view(_get_plan_or_404(session, plan_id))
+
+
+@app.post("/internal/plans", status_code=201)
+def admin_create_plan(
+    body: PlanInput,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    if get_plan_by_code(session, body.code) is not None:
+        raise HTTPException(status_code=409, detail={"code": "PLAN_CODE_EXISTS"})
+    _check_replaces_plan(session, body.replaces_plan_id)
+    plan = Plan(**body.model_dump())
+    session.add(plan)
+    session.commit()
+    session.refresh(plan)
+    logger.info("admin plan created code=%s id=%s", plan.code, plan.id)
+    return plan_view(plan)
+
+
+@app.put("/internal/plans/{plan_id}")
+def admin_update_plan(
+    plan_id: str,
+    body: PlanInput,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    plan = _get_plan_or_404(session, plan_id)
+    if body.code != plan.code:
+        raise HTTPException(status_code=422, detail={"code": "PLAN_CODE_IMMUTABLE"})
+    _check_replaces_plan(session, body.replaces_plan_id, own_id=plan.id)
+    if plan.code == "free" and not body.available:
+        raise HTTPException(status_code=409, detail={"code": "FREE_PLAN_PROTECTED"})
+    for field, value in body.model_dump().items():
+        setattr(plan, field, value)
+    session.commit()
+    session.refresh(plan)
+    logger.info("admin plan updated code=%s id=%s", plan.code, plan.id)
+    return plan_view(plan)
+
+
+@app.patch("/internal/plans/{plan_id}")
+def admin_patch_plan(
+    plan_id: str,
+    body: PlanPatch,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    plan = _get_plan_or_404(session, plan_id)
+    updates = body.model_dump(exclude_unset=True)
+    if "replaces_plan_id" in updates:
+        _check_replaces_plan(session, updates["replaces_plan_id"], own_id=plan.id)
+    if plan.code == "free" and updates.get("available") is False:
+        raise HTTPException(status_code=409, detail={"code": "FREE_PLAN_PROTECTED"})
+    for field, value in updates.items():
+        setattr(plan, field, value)
+    session.commit()
+    session.refresh(plan)
+    logger.info("admin plan patched code=%s id=%s fields=%s", plan.code, plan.id, sorted(updates))
+    return plan_view(plan)
+
+
+@app.post("/internal/plans/{plan_id}/deactivate")
+def admin_deactivate_plan(
+    plan_id: str,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    plan = _get_plan_or_404(session, plan_id)
+    if plan.code == "free":
+        raise HTTPException(status_code=409, detail={"code": "FREE_PLAN_PROTECTED"})
+    plan.available = False
+    session.commit()
+    session.refresh(plan)
+    logger.info("admin plan deactivated code=%s id=%s", plan.code, plan.id)
+    return plan_view(plan)
+
+
+@app.post("/internal/plans/{plan_id}/activate")
+def admin_activate_plan(
+    plan_id: str,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    plan = _get_plan_or_404(session, plan_id)
+    plan.available = True
+    session.commit()
+    session.refresh(plan)
+    logger.info("admin plan activated code=%s id=%s", plan.code, plan.id)
+    return plan_view(plan)
