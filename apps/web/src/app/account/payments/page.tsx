@@ -7,6 +7,7 @@ import {
   AppShell,
   ErrorNotice,
   redirectIfAuthError,
+  LoginRequired,
   useRequireAuth,
 } from "@/components/app-shell";
 import { errorMessage, listOrders, type Order } from "@/lib/api";
@@ -36,6 +37,14 @@ export default function AccountPaymentsPage() {
       cancelled = true;
     };
   }, [ready, router]);
+
+  if (!ready) {
+    return (
+      <AppShell title="Lịch sử thanh toán">
+        <LoginRequired />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell title="Lịch sử thanh toán">

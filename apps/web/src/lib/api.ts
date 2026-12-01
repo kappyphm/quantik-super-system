@@ -1,4 +1,5 @@
 export const TOKEN_KEY = "quantik_access_token";
+export const REFRESH_KEY = "quantik_refresh_token";
 export const ACCOUNT_ID_KEY = "quantik_account_id";
 export const AUTH_CHANGED_EVENT = "quantik-auth-changed";
 
@@ -30,12 +31,24 @@ export function getAccountId(): string | null {
   return window.localStorage.getItem(ACCOUNT_ID_KEY);
 }
 
-export function setSession(token: string, accountId: string | null): void {
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(REFRESH_KEY);
+}
+
+export function setSession(
+  token: string,
+  accountId: string | null,
+  refreshToken?: string | null,
+): void {
   window.localStorage.setItem(TOKEN_KEY, token);
   if (accountId) {
     window.localStorage.setItem(ACCOUNT_ID_KEY, accountId);
   } else {
     window.localStorage.removeItem(ACCOUNT_ID_KEY);
+  }
+  if (refreshToken) {
+    window.localStorage.setItem(REFRESH_KEY, refreshToken);
   }
   window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
 }
@@ -43,6 +56,7 @@ export function setSession(token: string, accountId: string | null): void {
 export function clearSession(): void {
   window.localStorage.removeItem(TOKEN_KEY);
   window.localStorage.removeItem(ACCOUNT_ID_KEY);
+  window.localStorage.removeItem(REFRESH_KEY);
   window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
 }
 
@@ -60,7 +74,12 @@ function extractCode(body: unknown, status: number): string {
   return `HTTP_${status}`;
 }
 
-async function request<T>(base: string, path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  base: string,
+  path: string,
+  init?: RequestInit,
+  retried = false,
+): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body != null && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -91,9 +110,57 @@ async function request<T>(base: string, path: string, init?: RequestInit): Promi
     }
   }
   if (!response.ok) {
-    throw new ApiError(response.status, extractCode(body, response.status), body);
+    const code = extractCode(body, response.status);
+    if (
+      !retried &&
+      response.status === 401 &&
+      (code === "TOKEN_INVALID" || code === "AUTH_REQUIRED") &&
+      getRefreshToken()
+    ) {
+      const refreshed = await refreshSession();
+      if (refreshed) return request<T>(base, path, init, true);
+    }
+    throw new ApiError(response.status, code, body);
   }
   return body as T;
+}
+
+export async function refreshSession(): Promise<boolean> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return false;
+  try {
+    const response = await fetch(`${IDENTITY_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!response.ok) {
+      clearSession();
+      return false;
+    }
+    const body = (await response.json()) as DemoExchangeResponse;
+    setSession(body.access_token, body.account?.id ?? getAccountId(), body.refresh_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function logoutSession(): Promise<void> {
+  const refreshToken = getRefreshToken();
+  try {
+    if (refreshToken) {
+      await fetch(`${IDENTITY_BASE}/auth/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    }
+  } catch {
+    // Phiên phía máy chủ sẽ tự hết hạn; vẫn xoá phiên trên thiết bị.
+  } finally {
+    clearSession();
+  }
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -103,6 +170,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   ACCOUNT_NOT_FOUND: "Không tìm thấy tài khoản.",
   DEMO_CODE_INVALID: "Mã demo không đúng.",
   GOOGLE_NOT_CONFIGURED: "Đăng nhập Google chưa được cấu hình.",
+  GOOGLE_CODE_MISSING: "Đăng nhập Google chưa hoàn tất. Vui lòng thử lại.",
+  GOOGLE_EXCHANGE_FAILED: "Đăng nhập Google chưa hoàn tất hoặc đã hết hạn. Vui lòng thử lại.",
+  GOOGLE_PROFILE_INVALID: "Không lấy được thông tin tài khoản Google. Vui lòng thử lại.",
+  GOOGLE_EMAIL_UNVERIFIED: "Email Google chưa được xác minh.",
+  GOOGLE_CALLBACK_INVALID: "Đăng nhập Google chưa hoàn tất. Vui lòng thử lại.",
+  REFRESH_TOKEN_INVALID: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  REFRESH_TOKEN_EXPIRED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  REFRESH_TOKEN_REUSED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   GOOGLE_EXCHANGE_NOT_IMPLEMENTED: "Đăng nhập Google chưa sẵn sàng.",
   PLAN_NOT_FOUND: "Không tìm thấy gói sử dụng.",
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
@@ -207,8 +282,10 @@ export interface Order {
 
 export interface DemoExchangeResponse {
   access_token: string;
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
+  refresh_expires_in?: number;
   account: Account;
 }
 

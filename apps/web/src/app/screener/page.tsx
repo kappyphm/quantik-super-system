@@ -6,6 +6,7 @@ import {
   AppShell,
   ErrorNotice,
   redirectIfAuthError,
+  LoginRequired,
   useRequireAuth,
 } from "@/components/app-shell";
 import {
@@ -74,6 +75,14 @@ export default function ScreenerPage() {
     setGroup(value);
     setLoading(true);
     setError(null);
+  }
+
+  if (!ready) {
+    return (
+      <AppShell title="Quét lọc">
+        <LoginRequired />
+      </AppShell>
+    );
   }
 
   return (

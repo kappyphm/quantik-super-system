@@ -1,26 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   useEffect,
+  useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
+  ArrowUpRight,
+  ChevronRight,
+  LayoutDashboard,
+  Menu,
+  Moon,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  X,
+} from "lucide-react";
+import {
   AUTH_CHANGED_EVENT,
   clearSession,
+  getMe,
   getToken,
   isAuthError,
+  logoutSession,
+  type MeResponse,
 } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { href: "/screener", label: "Quét lọc" },
-  { href: "/analysis", label: "Phân tích" },
-  { href: "/plans", label: "Bảng giá" },
-  { href: "/portfolio", label: "Danh mục" },
-  { href: "/account", label: "Tài khoản" },
+  { href: "/screener", label: "Quét toàn sàn", icon: SlidersHorizontal },
+  { href: "/analysis", label: "Phân tích Quant", icon: Sparkles },
+  { href: "/portfolio", label: "Portfolio Intelligence", icon: Sparkles },
+  { href: "/plans", label: "Gói phân tích", icon: SlidersHorizontal },
+  { href: "/account", label: "Tài khoản", icon: LayoutDashboard },
 ];
+
+const THEME_KEY = "quantik_theme";
 
 function subscribeAuth(callback: () => void): () => void {
   window.addEventListener("storage", callback);
@@ -44,12 +63,7 @@ export function useLoggedIn(): boolean {
 }
 
 export function useRequireAuth(): boolean {
-  const loggedIn = useLoggedIn();
-  const router = useRouter();
-  useEffect(() => {
-    if (!loggedIn) router.replace("/login");
-  }, [loggedIn, router]);
-  return loggedIn;
+  return useLoggedIn();
 }
 
 export function redirectIfAuthError(
@@ -64,61 +78,315 @@ export function redirectIfAuthError(
 
 export function ErrorNotice({ message }: { message: string }) {
   return (
-    <p
-      role="alert"
-      className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
-    >
+    <div role="alert" className="notice negative">
       {message}
-    </p>
+    </div>
   );
+}
+
+export function LoginRequired() {
+  return (
+    <section className="panel p-6">
+      <h1 className="mb-3 text-[32px] leading-tight font-semibold tracking-[-1px]">
+        Cần đăng nhập
+      </h1>
+      <p className="mb-5 leading-7">
+        Đăng nhập để quản lý tài khoản và mua gói phân tích.
+      </p>
+      <Link href="/login" className="btn-primary">
+        Đăng nhập
+      </Link>
+    </section>
+  );
+}
+
+export function PageHeading({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-7 flex flex-wrap items-center justify-between gap-6">
+      <div>
+        <h1 className="mb-2 text-[32px] leading-[1.2] font-semibold tracking-[-1.1px]">
+          {title}
+        </h1>
+        {description ? (
+          <p className="m-0 text-base text-[var(--muted)]">{description}</p>
+        ) : null}
+      </div>
+      {children ? (
+        <div className="flex shrink-0 items-center gap-2.5">{children}</div>
+      ) : null}
+    </div>
+  );
+}
+
+export function Panel({
+  title,
+  action,
+  children,
+  className = "",
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`panel ${className}`}>
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-[22px] py-[19px]">
+        <h2 className="m-0 text-lg leading-[1.4] font-semibold tracking-[-0.35px]">
+          {title}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function currentLabel(pathname: string): string {
+  if (pathname.startsWith("/account") || pathname.startsWith("/orders")) {
+    return "Tài khoản";
+  }
+  return NAV_ITEMS.find((item) => item.href === pathname)?.label ?? "QuanTik";
+}
+
+function contextLabel(pathname: string): string {
+  if (pathname === "/portfolio") return "Danh mục";
+  if (pathname === "/screener") return "Kết quả định kỳ";
+  if (pathname === "/analysis") return "Yêu cầu phân tích";
+  return "Tài khoản";
 }
 
 export function AppShell({
   title,
+  description,
+  actions,
   children,
 }: {
   title: string;
+  description?: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
-  const loggedIn = useLoggedIn();
+  const pathname = usePathname() ?? "";
   const router = useRouter();
+  const loggedIn = useLoggedIn();
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [mobile, setMobile] = useState(false);
+  const [query, setQuery] = useState("");
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  function onLogout() {
-    clearSession();
+  useEffect(() => {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") setTheme(saved);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key === "/" &&
+        !(event.target instanceof HTMLElement &&
+          (event.target.matches("input,textarea,select") ||
+            event.target.isContentEditable))
+      ) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === "Escape") setMobile(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!loggedIn) {
+      setMe(null);
+      return;
+    }
+    let cancelled = false;
+    getMe()
+      .then((response) => {
+        if (!cancelled) setMe(response);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled && isAuthError(err)) {
+          clearSession();
+          router.replace("/login");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loggedIn, router]);
+
+  function toggleTheme() {
+    setTheme((value) => {
+      const next = value === "dark" ? "light" : "dark";
+      window.localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
+  }
+
+  async function onLogout() {
+    await logoutSession();
     router.push("/login");
   }
 
+  function onSearch(event: React.FormEvent) {
+    event.preventDefault();
+    const symbol = query.trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,16}$/.test(symbol)) return;
+    setQuery("");
+    router.push(`/analysis?symbol=${encodeURIComponent(symbol)}`);
+  }
+
+  const current = currentLabel(pathname);
+
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-4 px-4 py-3">
-          <Link href="/" className="text-base font-semibold">
-            Quantik
-          </Link>
-          <nav className="flex flex-wrap items-center gap-3 text-sm">
-            {NAV_ITEMS.map((item) => (
-              <Link key={item.href} href={item.href} className="hover:underline">
-                {item.label}
+    <div className="terminal min-h-screen" data-theme={theme}>
+      {mobile ? (
+        <button
+          type="button"
+          aria-label="Đóng menu"
+          onClick={() => setMobile(false)}
+          className="fixed inset-0 z-[39] border-0 bg-black/60 min-[701px]:hidden"
+        />
+      ) : null}
+      <aside
+        id="terminal-navigation"
+        className={`fixed inset-y-0 left-0 z-40 flex w-[216px] flex-col gap-2 border-r border-[var(--border)] bg-[var(--surface)] px-3 py-5 max-[900px]:w-[192px] max-[700px]:transition-transform max-[700px]:duration-200 ${
+          mobile ? "max-[700px]:translate-x-0" : "max-[700px]:-translate-x-full"
+        }`}
+      >
+        <Link
+          href="/"
+          aria-label="QuanTik — Trang chủ"
+          className="flex items-center gap-[11px] px-3 text-[25px] font-semibold tracking-[-1px]"
+        >
+          <span>
+            Quan<span className="text-[var(--accent)]">Tik</span>
+          </span>
+        </Link>
+        <nav aria-label="Điều hướng chính" className="mt-6 flex flex-col gap-1">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active =
+              pathname === href ||
+              (href === "/account" &&
+                (pathname.startsWith("/account") || pathname.startsWith("/orders")));
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                onClick={() => setMobile(false)}
+                className={`flex items-center gap-3 rounded px-3 py-2.5 text-sm ${
+                  active
+                    ? "border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "border border-transparent text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
+                }`}
+              >
+                <Icon size={20} />
+                <span>{label}</span>
+                {active ? <ChevronRight size={16} className="ml-auto" /> : null}
               </Link>
-            ))}
-          </nav>
-          <div className="ml-auto text-sm">
+            );
+          })}
+        </nav>
+        <div className="mt-auto grid gap-6 px-3 pt-6 text-sm text-[var(--muted)]">
+          <Link href="/" className="flex items-center gap-2.5">
+            Trang chủ <ArrowUpRight size={17} />
+          </Link>
+          <span>© 2026 QuanTik</span>
+        </div>
+      </aside>
+      <div className="ml-[216px] min-w-0 max-[900px]:ml-[192px] max-[700px]:ml-0">
+        <header className="flex h-20 items-center justify-between gap-6 border-b border-[var(--border)] bg-[var(--surface)] px-8 max-[1250px]:gap-4 max-[1250px]:px-6 max-[900px]:px-5 max-[700px]:h-auto max-[700px]:min-h-[74px] max-[700px]:flex-wrap max-[700px]:gap-3 max-[700px]:px-[18px] max-[700px]:py-[15px]">
+          <div className="flex items-center gap-3 max-[900px]:hidden max-[700px]:flex">
+            <button
+              type="button"
+              aria-label={mobile ? "Đóng menu" : "Mở menu"}
+              aria-expanded={mobile}
+              aria-controls="terminal-navigation"
+              onClick={() => setMobile((value) => !value)}
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)] max-[700px]:flex"
+            >
+              {mobile ? <X size={20} /> : <Menu size={20} />}
+            </button>
+            <span className="flex items-center gap-3 text-sm whitespace-nowrap text-[var(--muted)] max-[700px]:hidden">
+              QuanTik <ChevronRight size={15} />{" "}
+              <b className="font-medium text-[var(--text)]">{current}</b>
+            </span>
+          </div>
+          <form
+            role="search"
+            onSubmit={onSearch}
+            className="flex w-[min(320px,30vw)] items-center gap-2.5 rounded border border-[var(--border)] bg-[var(--background)] px-3 py-[9px] text-[var(--muted)] focus-within:border-[var(--accent)] max-[900px]:w-[260px] max-[700px]:order-3 max-[700px]:w-full"
+          >
+            <Search size={18} />
+            <label className="sr-only" htmlFor="global-search">
+              Tra cứu mã cổ phiếu
+            </label>
+            <input
+              id="global-search"
+              ref={searchRef}
+              value={query}
+              onChange={(event) => setQuery(event.target.value.toUpperCase())}
+              placeholder="Tìm mã cổ phiếu"
+              autoComplete="off"
+              className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--text)] outline-none"
+            />
+            <kbd className="rounded-[3px] border border-[var(--border)] px-[5px] font-mono text-[13px]">
+              /
+            </kbd>
+          </form>
+          <div className="flex shrink-0 items-center gap-3.5 max-[700px]:ml-auto">
+            <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+              {contextLabel(pathname)}
+            </span>
             {loggedIn ? (
-              <button type="button" onClick={onLogout} className="hover:underline">
-                Đăng xuất
-              </button>
+              <span className="flex items-center gap-3 text-sm">
+                <Link href="/account" className="max-w-40 truncate hover:underline">
+                  {me?.account.display_name || me?.account.email || "Tài khoản"}
+                </Link>
+                <button type="button" onClick={onLogout} className="hover:underline">
+                  Đăng xuất
+                </button>
+              </span>
             ) : (
-              <Link href="/login" className="hover:underline">
+              <Link href="/login" className="text-sm text-[var(--accent)]">
                 Đăng nhập
               </Link>
             )}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Chuyển chế độ sáng" : "Chuyển chế độ tối"}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
+            >
+              {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
           </div>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <h1 className="mb-6 text-2xl font-semibold">{title}</h1>
-        {children}
-      </main>
+        </header>
+        <main
+          id="workspace"
+          className="mx-auto max-w-[1660px] p-8 max-[1250px]:px-6 max-[1250px]:py-7 max-[900px]:px-5 max-[900px]:py-[26px] max-[700px]:px-[18px] max-[700px]:pt-6 max-[700px]:pb-8"
+        >
+          <PageHeading title={title} description={description}>
+            {actions}
+          </PageHeading>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
+

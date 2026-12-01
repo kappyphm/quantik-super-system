@@ -12,6 +12,7 @@ import {
   AppShell,
   ErrorNotice,
   redirectIfAuthError,
+  LoginRequired,
   useRequireAuth,
 } from "@/components/app-shell";
 import {
@@ -472,6 +473,14 @@ function AnalysisContent() {
   }
 
   const failed = job !== null && isFailedAnalysisStatus(job.status);
+
+  if (!ready) {
+    return (
+      <AppShell title="Phân tích">
+        <LoginRequired />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell title="Phân tích">
