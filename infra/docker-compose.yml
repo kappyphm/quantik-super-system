@@ -23,6 +23,8 @@ services:
   redis:
     image: redis:7
   identity:
+    env_file:
+      - .env
     build: ../services/identity
     volumes:
       - ./secrets:/run/secrets:ro
@@ -37,6 +39,8 @@ services:
     depends_on:
       - identity-db
   screening:
+    env_file:
+      - .env
     build: ../services/screening
     volumes:
       - ./secrets:/run/secrets:ro
@@ -51,6 +55,8 @@ services:
     depends_on:
       - screening-db
   analysis:
+    env_file:
+      - .env
     build: ../services/analysis
     volumes:
       - ./secrets:/run/secrets:ro
@@ -67,6 +73,8 @@ services:
       - analysis-db
       - redis
   web:
+    env_file:
+      - .env
     build: ../apps/web
     depends_on:
       - identity
