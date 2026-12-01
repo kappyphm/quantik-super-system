@@ -1,5 +1,346 @@
-export async function apiFetch(path: string, init?: RequestInit) {
-  const response = await fetch(path, init);
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
+export const TOKEN_KEY = "quantik_access_token";
+export const ACCOUNT_ID_KEY = "quantik_account_id";
+export const AUTH_CHANGED_EVENT = "quantik-auth-changed";
+
+const IDENTITY_BASE = "/api/identity/api/v1";
+const SCREENING_BASE = "/api/screening/api/v1";
+const ANALYSIS_BASE = "/api/analysis/api/v1";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly body: unknown;
+
+  constructor(status: number, code: string, body: unknown) {
+    super(code);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.body = body;
+  }
+}
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function getAccountId(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(ACCOUNT_ID_KEY);
+}
+
+export function setSession(token: string, accountId: string | null): void {
+  window.localStorage.setItem(TOKEN_KEY, token);
+  if (accountId) {
+    window.localStorage.setItem(ACCOUNT_ID_KEY, accountId);
+  } else {
+    window.localStorage.removeItem(ACCOUNT_ID_KEY);
+  }
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+export function clearSession(): void {
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(ACCOUNT_ID_KEY);
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+function extractCode(body: unknown, status: number): string {
+  if (body && typeof body === "object") {
+    const record = body as Record<string, unknown>;
+    if (typeof record.code === "string" && record.code) return record.code;
+    const detail = record.detail;
+    if (typeof detail === "string" && detail) return detail;
+    if (detail && typeof detail === "object") {
+      const detailCode = (detail as Record<string, unknown>).code;
+      if (typeof detailCode === "string" && detailCode) return detailCode;
+    }
+  }
+  return `HTTP_${status}`;
+}
+
+async function request<T>(base: string, path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body != null && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  const token = getToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const accountId = getAccountId();
+  if (accountId && !headers.has("X-Account-Id")) {
+    headers.set("X-Account-Id", accountId);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", null);
+  }
+
+  const text = await response.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, extractCode(body, response.status), body);
+  }
+  return body as T;
+}
+
+const ERROR_MESSAGES: Record<string, string> = {
+  NETWORK_ERROR: "Không kết nối được tới máy chủ. Vui lòng thử lại.",
+  AUTH_REQUIRED: "Bạn cần đăng nhập để tiếp tục.",
+  TOKEN_INVALID: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  ACCOUNT_NOT_FOUND: "Không tìm thấy tài khoản.",
+  DEMO_CODE_INVALID: "Mã demo không đúng.",
+  GOOGLE_NOT_CONFIGURED: "Đăng nhập Google chưa được cấu hình.",
+  GOOGLE_EXCHANGE_NOT_IMPLEMENTED: "Đăng nhập Google chưa sẵn sàng.",
+  PLAN_NOT_FOUND: "Không tìm thấy gói sử dụng.",
+  ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
+  ORDER_NOT_PENDING: "Đơn hàng không còn ở trạng thái chờ thanh toán.",
+  PAYOS_UNAVAILABLE: "Không kết nối được tới PayOS. Vui lòng thử lại sau.",
+  PAYOS_LINK_FAILED: "Không tạo được liên kết thanh toán PayOS.",
+  SCREENING_QUOTA_EXCEEDED: "Bạn đã dùng hết lượt quét lọc hôm nay.",
+  QUOTA_EXCEEDED: "Bạn đã dùng hết hạn mức hôm nay.",
+  RUN_NOT_FOUND: "Không tìm thấy phiên quét.",
+  FREE_PLAN_MISSING: "Hệ thống chưa cấu hình gói miễn phí.",
+  KIND_INVALID: "Loại hạn mức không hợp lệ.",
+};
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return ERROR_MESSAGES[error.code] ?? `Đã xảy ra lỗi (${error.code}).`;
+  }
+  return "Đã xảy ra lỗi không xác định.";
+}
+
+export function isAuthError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+// ---- Identity ----
+
+export interface Account {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  is_demo: boolean;
+}
+
+export interface Plan {
+  id: string;
+  code: string;
+  name: string;
+  price_vnd: number;
+  currency: string;
+  duration_days: number;
+  analysis_quota: number;
+  daily_request_limit: number;
+  screening_quota: number;
+  active_limit: number;
+  features: Record<string, unknown>;
+  available: boolean;
+  replaces_plan_id: string | null;
+  renewal: string;
+  quota_period: string;
+  quota_timezone: string;
+}
+
+export interface UsageEntry {
+  used: number;
+  limit: number;
+  remaining: number;
+  date: string;
+}
+
+export interface Subscription {
+  id: string;
+  plan_code: string;
+  valid_from: string;
+  valid_until: string;
+}
+
+export interface MeResponse {
+  account: Account;
+  plan: Plan;
+  subscription: Subscription | null;
+  usage: Record<string, UsageEntry>;
+}
+
+export interface Order {
+  id: string;
+  account_id: string;
+  plan_code: string;
+  amount_vnd: number;
+  currency: string;
+  status: string;
+  reference_code: string;
+  payos_order_code: number | null;
+  created_at: string | null;
+  paid_at: string | null;
+}
+
+export interface DemoExchangeResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  account: Account;
+}
+
+export interface GoogleStartResponse {
+  authorization_url: string | null;
+  code?: string;
+}
+
+export interface PayosLinkResponse {
+  checkout_url: string | null;
+  status: string;
+  order_code?: number;
+}
+
+export function demoExchange(code: string): Promise<DemoExchangeResponse> {
+  return request<DemoExchangeResponse>(IDENTITY_BASE, "/auth/demo/exchange", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function googleStart(): Promise<GoogleStartResponse> {
+  return request<GoogleStartResponse>(IDENTITY_BASE, "/auth/google/start");
+}
+
+export function getMe(): Promise<MeResponse> {
+  return request<MeResponse>(IDENTITY_BASE, "/me");
+}
+
+export function listPlans(): Promise<{ plans: Plan[] }> {
+  return request<{ plans: Plan[] }>(IDENTITY_BASE, "/plans");
+}
+
+export function createOrder(planCode: string): Promise<Order> {
+  return request<Order>(IDENTITY_BASE, "/orders", {
+    method: "POST",
+    body: JSON.stringify({ plan_code: planCode }),
+  });
+}
+
+export function listOrders(): Promise<{ orders: Order[] }> {
+  return request<{ orders: Order[] }>(IDENTITY_BASE, "/orders");
+}
+
+export function getOrder(orderId: string): Promise<Order> {
+  return request<Order>(IDENTITY_BASE, `/orders/${encodeURIComponent(orderId)}`);
+}
+
+export function createPayosLink(orderId: string): Promise<PayosLinkResponse> {
+  return request<PayosLinkResponse>(
+    IDENTITY_BASE,
+    `/orders/${encodeURIComponent(orderId)}/payos-link`,
+    { method: "POST" },
+  );
+}
+
+// ---- Screening ----
+
+export interface ScreeningRunHeader {
+  run_id: string;
+  target_session: string | null;
+  slot: string;
+  status: string;
+  data_session: string | null;
+  stale_sessions: number;
+  stale_reasons: unknown[];
+  expected_session: string | null;
+  latest_attempt: string | null;
+  symbol_count: number;
+  eligible_count: number;
+}
+
+export interface ScreeningRow {
+  symbol: string;
+  groups: Record<string, unknown>;
+  assessment: string;
+  price_summary: Record<string, unknown>;
+  overall_score: number;
+  rejection_reasons: unknown[];
+  volume_context: Record<string, unknown>;
+  units: Record<string, string>;
+  rank_overall: number | null;
+  rank_distribution: number | null;
+  hard_pass: boolean;
+  ranking_eligible: boolean;
+}
+
+export interface ScreeningLatestResponse {
+  slot: string;
+  run: ScreeningRunHeader | null;
+}
+
+export interface ScreeningBoardResponse {
+  header: ScreeningRunHeader;
+  rows: ScreeningRow[];
+}
+
+export interface ScreeningResultsResponse {
+  header: ScreeningRunHeader;
+  group: string;
+  rows: ScreeningRow[];
+}
+
+export function getLatestScreening(slot: string = "ALL"): Promise<ScreeningLatestResponse> {
+  return request<ScreeningLatestResponse>(
+    SCREENING_BASE,
+    `/screenings/latest?slot=${encodeURIComponent(slot)}`,
+  );
+}
+
+export function getScreeningBoard(runId: string): Promise<ScreeningBoardResponse> {
+  return request<ScreeningBoardResponse>(
+    SCREENING_BASE,
+    `/screenings/${encodeURIComponent(runId)}/board`,
+  );
+}
+
+export function getScreeningResults(
+  runId: string,
+  group: string,
+): Promise<ScreeningResultsResponse> {
+  return request<ScreeningResultsResponse>(
+    SCREENING_BASE,
+    `/screenings/${encodeURIComponent(runId)}/results?group=${encodeURIComponent(group)}`,
+  );
+}
+
+// ---- Analysis ----
+
+export interface AnalysisJob {
+  job_id?: string;
+  symbol?: string;
+  status: string;
+  report?: unknown;
+  report_id?: string | null;
+  error_code?: string | null;
+  error_detail?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export function createAnalysis(symbol: string): Promise<AnalysisJob> {
+  return request<AnalysisJob>(ANALYSIS_BASE, "/analyses", {
+    method: "POST",
+    body: JSON.stringify({ symbol }),
+  });
+}
+
+export function getAnalysis(jobId: string): Promise<AnalysisJob> {
+  return request<AnalysisJob>(ANALYSIS_BASE, `/analyses/${encodeURIComponent(jobId)}`);
 }
