@@ -48,6 +48,7 @@ services:
       - ./secrets:/run/secrets:ro
       - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
+      QUANTIK_IDENTITY_URL: http://identity:8000
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@screening-db:5432/screening
       QUANTIK_INTERNAL_TOKEN: 
       HOME: /root
