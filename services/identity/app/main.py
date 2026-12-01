@@ -241,7 +241,7 @@ def google_start():
         )
     params = {
         "client_id": client_id,
-        "redirect_uri": settings.google_redirect_uri,
+        "redirect_uri": settings.google_redirect_uri_value(),
         "response_type": "code",
         "scope": "openid email profile",
         "access_type": "offline",
@@ -250,16 +250,78 @@ def google_start():
     return {"authorization_url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)}
 
 
-@app.get("/api/v1/auth/google/callback")
-def google_callback(code: str = ""):
-    # Stub exchange: real token exchange + userinfo lookup lands with the
-    # production OAuth client. Documented in identity-billing-spec scope.
-    if not settings.google_client_id_value():
-        return JSONResponse(status_code=501, content={"code": "GOOGLE_NOT_CONFIGURED"})
-    return JSONResponse(
-        status_code=501,
-        content={"code": "GOOGLE_EXCHANGE_NOT_IMPLEMENTED", "detail": "stub exchange"},
+def google_exchange_code(code: str) -> dict:
+    """Exchange an authorization code for Google tokens (network call)."""
+    response = httpx.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "code": code,
+            "client_id": settings.google_client_id_value(),
+            "client_secret": settings.google_client_secret_value(),
+            "redirect_uri": settings.google_redirect_uri_value(),
+            "grant_type": "authorization_code",
+        },
+        timeout=15,
     )
+    response.raise_for_status()
+    return response.json()
+
+
+def google_fetch_userinfo(access_token: str) -> dict:
+    """Fetch the Google userinfo profile for an access token (network call)."""
+    response = httpx.get(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=15,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+@app.get("/api/v1/auth/google/callback")
+def google_callback(code: str = "", session: Session = Depends(get_session)):
+    ensure_initialized()
+    if not settings.google_configured():
+        return JSONResponse(status_code=501, content={"code": "GOOGLE_NOT_CONFIGURED"})
+    if not code:
+        raise HTTPException(status_code=400, detail={"code": "GOOGLE_CODE_MISSING"})
+    try:
+        tokens = google_exchange_code(code)
+        profile = google_fetch_userinfo(tokens.get("access_token", ""))
+    except Exception:
+        return JSONResponse(status_code=502, content={"code": "GOOGLE_EXCHANGE_FAILED"})
+    google_sub = profile.get("sub")
+    email = profile.get("email")
+    if not google_sub or not email:
+        return JSONResponse(status_code=502, content={"code": "GOOGLE_PROFILE_INVALID"})
+    if profile.get("email_verified") is False:
+        raise HTTPException(status_code=401, detail={"code": "GOOGLE_EMAIL_UNVERIFIED"})
+    account = session.scalar(select(Account).where(Account.google_sub == google_sub))
+    if account is None:
+        account = session.scalar(select(Account).where(Account.email == email))
+    if account is None:
+        account = Account(
+            email=email,
+            google_sub=google_sub,
+            display_name=profile.get("name"),
+            is_demo=False,
+        )
+        session.add(account)
+    else:
+        account.google_sub = google_sub
+        if not account.email:
+            account.email = email
+        if profile.get("name") and not account.display_name:
+            account.display_name = profile.get("name")
+    session.commit()
+    session.refresh(account)
+    token = issue_access_token(settings, account.id, account.email)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": settings.access_token_ttl_seconds,
+        "account": account_view(account),
+    }
 
 
 @app.get("/api/v1/me")
@@ -583,3 +645,69 @@ async def payos_webhook(request: Request, session: Session = Depends(get_session
     session.commit()
     session.refresh(sub)
     return {"success": True, "subscription_id": sub.id, "plan_code": sub.plan_code}
+
+
+class ReconcileRequest(BaseModel):
+    reason: str = ""
+
+
+@app.post("/api/v1/orders/{order_id}/cancel")
+def cancel_order(
+    order_id: str,
+    account: Account = Depends(require_account),
+    session: Session = Depends(get_session),
+):
+    order = session.get(Order, order_id)
+    if order is None or order.account_id != account.id:
+        raise HTTPException(status_code=404, detail={"code": "ORDER_NOT_FOUND"})
+    if order.status != "pending":
+        raise HTTPException(status_code=409, detail={"code": "ORDER_NOT_PENDING"})
+    order.status = "cancelled"
+    session.commit()
+    session.refresh(order)
+    return order_view(order)
+
+
+@app.get("/internal/orders")
+def admin_list_orders(
+    status: str | None = None,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    ensure_initialized()
+    stmt = select(Order).order_by(Order.created_at.desc()).limit(100)
+    if status:
+        stmt = stmt.where(Order.status == status)
+    orders = session.scalars(stmt).all()
+    return {"orders": [order_view(o) for o in orders]}
+
+
+@app.post("/internal/orders/{order_id}/reconcile")
+def admin_reconcile_order(
+    order_id: str,
+    body: ReconcileRequest,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_internal_token),
+):
+    """Manual reconciliation: mark a pending order paid and grant its plan."""
+    ensure_initialized()
+    order = session.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail={"code": "ORDER_NOT_FOUND"})
+    if order.status == "paid":
+        return {"success": True, "already_paid": True, "order": order_view(order)}
+    if order.status != "pending":
+        raise HTTPException(status_code=409, detail={"code": "ORDER_NOT_PENDING"})
+    order.status = "paid"
+    order.paid_at = datetime.now(timezone.utc)
+    sub = grant_subscription(session, order)
+    session.commit()
+    session.refresh(sub)
+    session.refresh(order)
+    return {
+        "success": True,
+        "already_paid": False,
+        "subscription_id": sub.id,
+        "plan_code": sub.plan_code,
+        "order": order_view(order),
+    }

@@ -34,6 +34,14 @@ services:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@identity-db:5432/identity
       QUANTIK_INTERNAL_TOKEN: 
       HOME: /root
+      QUANTIK_JWT_PRIVATE_KEY_PATH: /run/secrets/jwt-private.pem
+      QUANTIK_JWT_PUBLIC_KEY_PATH: /run/secrets/jwt-public.pem
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
       VNSTOCK_API_KEY: 
       DNSE_API_KEY: 
       DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
@@ -51,6 +59,8 @@ services:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@screening-db:5432/screening
       QUANTIK_INTERNAL_TOKEN: 
       HOME: /root
+      QUANTIK_IDENTITY_URL: http://identity:8000
+      QUANTIK_JWT_PUBLIC_KEY_PATH: /run/secrets/jwt-public.pem
       VNSTOCK_API_KEY: 
       DNSE_API_KEY: 
       DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
@@ -68,6 +78,8 @@ services:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@analysis-db:5432/analysis
       QUANTIK_INTERNAL_TOKEN: 
       HOME: /root
+      QUANTIK_IDENTITY_URL: http://identity:8000
+      QUANTIK_JWT_PUBLIC_KEY_PATH: /run/secrets/jwt-public.pem
       VNSTOCK_API_KEY: 
       DNSE_API_KEY: 
       DNSE_API_SECRET: ${QUANTIK_INTERNAL_TOKEN}
