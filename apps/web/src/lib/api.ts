@@ -111,6 +111,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   PAYOS_LINK_FAILED: "Không tạo được liên kết thanh toán PayOS.",
   SCREENING_QUOTA_EXCEEDED: "Bạn đã dùng hết lượt quét lọc hôm nay.",
   QUOTA_EXCEEDED: "Bạn đã dùng hết hạn mức hôm nay.",
+  FEATURE_NOT_INCLUDED: "Gói hiện tại không bao gồm tính năng này.",
+  CONCURRENT_LIMIT_EXCEEDED:
+    "Bạn đang có quá nhiều phân tích chạy cùng lúc. Hãy đợi một phân tích hoàn tất rồi thử lại.",
   RUN_NOT_FOUND: "Không tìm thấy phiên quét.",
   FREE_PLAN_MISSING: "Hệ thống chưa cấu hình gói miễn phí.",
   KIND_INVALID: "Loại hạn mức không hợp lệ.",

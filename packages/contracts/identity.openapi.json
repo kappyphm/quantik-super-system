@@ -1,3 +1,4 @@
+{"ts": "2026-12-02T01:15:40+0700", "level": "INFO", "logger": "identity", "msg": "logging configured service=identity", "request_id": "-"}
 {
   "openapi": "3.1.0",
   "info": {
