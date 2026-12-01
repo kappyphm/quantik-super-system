@@ -41,12 +41,12 @@ class _RateLimiter:
 
     def acquire(self) -> None:
         with self._lock:
-            now = time.monotonic()
-            if now < self._next_allowed:
-                raise MarketDataError(
-                    "PROVIDER_COOLDOWN", f"retry after {self._next_allowed - now:.0f}s"
-                )
-            self._next_allowed = now + self._min_interval
+            wait = self._next_allowed - time.monotonic()
+            self._next_allowed = max(self._next_allowed, time.monotonic()) + self._min_interval
+        if wait > 0:
+            if wait > 65:
+                raise MarketDataError("PROVIDER_COOLDOWN", f"retry after {wait:.0f}s")
+            time.sleep(wait)
 
     def cooldown(self, seconds: float) -> None:
         with self._lock:
@@ -101,10 +101,14 @@ def fetch_bars(symbol: str) -> list[dict]:
     end = date.today()
     start = end - timedelta(days=LOOKBACK_DAYS * 2)
     try:
-        stock = vnstock.Vnstock().stock(symbol=symbol, source="DNSE")
-        frame = stock.quote.history(
-            start=start.isoformat(), end=end.isoformat(), interval="1D"
-        )
+        vnstock.sources.use("DNSE")
+        limit = min(20000, (end - start).days + 1)
+        if symbol.upper() == "VNINDEX":
+            frame = vnstock.Market().index(symbol).ohlcv(
+                start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
+        else:
+            frame = vnstock.Market().equity(symbol).ohlcv(
+                start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
     except MarketDataError:
         raise
     except Exception as exc:
@@ -128,8 +132,8 @@ def fetch_listing() -> list[str]:
         return []
     try:
         _limiter.acquire()
-        listing = vnstock.Vnstock().stock(symbol="VNINDEX", source="DNSE").listing
-        frame = listing.symbols_by_exchange()
+        vnstock.sources.use("DNSE")
+        frame = vnstock.Reference().equity.list_by_exchange()
         records = frame.to_dict("records") if hasattr(frame, "to_dict") else list(frame)
         symbols = sorted({str(r.get("symbol", "")).upper() for r in records if r.get("symbol")})
         return symbols

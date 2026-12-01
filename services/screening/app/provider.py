@@ -139,34 +139,47 @@ class VnstockProvider:
             raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", str(exc), ERROR_COOLDOWN_SECONDS) from exc
 
     # -- public API ----------------------------------------------------------
-    def fetch_bars(self, symbol: str, lookback: int = 252) -> list[dict[str, Any]]:
+    def _market(self):
         vnstock = self._load_vnstock()
-        api_key = self._api_key()
+        if self._api_key():
+            os.environ["VNSTOCK_API_KEY"] = self._api_key()
+        vnstock.sources.use("DNSE")
+        return vnstock.Market()
+
+    def fetch_bars(self, symbol: str, lookback: int = 252) -> list[dict[str, Any]]:
+        from datetime import date, timedelta
+        end = date.today()
+        start = end - timedelta(days=lookback * 2)
+        limit = min(20000, (end - start).days + 1)
 
         def _fetch():
-            stock = vnstock.Vnstock().stock(symbol=symbol, source="DNSE")
-            if api_key:
-                try:
-                    stock = stock.with_api_key(api_key)  # type: ignore[attr-defined]
-                except Exception:
-                    pass  # older vnstock builds take the key from env instead
-            return stock.quote.history(period="1D", interval="1D")
+            return self._market().equity(symbol).ohlcv(
+                start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
 
         return _normalize_bars(self._call(_fetch), lookback)
 
     def fetch_index_bars(self, lookback: int = 252) -> list[dict[str, Any]]:
-        return self.fetch_bars("VNINDEX", lookback=lookback)
+        from datetime import date, timedelta
+        end = date.today()
+        start = end - timedelta(days=lookback * 2)
+        limit = min(20000, (end - start).days + 1)
+
+        def _fetch():
+            return self._market().index("VNINDEX").ohlcv(
+                start=start.isoformat(), end=end.isoformat(), interval="1D", limit=limit)
+
+        return _normalize_bars(self._call(_fetch), lookback)
 
     def fetch_universe(self) -> list[str]:
         vnstock = self._load_vnstock()
 
         def _fetch():
-            listing = vnstock.Vnstock().stock(symbol="VNINDEX", source="DNSE").listing
-            symbols = listing.all_symbols()
-            if hasattr(symbols, "to_dict"):
-                records = symbols.to_dict("records")
-                return [str(r.get("symbol") or r.get("ticker")) for r in records]
-            return [str(s) for s in symbols]
+            if self._api_key():
+                os.environ["VNSTOCK_API_KEY"] = self._api_key()
+            vnstock.sources.use("DNSE")
+            frame = vnstock.Reference().equity.list_by_exchange()
+            records = frame.to_dict("records") if hasattr(frame, "to_dict") else list(frame)
+            return [str(r.get("symbol") or r.get("ticker")) for r in records]
 
         result = self._call(_fetch)
         return [s for s in result if s and s != "None"]
