@@ -1,6 +1,3 @@
-{"ts": "2026-12-02T01:15:41+0700", "level": "INFO", "logger": "analysis", "msg": "logging configured service=analysis", "request_id": "-"}
-{"ts": "2026-12-02T01:15:41+0700", "level": "WARNING", "logger": "app.config", "msg": "configuration incomplete (allowed outside production): QUANTIK_DATABASE_URL is required; QUANTIK_INTERNAL_TOKEN is required; JWT public key is required", "request_id": "-"}
-{"ts": "2026-12-02T01:15:41+0700", "level": "INFO", "logger": "analysis", "msg": "logging configured service=analysis", "request_id": "-"}
 {
   "openapi": "3.1.0",
   "info": {
@@ -50,6 +47,116 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/latest": {
+      "get": {
+        "summary": "Market Latest",
+        "description": "Latest close per symbol, fetched fresh and never persisted (FR-POR-01).",
+        "operationId": "market_latest_api_v1_market_latest_get",
+        "parameters": [
+          {
+            "name": "symbols",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Symbols"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/candles": {
+      "get": {
+        "summary": "Market Candles",
+        "description": "Daily candles for one symbol, fetched fresh and never persisted.",
+        "operationId": "market_candles_api_v1_market_candles_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Symbol"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 252,
+              "minimum": 1,
+              "default": 252,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
