@@ -7,6 +7,7 @@ import {
   AppShell,
   ErrorNotice,
   redirectIfAuthError,
+  LoginRequired,
   useRequireAuth,
 } from "@/components/app-shell";
 import {
@@ -309,6 +310,14 @@ export default function PortfolioPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  if (!ready) {
+    return (
+      <AppShell title="Danh mục">
+        <LoginRequired />
+      </AppShell>
+    );
   }
 
   return (

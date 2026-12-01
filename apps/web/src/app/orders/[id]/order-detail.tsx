@@ -7,6 +7,7 @@ import {
   AppShell,
   ErrorNotice,
   redirectIfAuthError,
+  LoginRequired,
   useRequireAuth,
 } from "@/components/app-shell";
 import {
@@ -83,6 +84,14 @@ export default function OrderDetail({ id }: { id: string }) {
     } finally {
       setCancelling(false);
     }
+  }
+
+  if (!ready) {
+    return (
+      <AppShell title="Chi tiết đơn hàng">
+        <LoginRequired />
+      </AppShell>
+    );
   }
 
   return (

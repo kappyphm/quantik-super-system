@@ -1,0 +1,41 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { setSession } from "@/lib/api";
+
+export default function LoginCallbackPage() {
+  const router = useRouter();
+  const handledRef = useRef(false);
+
+  useEffect(() => {
+    if (handledRef.current) return;
+    handledRef.current = true;
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const accessToken = params.get("access_token");
+    const refreshToken = params.get("refresh_token");
+    const accountId = params.get("account_id");
+    if (!accessToken) {
+      router.replace("/login?error=GOOGLE_CALLBACK_INVALID");
+      return;
+    }
+    setSession(accessToken, accountId, refreshToken);
+    window.history.replaceState(null, "", window.location.pathname);
+    router.replace("/account");
+  }, [router]);
+
+  return (
+    <div className="terminal flex min-h-screen items-center justify-center p-4" data-theme="dark">
+      <section className="panel w-[min(100%,460px)] p-9">
+        <div className="mb-[26px] flex items-center gap-3 text-2xl font-semibold tracking-[-1px]">
+          <span>
+            Quan<span className="text-[var(--accent)]">Tik</span>
+          </span>
+        </div>
+        <p role="status" className="leading-7">
+          Đang hoàn tất đăng nhập…
+        </p>
+      </section>
+    </div>
+  );
+}

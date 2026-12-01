@@ -6,8 +6,7 @@ from app.config import Settings
 from app.models import Base, Plan
 
 # Plan policy values: Free is fixed by spec (analysis 5/day, screening 5, price 0).
-# Pro numbers are placeholders with the spec fields; production policy values
-# replace them before release.
+# Pro price is 149000 VND per current pricing policy.
 SEED_PLANS = [
     {
         "code": "free",
@@ -23,7 +22,7 @@ SEED_PLANS = [
     {
         "code": "pro",
         "name": "Pro",
-        "price_vnd": 199000,
+        "price_vnd": 149000,
         "duration_days": 30,
         "analysis_quota": 100,
         "screening_quota": 100,
@@ -56,6 +55,10 @@ class Database:
                 existing = session.scalar(select(Plan).where(Plan.code == spec["code"]))
                 if existing is None:
                     session.add(Plan(**spec))
+                elif existing.price_vnd == 199000 and spec["price_vnd"] == 149000:
+                    # Rows seeded with the old placeholder price move to the
+                    # current policy price; other admin-set prices stay.
+                    existing.price_vnd = 149000
             session.commit()
 
     def session(self) -> Session:

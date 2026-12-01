@@ -24,3 +24,217 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Dark variant follows the workspace theme attribute. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Workspace (terminal) design tokens. */
+.terminal {
+  --background: #080d0b;
+  --surface: #0d1913;
+  --raised: #17271f;
+  --border: #294337;
+  --text: #edf4ef;
+  --muted: #a6b9ad;
+  --accent: #ff914d;
+  --accent-soft: #ff914d12;
+  --positive: #67d6a5;
+  --negative: #f08088;
+  --neutral: #e3c16c;
+  background: var(--background);
+  color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.terminal[data-theme="light"] {
+  --background: #f2f5f6;
+  --surface: #ffffff;
+  --raised: #edf4ef;
+  --border: #d7e0e3;
+  --text: #18292f;
+  --muted: #526b74;
+  --accent: #b94b0a;
+  --accent-soft: #fff3e9;
+  --positive: #167554;
+  --negative: #ba354b;
+  --neutral: #896307;
+}
+
+.terminal :where(td, th, .number, dd) {
+  font-variant-numeric: tabular-nums;
+}
+
+.terminal button {
+  cursor: pointer;
+}
+
+.terminal button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 10px 15px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #172016;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.18s, transform 0.18s;
+}
+
+.terminal[data-theme="light"] .btn-primary {
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, white);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 10px 15px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.18s;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.notice {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  line-height: 1.7;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.notice.negative {
+  color: var(--negative);
+}
+
+.notice.positive {
+  color: var(--positive);
+}
+
+.facts {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  font-size: 12px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  margin: 10px 0;
+  min-width: 0;
+}
+
+.field input:not([type="checkbox"]),
+.field select,
+.field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  padding: 12px;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.field :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.data-table {
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table th {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.data-table td {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  min-width: 90px;
+  overflow-wrap: anywhere;
+}
+
+.text-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
