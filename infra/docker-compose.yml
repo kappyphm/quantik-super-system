@@ -26,6 +26,7 @@ services:
     build: ../services/identity
     volumes:
       - ./secrets:/run/secrets:ro
+      - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@identity-db:5432/identity
       QUANTIK_INTERNAL_TOKEN: 
@@ -38,6 +39,7 @@ services:
     build: ../services/screening
     volumes:
       - ./secrets:/run/secrets:ro
+      - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@screening-db:5432/screening
       QUANTIK_INTERNAL_TOKEN: 
@@ -50,6 +52,7 @@ services:
     build: ../services/analysis
     volumes:
       - ./secrets:/run/secrets:ro
+      - ./secrets/vnstock-home/.vnstock:/root/.vnstock
     environment:
       QUANTIK_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@analysis-db:5432/analysis
       QUANTIK_INTERNAL_TOKEN: 
