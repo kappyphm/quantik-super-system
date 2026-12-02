@@ -247,6 +247,8 @@ def _detect_absorption(bars: list[dict]) -> bool:
 
 def _detect_spring(bars: list[dict]) -> bool:
     for i in range(len(bars) - 10, len(bars)):
+        if i < 20:
+            continue
         prior_low20 = min(float(b["low"]) for b in bars[i - 20 : i])
         if float(bars[i]["low"]) < prior_low20 and float(bars[i]["close"]) > float(bars[i]["open"]):
             return True
@@ -255,6 +257,8 @@ def _detect_spring(bars: list[dict]) -> bool:
 
 def _detect_failed_breakout(bars: list[dict]) -> bool:
     for i in range(len(bars) - 10, len(bars)):
+        if i < 20:
+            continue
         prior_high20 = max(float(b["high"]) for b in bars[i - 20 : i])
         if float(bars[i]["high"]) > prior_high20 and float(bars[i]["close"]) < prior_high20:
             return True
@@ -294,6 +298,8 @@ def _count_distribution_sessions(bars: list[dict]) -> int:
 def _long_accumulation(bars: list[dict]) -> bool:
     tight = 0
     for end in range(len(bars) - 20, len(bars)):
+        if end < 19:
+            continue
         window = bars[end - 19 : end + 1]
         high20 = max(float(b["high"]) for b in window)
         low20 = min(float(b["low"]) for b in window)
