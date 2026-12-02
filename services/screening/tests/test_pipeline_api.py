@@ -176,3 +176,26 @@ def test_pipeline_empty_run_does_not_move_pointer():
         # pointer still on the good run
         assert get_published_run(session, "PM").id == good["run_id"]
         assert get_published_run(session, "ALL").id == good["run_id"]
+
+
+def test_scoring_short_history_29_bars_does_not_crash():
+    from app.scoring import score_symbol
+
+    result = score_symbol("GMA", uptrend_bars(29))
+    assert result["symbol"] == "GMA"
+    assert result["ranking_eligible"] is False
+
+
+def test_pipeline_scoring_crash_is_recorded_not_fatal(monkeypatch):
+    real_score = pipeline_module.score_symbol
+
+    def exploding(symbol, bars, index_bars=None):
+        if symbol == "BBB":
+            raise ValueError("max() iterable argument is empty")
+        return real_score(symbol, bars, index_bars)
+
+    monkeypatch.setattr(pipeline_module, "score_symbol", exploding)
+    summary = run_screening(slot="AM", provider=FakeProvider())
+    assert summary["status"] == "PUBLISHED"
+    assert summary["failures"] == {"BBB": "SCORE_ERROR:ValueError"}
+    assert summary["symbol_count"] == 1

@@ -164,7 +164,12 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, now=None, e
                 last_date = str(bars[-1].get("date", ""))[:10]
                 if data_session is None or last_date > data_session:
                     data_session = last_date
-            scored_all.append(score_symbol(symbol, bars, index_bars))
+            try:
+                scored_all.append(score_symbol(symbol, bars, index_bars))
+            except Exception as exc:  # one bad symbol must not kill the run
+                logger.warning("scoring failed for %s (%s)", symbol, exc)
+                failures[symbol] = f"SCORE_ERROR:{type(exc).__name__}"
+                continue
 
         ranked = rank_results(scored_all, top_n=top_n)
         published_now = datetime.now(timezone.utc)
