@@ -84,7 +84,7 @@ def test_results_endpoint_consumes_screening_quota(monkeypatch):
     assert resp.status_code == 200, resp.text
     run_id = resp.json()["run_id"]
 
-    monkeypatch.setattr(main_module, "consume_screening", lambda account_id, settings=None: False)
+    monkeypatch.setattr(main_module, "consume_screening", lambda account_id, settings=None, reference=None: False)
     denied = client.get(f"/api/v1/screenings/{run_id}/results", params={"group": "all"})
     assert denied.status_code == 402
     assert denied.json()["detail"] == "SCREENING_QUOTA_EXCEEDED"
@@ -109,3 +109,42 @@ def test_header_exposes_stale_fields(monkeypatch):
     assert header["expected_session"] == "2026-03-04"
     assert header["stale_sessions"] == 3
     assert header["stale_reasons"] == ["DATA_SESSION_BEHIND_EXPECTED"]
+
+
+def test_board_missing_run_never_charges(monkeypatch):
+    calls = []
+
+    def fake_consume(account_id, settings=None, reference=None):
+        calls.append((account_id, reference))
+        return True
+
+    monkeypatch.setattr(main_module, "consume_screening", fake_consume)
+    client = TestClient(main_module.app)
+    resp = client.get("/api/v1/screenings/no-such-run/board")
+    assert resp.status_code == 404
+    resp = client.get("/api/v1/screenings/no-such-run/results", params={"group": "all"})
+    assert resp.status_code == 404
+    assert calls == []
+
+
+def test_board_charges_with_run_reference(monkeypatch):
+    monkeypatch.setattr(pipeline_module, "VnstockProvider", lambda settings=None: FakeProvider())
+    client = TestClient(main_module.app)
+    resp = client.post(
+        "/internal/screening/run",
+        json={"slot": "PM", "symbols": ["AAA", "BBB"], "expected_session": "2026-03-01"},
+        headers={"X-Internal-Token": "test-internal-token"},
+    )
+    assert resp.status_code == 200, resp.text
+    run_id = resp.json()["run_id"]
+
+    calls = []
+
+    def fake_consume(account_id, settings=None, reference=None):
+        calls.append(reference)
+        return True
+
+    monkeypatch.setattr(main_module, "consume_screening", fake_consume)
+    board = client.get(f"/api/v1/screenings/{run_id}/board")
+    assert board.status_code == 200, board.text
+    assert calls == [run_id]

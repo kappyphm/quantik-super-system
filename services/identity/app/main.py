@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -256,6 +257,7 @@ class DemoExchange(BaseModel):
 class ConsumeRequest(BaseModel):
     account_id: str
     kind: str
+    reference: str | None = None
 
 
 class RefundRequest(BaseModel):
@@ -609,6 +611,20 @@ def list_plans(session: Session = Depends(get_session)):
     return {"plans": [plan_view(p) for p in plans]}
 
 
+def _already_consumed(session: Session, account_id: str, kind: str, reference: str | None) -> bool:
+    if not reference:
+        return False
+    entry = session.scalar(
+        select(UsageLedger.id).where(
+            UsageLedger.account_id == account_id,
+            UsageLedger.entry_type == "consume",
+            UsageLedger.quota_kind == kind,
+            UsageLedger.ref_id == reference,
+        )
+    )
+    return entry is not None
+
+
 @app.post("/internal/entitlements/consume")
 def consume(
     body: ConsumeRequest,
@@ -623,6 +639,27 @@ def consume(
         raise HTTPException(status_code=404, detail={"code": "ACCOUNT_NOT_FOUND"})
     plan = effective_plan(session, account.id)
     today = vn_today()
+    # Idempotent per reference: re-viewing an already-paid report is free.
+    if _already_consumed(session, account.id, body.kind, body.reference):
+        limit = quota_limit(plan, body.kind)
+        bucket = session.scalar(
+            select(QuotaBucket).where(
+                QuotaBucket.account_id == account.id,
+                QuotaBucket.kind == body.kind,
+                QuotaBucket.date == today,
+            )
+        )
+        used = bucket.used if bucket else 0
+        return {
+            "allowed": True,
+            "already_consumed": True,
+            "remaining": max(limit - used, 0),
+            "limit": limit,
+            "used": used,
+            "date": today,
+            "kind": body.kind,
+            "active_limit": plan.active_limit,
+        }
     if not feature_enabled(plan, body.kind):
         return feature_denied(plan, body.kind, today)
     limit = quota_limit(plan, body.kind)
@@ -649,11 +686,31 @@ def consume(
             quota_kind=body.kind,
             date=today,
             amount=1,
+            ref_type="screening_run" if body.kind == "screening" else body.kind,
+            ref_id=body.reference,
         )
     )
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # A concurrent consume with the same reference won the race.
+        session.rollback()
+        if _already_consumed(session, account.id, body.kind, body.reference):
+            bucket = get_bucket(session, account.id, body.kind, today)
+            return {
+                "allowed": True,
+                "already_consumed": True,
+                "remaining": max(limit - bucket.used, 0),
+                "limit": limit,
+                "used": bucket.used,
+                "date": today,
+                "kind": body.kind,
+                "active_limit": plan.active_limit,
+            }
+        raise
     return {
         "allowed": True,
+        "already_consumed": False,
         "remaining": limit - bucket.used,
         "limit": limit,
         "used": bucket.used,
@@ -731,6 +788,7 @@ def quota_check(
     used = bucket.used if bucket else 0
     return {
         "allowed": used < limit,
+        "already_consumed": _already_consumed(session, account.id, body.kind, body.reference),
         "account_id": body.account_id,
         "kind": body.kind,
         "remaining": max(limit - used, 0),

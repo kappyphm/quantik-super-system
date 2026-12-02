@@ -20,16 +20,22 @@ from app.config import Settings
 logger = logging.getLogger(__name__)
 
 
-def consume_screening(account_id: str, settings: Settings | None = None) -> bool:
+def consume_screening(
+    account_id: str, settings: Settings | None = None, reference: str | None = None
+) -> bool:
     settings = settings or Settings()
     if not settings.identity_url:
         logger.info("IDENTITY_URL unset; skipping entitlement check for %s", account_id)
         return True
     url = settings.identity_url.rstrip("/") + "/internal/entitlements/consume"
+    payload: dict[str, str] = {"account_id": account_id, "kind": "screening"}
+    if reference:
+        # Charge at most once per account per published run.
+        payload["reference"] = reference
     try:
         response = httpx.post(
             url,
-            json={"account_id": account_id, "kind": "screening"},
+            json=payload,
             headers={"X-Internal-Token": settings.internal_token},
             timeout=5.0,
         )
@@ -49,3 +55,33 @@ def consume_screening(account_id: str, settings: Settings | None = None) -> bool
     except ValueError:
         return True
     return bool(body.get("allowed", True))
+
+
+def screening_unlocked(
+    account_id: str, settings: Settings | None = None, reference: str | None = None
+) -> bool:
+    """Non-consuming check: has this account already paid for this run?"""
+    settings = settings or Settings()
+    if not reference:
+        return False
+    if not settings.identity_url:
+        return True
+    url = settings.identity_url.rstrip("/") + "/internal/quota/check"
+    try:
+        response = httpx.post(
+            url,
+            json={"account_id": account_id, "kind": "screening", "reference": reference},
+            headers={"X-Internal-Token": settings.internal_token},
+            timeout=5.0,
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("identity quota check unreachable (%s)", exc)
+        return settings.environment == "development"
+    if response.status_code >= 400:
+        logger.warning("identity quota check returned %s for %s", response.status_code, account_id)
+        return settings.environment == "development"
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return bool(body.get("already_consumed", False))
