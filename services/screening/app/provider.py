@@ -34,6 +34,42 @@ class RetryableProviderError(Exception):
         self.retry_after_seconds = retry_after_seconds
 
 
+class InvalidSymbolError(RetryableProviderError):
+    """Per-symbol rejection (e.g. DNSE HTTP 400 for a warrant/futures code).
+
+    Non-retryable and never trips the provider cooldown: the symbol is
+    skipped and the rest of the run continues.
+    """
+
+    def __init__(self, message: str = ""):
+        super().__init__("VNSTOCK_INVALID_SYMBOL", message or "invalid symbol")
+        self.retryable = False
+        self.retry_after_seconds = None
+
+
+def _status_code(exc: BaseException) -> int | None:
+    for obj in (exc, getattr(exc, "response", None)):
+        code = getattr(obj, "status_code", None) or getattr(obj, "status", None)
+        if isinstance(code, int):
+            return code
+    return None
+
+
+def _is_invalid_symbol_error(exc: BaseException) -> bool:
+    if _status_code(exc) in (400, 404):
+        return True
+    text = f"{type(exc).__name__} {exc}".lower()
+    markers = (
+        "invalid symbol",
+        "symbol not found",
+        "unknown symbol",
+        "invalid ticker",
+        "ticker not found",
+        "400",
+    )
+    return any(m in text for m in markers) and "symbol" in text or "invalid symbol" in text
+
+
 def _is_auth_error(exc: BaseException) -> bool:
     text = f"{type(exc).__name__} {exc}".lower()
     markers = ("auth", "401", "403", "api key", "api_key", "token", "unauthorized", "forbidden", "credential")
@@ -142,6 +178,8 @@ class VnstockProvider:
             except RetryableProviderError:
                 raise
             except Exception as exc:
+                if _is_invalid_symbol_error(exc):
+                    raise InvalidSymbolError(str(exc)) from exc
                 if _is_auth_error(exc):
                     self._trip_cooldown("VNSTOCK_AUTH_ERROR", AUTH_COOLDOWN_SECONDS)
                     raise RetryableProviderError("VNSTOCK_AUTH_ERROR", str(exc), AUTH_COOLDOWN_SECONDS) from exc
@@ -193,6 +231,11 @@ class VnstockProvider:
             vnstock.sources.use("DNSE")
             frame = vnstock.Reference().equity.list_by_exchange()
             records = frame.to_dict("records") if hasattr(frame, "to_dict") else list(frame)
+            # list_by_exchange mixes equities with warrants/futures/bonds/ETFs;
+            # DNSE rejects non-equity codes with HTTP 400. Keep stocks only
+            # when the type field is available.
+            if any(r.get("type") for r in records):
+                records = [r for r in records if str(r.get("type", "")).lower() == "stock"]
             return [str(r.get("symbol") or r.get("ticker")) for r in records]
 
         result = self._call(_fetch)
