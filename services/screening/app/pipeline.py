@@ -193,13 +193,21 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, now=None, e
             expected_session = expected_session_for(now, slot) if now is not None else data_session
         stale_sessions = count_stale_sessions(data_session, expected_session)
         stale_reasons = ["DATA_SESSION_BEHIND_EXPECTED"] if stale_sessions else []
-        publish = stale_sessions <= settings.max_stale_sessions
+        eligible_count = sum(1 for s in scored_all if s["ranking_eligible"])
+        # Never publish an empty board: an eligible_count==0 run (e.g. every
+        # fetch failed) must not overwrite the previous published pointer.
+        publish_blocked_reasons: list[str] = []
+        if eligible_count == 0:
+            publish_blocked_reasons.append("NO_ELIGIBLE_SYMBOLS")
+        if stale_sessions > settings.max_stale_sessions:
+            publish_blocked_reasons.append("DATA_SESSION_BEHIND_EXPECTED")
+        publish = not publish_blocked_reasons
 
         run.status = "PUBLISHED" if publish else "WAITING_DATA"
         run.target_session = expected_session
         run.data_session = data_session
         run.symbol_count = len(scored_all)
-        run.eligible_count = sum(1 for s in scored_all if s["ranking_eligible"])
+        run.eligible_count = eligible_count
         run.published_at = published_now if publish else None
         run.meta = {
             "failures": failures,
@@ -208,6 +216,7 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, now=None, e
             "expected_session": expected_session,
             "stale_sessions": stale_sessions,
             "stale_reasons": stale_reasons,
+            "publish_blocked_reasons": publish_blocked_reasons,
         }
 
         if publish:
@@ -229,6 +238,7 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, now=None, e
             "expected_session": expected_session,
             "stale_sessions": stale_sessions,
             "stale_reasons": stale_reasons,
+            "publish_blocked_reasons": publish_blocked_reasons,
             "symbol_count": run.symbol_count,
             "eligible_count": run.eligible_count,
             "overall_top": [r["symbol"] for r in ranked["overall"]],

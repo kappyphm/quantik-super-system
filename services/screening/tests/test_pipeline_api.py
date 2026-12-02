@@ -6,7 +6,7 @@ import app.main as main_module
 import app.pipeline as pipeline_module
 from app.db import session_scope
 from app.pipeline import get_published_run, run_screening
-from app.provider import RetryableProviderError, VnstockProvider
+from app.provider import InvalidSymbolError, RetryableProviderError, VnstockProvider
 from tests.test_scoring import flat_index, make_bars, uptrend_bars
 
 
@@ -123,3 +123,56 @@ def test_provider_cooldown_auth_300s_else_60s():
         provider._call(generic_fail)
     assert excinfo.value.code == "VNSTOCK_PROVIDER_ERROR"
     assert excinfo.value.retry_after_seconds == 60
+
+
+def test_provider_invalid_symbol_no_retry_no_cooldown():
+    provider = VnstockProvider(min_interval_seconds=0, sleeper=lambda s: None)
+    calls = []
+
+    def bad_symbol():
+        calls.append(1)
+        raise RuntimeError("HTTP 400: invalid symbol 41I1GC000")
+
+    with pytest.raises(InvalidSymbolError) as excinfo:
+        provider._call(bad_symbol)
+    assert excinfo.value.code == "VNSTOCK_INVALID_SYMBOL"
+    assert excinfo.value.retryable is False
+    assert calls == [1]  # no retries
+
+    # no cooldown: the next call runs immediately
+    assert provider._call(lambda: "ok") == "ok"
+
+
+def test_pipeline_invalid_symbol_skipped_run_continues():
+    class WarrantFirstProvider(FakeProvider):
+        def fetch_universe(self):
+            return ["41I1GC000", "AAA", "BBB"]
+
+        def fetch_bars(self, symbol, lookback=252):
+            if symbol == "41I1GC000":
+                raise InvalidSymbolError("HTTP 400: invalid symbol")
+            return super().fetch_bars(symbol, lookback)
+
+    summary = run_screening(slot="AM", provider=WarrantFirstProvider())
+    assert summary["status"] == "PUBLISHED"
+    assert summary["failures"] == {"41I1GC000": "VNSTOCK_INVALID_SYMBOL"}
+    assert summary["symbol_count"] == 2
+    assert summary["eligible_count"] >= 1
+
+
+def test_pipeline_empty_run_does_not_move_pointer():
+    with session_scope() as session:
+        good = run_screening(slot="PM", provider=FakeProvider(), session=session)
+        assert good["status"] == "PUBLISHED"
+
+        class DeadProvider(FakeProvider):
+            def fetch_bars(self, symbol, lookback=252):
+                raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", "down", 60)
+
+        empty = run_screening(slot="PM", provider=DeadProvider(), session=session)
+        assert empty["status"] == "WAITING_DATA"
+        assert empty["eligible_count"] == 0
+        assert empty["publish_blocked_reasons"] == ["NO_ELIGIBLE_SYMBOLS"]
+        # pointer still on the good run
+        assert get_published_run(session, "PM").id == good["run_id"]
+        assert get_published_run(session, "ALL").id == good["run_id"]
