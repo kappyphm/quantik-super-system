@@ -441,6 +441,7 @@ export interface ScreeningRunHeader {
   latest_attempt: string | null;
   symbol_count: number;
   eligible_count: number;
+  unlocked?: boolean;
 }
 
 export interface ScreeningRow {
@@ -461,6 +462,7 @@ export interface ScreeningRow {
 export interface ScreeningLatestResponse {
   slot: string;
   run: ScreeningRunHeader | null;
+  unlocked?: boolean;
 }
 
 export interface ScreeningBoardResponse {

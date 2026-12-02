@@ -37,6 +37,7 @@ export default function ScreenerPage() {
   const router = useRouter();
   const ready = useRequireAuth();
   const [activated, setActivated] = useState(false);
+  const [checkingLatest, setCheckingLatest] = useState(true);
   const [group, setGroup] = useState("overall");
   const [header, setHeader] = useState<ScreeningRunHeader | null>(null);
   const [rows, setRows] = useState<ScreeningRow[]>([]);
@@ -45,6 +46,35 @@ export default function ScreenerPage() {
   const [error, setError] = useState<string | null>(null);
   const [quotaExhausted, setQuotaExhausted] = useState(false);
   const [selected, setSelected] = useState<ScreeningRow | null>(null);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const latest = await getLatestScreening("ALL");
+        if (cancelled) return;
+        if (!latest.run) {
+          setNoRun(true);
+          return;
+        }
+        if (latest.unlocked || latest.run.unlocked) {
+          setActivated(true);
+          setLoading(true);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (!redirectIfAuthError(err, router)) {
+          setError(errorMessage(err));
+        }
+      } finally {
+        if (!cancelled) setCheckingLatest(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, router]);
 
   useEffect(() => {
     if (!ready || !activated) return;
@@ -108,6 +138,12 @@ export default function ScreenerPage() {
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Hai bảng xếp hạng theo bản quét gần nhất đã công bố.
           </p>
+          {checkingLatest ? <p>Đang tải...</p> : null}
+          {!checkingLatest && noRun ? (
+            <p>Chưa có phiên quét nào được công bố.</p>
+          ) : null}
+          {error ? <ErrorNotice message={error} /> : null}
+          {!checkingLatest && !noRun ? (
           <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
             <p className="text-xs font-semibold tracking-wide text-orange-600">
               PHÂN TÍCH TOÀN THỊ TRƯỜNG
@@ -130,6 +166,7 @@ export default function ScreenerPage() {
               Kích hoạt kết quả
             </button>
           </section>
+          ) : null}
         </div>
       </AppShell>
     );

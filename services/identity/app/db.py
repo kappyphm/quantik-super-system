@@ -50,6 +50,18 @@ class Database:
 
     def init(self) -> None:
         Base.metadata.create_all(self.engine)
+        # Race guard for idempotent consume: one consume entry per
+        # (account, kind, reference). create_all does not add this to
+        # pre-existing tables, so create it explicitly when missing.
+        try:
+            with self.engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_usage_ledger_consume_ref "
+                    "ON usage_ledger (account_id, quota_kind, ref_id) "
+                    "WHERE entry_type = 'consume' AND ref_id IS NOT NULL"
+                )
+        except Exception:
+            pass
         with self.session_factory() as session:
             for spec in SEED_PLANS:
                 existing = session.scalar(select(Plan).where(Plan.code == spec["code"]))

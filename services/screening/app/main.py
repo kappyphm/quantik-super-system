@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.observability import install as install_observability
 from app.db import init_db, session_scope
-from app.identity_client import consume_screening
+from app.identity_client import consume_screening, screening_unlocked
 from app.models import ScreeningResult, ScreeningRun
 from app.pipeline import get_published_run, get_run_results, run_screening
 from app.provider import RetryableProviderError
@@ -114,34 +114,40 @@ def health_ready():
 
 
 @app.get("/api/v1/screenings/latest")
-def latest(slot: str = "ALL"):
+def latest(slot: str = "ALL", x_account_id: str = Header(default="anonymous")):
     with session_scope(settings) as session:
         run = get_published_run(session, slot)
         if run is None:
-            return {"slot": slot.upper(), "run": None}
-        return {"slot": slot.upper(), "run": _run_header(run)}
+            return {"slot": slot.upper(), "run": None, "unlocked": False}
+        header = _run_header(run)
+    # Non-consuming: FE loads the board directly when already unlocked.
+    unlocked = screening_unlocked(x_account_id, settings, reference=header["run_id"])
+    header["unlocked"] = unlocked
+    return {"slot": slot.upper(), "run": header, "unlocked": unlocked}
 
 
 @app.get("/api/v1/screenings/{run_id}/board")
 def board(run_id: str, x_account_id: str = Header(default="anonymous")):
-    if not consume_screening(x_account_id, settings):
-        raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
     with session_scope(settings) as session:
         run = session.get(ScreeningRun, run_id)
-        if run is None:
+        # No published report -> 404 before any quota charge.
+        if run is None or run.status != "PUBLISHED":
             raise HTTPException(status_code=404, detail="RUN_NOT_FOUND")
+        if not consume_screening(x_account_id, settings, reference=run_id):
+            raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
         rows = get_run_results(session, run_id, group="overall")
         return {"header": _run_header(run), "rows": [_board_row(r) for r in rows]}
 
 
 @app.get("/api/v1/screenings/{run_id}/results")
 def results(run_id: str, group: str = Query(default="all"), x_account_id: str = Header(default="anonymous")):
-    if not consume_screening(x_account_id, settings):
-        raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
     with session_scope(settings) as session:
         run = session.get(ScreeningRun, run_id)
-        if run is None:
+        # No published report -> 404 before any quota charge.
+        if run is None or run.status != "PUBLISHED":
             raise HTTPException(status_code=404, detail="RUN_NOT_FOUND")
+        if not consume_screening(x_account_id, settings, reference=run_id):
+            raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
         rows = get_run_results(session, run_id, group=group)
         return {
             "header": _run_header(run),
