@@ -39,7 +39,7 @@ class AnalysisConfig:
     garch_window: int = 1000
     garch_min_train: int = 250
     garch_refit_every: int = 21
-    hmm_min_obs: int = 500
+    hmm_min_obs: int = 750
     hmm_refit_every: int = 63
     hmm_n_init: int = 10
     hmm_n_iter: int = 100
@@ -65,7 +65,8 @@ class AnalysisConfig:
     regime_multipliers: dict[str, float] = field(
         default_factory=lambda: dict(DEFAULT_REGIME_MULTIPLIERS)
     )
-    score_validated: bool = False  # chỉ True khi điểm đã qua kiểm định (spec §3)
+    validation_horizon: int = 10
+    garch_exclude_locks: bool = True  # loại ngày khoá trần/sàn khỏi mẫu fit GARCH
 
     def fingerprint(self) -> str:
         payload = json.dumps(asdict(self), sort_keys=True, default=str)

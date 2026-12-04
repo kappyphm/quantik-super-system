@@ -12,6 +12,28 @@ from quantik_analysis.market_rules import price_limit_pct
 
 REQUIRED_COLUMNS = ("open", "high", "low", "close", "volume")
 LOCK_TOLERANCE = 0.001
+UNIT_SUSPECT_MEDIAN = 1000.0  # giá trung vị < 1000 VND: nghi đơn vị nghìn đồng
+GAP_TOLERANCE = 0.005  # vượt biên độ quá mức này (và không có phiên thiếu) là gap không giải thích được
+MAX_GAP_CALENDAR_DAYS = 5
+
+
+def price_adjustment_flags(df: pd.DataFrame, exchange: str) -> tuple[tuple[str, ...], dict]:
+    """Cờ đơn vị nghìn đồng và gap vượt biên độ không do phiên thiếu (nghi chưa điều chỉnh)."""
+    flags: list[str] = []
+    info: dict = {}
+    median = float(df["close"].median())
+    if median < UNIT_SUSPECT_MEDIAN:
+        flags.append("PRICE_UNIT_SUSPECT")
+        info["median_close"] = median
+    lim = price_limit_pct(exchange)
+    r = df["close"].pct_change()
+    days = pd.Series(df.index, index=df.index).diff().dt.days
+    bad = (r.abs() > lim + GAP_TOLERANCE) & (days <= MAX_GAP_CALENDAR_DAYS)
+    if bad.any():
+        flags.append("SUSPECT_UNADJUSTED_CORPORATE_ACTION")
+        info["gap_dates"] = [d.date().isoformat() for d in df.index[bad.to_numpy()][:5]]
+        info["n_gaps"] = int(bad.sum())
+    return tuple(flags), info
 
 
 @dataclass(frozen=True)
@@ -25,6 +47,7 @@ class QualityReport:
     n_lock_floor: int = 0
     last_day_lock: int = 0  # +1 khoá trần, -1 khoá sàn, 0 không
     details: dict = field(default_factory=dict)
+    flags: tuple[str, ...] = ()  # cảnh báo đơn vị/điều chỉnh giá (không phải lỗi cứng)
 
 
 def normalize_frame(df: pd.DataFrame) -> pd.DataFrame:
@@ -119,6 +142,14 @@ def audit(
     n_up = int((locks == 1).sum()) if locks is not None else 0
     n_dn = int((locks == -1).sum()) if locks is not None else 0
     last = int(locks.iloc[-1]) if locks is not None else 0
+    flags: tuple[str, ...] = ()
+    details = {"stale_bdays": stale, "bad_ohlc_rows": int(bad_ohlc), "duplicate_dates": dups}
+    if nonpos == 0:
+        flags, info = price_adjustment_flags(normalize_frame(d), exchange)
+        details.update(info)
+        if flags:
+            score = max(0.0, score - 10.0)
+            issues.extend(flags)
     status = "PASS" if score >= 80 else "WARN" if score >= 50 else "FAIL"
     return QualityReport(
         status,
@@ -129,5 +160,6 @@ def audit(
         n_up,
         n_dn,
         last,
-        {"stale_bdays": stale, "bad_ohlc_rows": int(bad_ohlc), "duplicate_dates": dups},
+        details,
+        flags,
     )

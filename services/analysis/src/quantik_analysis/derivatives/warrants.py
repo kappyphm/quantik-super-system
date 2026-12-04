@@ -8,9 +8,10 @@ Moi gia tri tra ve la gia MOT CW (da chia ty le chuyen doi n:1).
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from typing import Protocol
 
 import numpy as np
 from scipy.optimize import brentq
@@ -25,6 +26,7 @@ __all__ = [
     "FixingSet",
     "MCResult",
     "Richness",
+    "VolSource",
     "Warrant",
     "WarrantGreeks",
     "adjust_for_dividend",
@@ -33,6 +35,7 @@ __all__ = [
     "fixing_set",
     "geometric_asian_price",
     "implied_vol_warrant",
+    "itm_probability",
     "mc_price",
     "mm_price",
     "richness",
@@ -135,34 +138,121 @@ def _black_total(
     )
 
 
-def mm_price(
+Dividends = Sequence[tuple[float, float]]  # [(t_i nam, co tuc tien mat / co phieu)]
+
+
+class VolSource(Protocol):
+    """Nguon vol thay cho so (vd. ``VolSurface``): implied_vol(strike, t, forward)."""
+
+    def implied_vol(self, strike: float, t: float, forward: float) -> float: ...
+
+
+def _escrow(
+    dividends: Dividends, rate: float, t_expiry: float, times: np.ndarray
+) -> tuple[float, np.ndarray]:
+    """Escrowed dividend: (PV co tuc den dao han, gia tri tai moi fixing cua co tuc con lai)."""
+    live = [(d, a) for d, a in dividends if 0 < d <= t_expiry]
+    pv = sum(a * math.exp(-rate * d) for d, a in live)
+    esc = np.array(
+        [sum(a * math.exp(-rate * (d - t)) for d, a in live if d > t) for t in times],
+        dtype=float,
+    )
+    return pv, esc
+
+
+def _model(
     w: Warrant,
     spot: float,
-    vol: float,
+    vol: float | VolSource,
     rate: float,
     div_yield: float,
     t_expiry: float,
     fix: FixingSet,
-) -> float:
-    """Moment matching (Levy / Turnbull-Wakeman): khop 2 moment cua phan trung binh con lai
-    voi mot phan phoi lognormal, tru fixing da biet vao strike. Gia 1 CW."""
+    dividends: Dividends,
+) -> tuple[float, float, np.ndarray]:
+    """Giai vol (so hoac mat cong) va tach spot = X0 (phan ngau nhien) + co tuc escrow."""
+    pv, esc = _escrow(dividends, rate, t_expiry, np.asarray(fix.future_times, float))
+    x0 = spot - pv
+    if spot > 0 and x0 <= 0:
+        raise ValueError("PV co tuc >= spot")
+    if not isinstance(vol, (int, float)):
+        if t_expiry <= 0:
+            vol = 0.0
+        else:
+            fwd = x0 * math.exp((rate - div_yield) * t_expiry)
+            vol = float(vol.implied_vol(w.strike, t_expiry, fwd))
     _validate(spot, vol, t_expiry, fix)
+    return float(vol), x0, esc
+
+
+def mm_price(
+    w: Warrant,
+    spot: float,
+    vol: float | VolSource,
+    rate: float,
+    div_yield: float,
+    t_expiry: float,
+    fix: FixingSet,
+    dividends: Dividends = (),
+) -> float:
+    """Moment matching (Levy / Turnbull-Wakeman) cho trung binh fixing, gia 1 CW.
+
+    Co tuc roi rac theo escrowed dividend: S_t = X_t + PV_t(co tuc chua tra den dao han), X_t GBM.
+    Phan ngau nhien khop lognormal (2 moment), phan escrow va fixing da biet tru vao strike
+    (shifted lognormal). ``vol`` co the la mat cong (``VolSource``) tai (strike, T).
+    """
+    vol, x0, esc = _model(w, spot, vol, rate, div_yield, t_expiry, fix, dividends)
     n = fix.n
     df = math.exp(-rate * t_expiry)
-    kstar = w.strike - fix.known_sum / n
+    kstar = w.strike - (fix.known_sum + float(esc.sum())) / n
     times = np.asarray(fix.future_times, dtype=float)
     if times.size == 0:
         a = fix.known_sum / n
         sign = 1.0 if w.is_call else -1.0
         return df * max(sign * (a - w.strike), 0.0) / w.ratio
-    fwd = spot * np.exp((rate - div_yield) * times) / n
-    m1 = float(fwd.sum())
-    cov = np.exp(vol**2 * np.minimum.outer(times, times))
-    m2 = float(fwd @ cov @ fwd)
+    m1, var = _x_moments(x0, vol, rate, div_yield, times, n)
     if kstar <= 0:  # chac chan trong tien (call) hoac vo gia tri (put)
         return df * (max(m1 - kstar, 0.0) if w.is_call else 0.0) / w.ratio
-    sv = math.sqrt(max(math.log(m2 / (m1 * m1)), 0.0))
+    sv = math.sqrt(math.log1p(var / (m1 * m1)))
     return _black_total(m1, kstar, sv, df, w.is_call) / w.ratio
+
+
+def _x_moments(
+    x0: float, vol: float, rate: float, div_yield: float, times: np.ndarray, n: int
+) -> tuple[float, float]:
+    """Ky vong va phuong sai cua (1/n) sum X_ti."""
+    fwd = x0 * np.exp((rate - div_yield) * times) / n
+    cov = np.expm1(vol**2 * np.minimum.outer(times, times))
+    return float(fwd.sum()), float(fwd @ cov @ fwd)
+
+
+def itm_probability(
+    w: Warrant,
+    spot: float,
+    vol: float | VolSource,
+    rate: float,
+    div_yield: float,
+    t_expiry: float,
+    fix: FixingSet,
+    dividends: Dividends = (),
+) -> float:
+    """Xac suat rui ro trung tinh gia thanh toan (trung binh) o trong tien luc dao han (khop lognormal)."""
+    vol, x0, esc = _model(w, spot, vol, rate, div_yield, t_expiry, fix, dividends)
+    n = fix.n
+    kstar = w.strike - (fix.known_sum + float(esc.sum())) / n
+    times = np.asarray(fix.future_times, dtype=float)
+    if times.size == 0:
+        return float((fix.known_sum / n > w.strike) == w.is_call)
+    m1, var = _x_moments(x0, vol, rate, div_yield, times, n)
+    if kstar <= 0:
+        return 1.0 if w.is_call else 0.0
+    s2 = math.log1p(var / (m1 * m1))
+    if s2 < 1e-24:
+        p_call = 1.0 if m1 > kstar else 0.0
+    else:
+        s = math.sqrt(s2)
+        p_call = float(ndtr((math.log(m1 / kstar) - 0.5 * s2) / s))
+    return p_call if w.is_call else 1.0 - p_call
 
 
 def geometric_asian_price(
@@ -217,6 +307,7 @@ def _simulate_payoffs(
     t_expiry: float,
     fix: FixingSet,
     z: np.ndarray,
+    esc_sum: np.ndarray | float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Payoff (da chiet khau, chia ratio) so hoc va hinh hoc cho ma tran chuan z (n, m)."""
     times = np.asarray(sorted(fix.future_times), dtype=float)
@@ -226,7 +317,7 @@ def _simulate_payoffs(
     n = fix.n
     sign = 1.0 if w.is_call else -1.0
     disc = math.exp(-rate * t_expiry) / w.ratio
-    arith = (fix.known_sum + np.exp(logs).sum(axis=1)) / n
+    arith = (fix.known_sum + np.exp(logs).sum(axis=1) + esc_sum) / n
     c = float(np.sum(np.log(fix.known_closes))) if fix.known_closes else 0.0
     geo = np.exp((c + logs.sum(axis=1)) / n)
     return (
@@ -238,7 +329,7 @@ def _simulate_payoffs(
 def mc_price(
     w: Warrant,
     spot: float,
-    vol: float,
+    vol: float | VolSource,
     rate: float,
     div_yield: float,
     t_expiry: float,
@@ -248,27 +339,36 @@ def mc_price(
     antithetic: bool = True,
     control_variate: bool = True,
     z: np.ndarray | None = None,
+    dividends: Dividends = (),
 ) -> MCResult:
     """Monte Carlo GBM rui ro trung tinh, antithetic + control variate hinh hoc (1 CW).
 
     ``z`` (n_base, m) cho phep dung chung so ngau nhien (common random numbers) giua cac lan dinh gia.
     Sai so chuan tinh tren cac "don vi" doc lap (cap doi ung neu antithetic).
+    Co tuc roi rac: escrowed dividend (X_t GBM + co tuc chua tra); control variate la trung binh
+    hinh hoc cua X (closed form) nen van tuong quan cao.
     """
-    _validate(spot, vol, t_expiry, fix)
+    vol, x0, esc = _model(w, spot, vol, rate, div_yield, t_expiry, fix, dividends)
     m = len(fix.future_times)
     if m == 0:
         return MCResult(
-            mm_price(w, spot, vol, rate, div_yield, t_expiry, fix), 0.0, 0, 0.0
+            mm_price(w, spot, vol, rate, div_yield, t_expiry, fix, dividends),
+            0.0,
+            0,
+            0.0,
         )
+    esc_sum = float(esc.sum())
     if z is None:
         units = max(n_paths // 2, 2) if antithetic else max(n_paths, 2)
         z = np.random.default_rng(seed).standard_normal((units, m))
     elif z.ndim != 2 or z.shape[1] != m:
         raise ValueError("z phai co shape (n, so fixing tuong lai)")
-    a_plus, g_plus = _simulate_payoffs(w, spot, vol, rate, div_yield, t_expiry, fix, z)
+    a_plus, g_plus = _simulate_payoffs(
+        w, x0, vol, rate, div_yield, t_expiry, fix, z, esc_sum
+    )
     if antithetic:
         a_minus, g_minus = _simulate_payoffs(
-            w, spot, vol, rate, div_yield, t_expiry, fix, -z
+            w, x0, vol, rate, div_yield, t_expiry, fix, -z, esc_sum
         )
         y, x = 0.5 * (a_plus + a_minus), 0.5 * (g_plus + g_minus)
         n_total = 2 * z.shape[0]
@@ -280,7 +380,7 @@ def mc_price(
         var_x = float(np.var(x, ddof=1))
         if var_x > 1e-300:
             beta = float(np.cov(y, x, ddof=1)[0, 1]) / var_x
-        exact = geometric_asian_price(w, spot, vol, rate, div_yield, t_expiry, fix)
+        exact = geometric_asian_price(w, x0, vol, rate, div_yield, t_expiry, fix)
         adj = y - beta * (x - exact)
     else:
         adj = y
@@ -310,7 +410,7 @@ class WarrantGreeks:
 def warrant_greeks(
     w: Warrant,
     spot: float,
-    vol: float,
+    vol: float | VolSource,
     rate: float,
     div_yield: float,
     t_expiry: float,
@@ -322,8 +422,13 @@ def warrant_greeks(
     vol_bump: float = 0.01,
     rate_bump: float = 1e-4,
     day_bump: float = 1.0 / 365.0,
+    dividends: Dividends = (),
 ) -> WarrantGreeks:
-    """Greeks sai phan huu han. Voi method="mc" moi lan dinh gia dung CHUNG so ngau nhien."""
+    """Greeks sai phan huu han. Voi method="mc" moi lan dinh gia dung CHUNG so ngau nhien.
+
+    Neu ``vol`` la mat cong, vol duoc giai MOT lan tai (strike, T) roi bump nhu so (sticky-strike).
+    """
+    vol, _, _ = _model(w, spot, vol, rate, div_yield, t_expiry, fix, dividends)
     z = None
     if method == "mc" and fix.future_times:
         units = max(n_paths // 2, 2)
@@ -339,8 +444,8 @@ def warrant_greeks(
         f: FixingSet = fix,
     ) -> float:
         if method == "mm":
-            return mm_price(w, s, v, r, div_yield, t, f)
-        return mc_price(w, s, v, r, div_yield, t, f, z=z).price
+            return mm_price(w, s, v, r, div_yield, t, f, dividends)
+        return mc_price(w, s, v, r, div_yield, t, f, z=z, dividends=dividends).price
 
     hs = spot_bump * spot
     hv = min(vol_bump, 0.5 * vol) if vol > 0 else vol_bump
@@ -378,10 +483,11 @@ def implied_vol_warrant(
     fix: FixingSet,
     vol_min: float = 1e-4,
     vol_max: float = 5.0,
+    dividends: Dividends = (),
 ) -> float:
     """IV cua CW (khop gia thi truong bang moment matching). Bao loi khi gia ngoai bien."""
-    lo = mm_price(w, spot, vol_min, rate, div_yield, t_expiry, fix)
-    hi = mm_price(w, spot, vol_max, rate, div_yield, t_expiry, fix)
+    lo = mm_price(w, spot, vol_min, rate, div_yield, t_expiry, fix, dividends)
+    hi = mm_price(w, spot, vol_max, rate, div_yield, t_expiry, fix, dividends)
     if not math.isfinite(market_price) or market_price <= lo:
         raise PriceBoundsError(
             f"gia CW {market_price} <= gia tri noi tai/vol toi thieu {lo}: khong co IV"
@@ -393,7 +499,8 @@ def implied_vol_warrant(
     return float(
         brentq(
             lambda v: (
-                mm_price(w, spot, v, rate, div_yield, t_expiry, fix) - market_price
+                mm_price(w, spot, v, rate, div_yield, t_expiry, fix, dividends)
+                - market_price
             ),
             vol_min,
             vol_max,

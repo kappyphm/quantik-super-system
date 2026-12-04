@@ -153,6 +153,24 @@ def ece(p: np.ndarray, y: np.ndarray, bins: int = 10) -> float:
     return float(sum(b["n"] / n * abs(b["mean_pred"] - b["freq"]) for b in rel))
 
 
+def reliability_slope(p: np.ndarray, y: np.ndarray, bins: int = 10) -> float:
+    """Độ dốc hồi quy có trọng số của tần suất thực tế theo xác suất dự báo trên các bin (lý tưởng = 1)."""
+    rel = reliability(p, y, bins)
+    if len(rel) < 3:
+        return float("nan")
+    x = np.array([b["mean_pred"] for b in rel])
+    f = np.array([b["freq"] for b in rel])
+    w = np.array([b["n"] for b in rel], dtype=float)
+    xm, fm = np.average(x, weights=w), np.average(f, weights=w)
+    var = np.sum(w * (x - xm) ** 2)
+    if var <= 1e-12:
+        return float("nan")
+    return float(np.sum(w * (x - xm) * (f - fm)) / var)
+
+
+SLOPE_RANGE = (0.8, 1.2)
+
+
 def calibration_status(var_results: list[dict], coverage: list[dict]) -> dict:
     """'not_calibrated' khi trượt kiểm định; 'insufficient_data' khi chưa đủ mẫu; còn lại 'calibrated'."""
     reasons: list[str] = []

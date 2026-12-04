@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 from scipy import stats
 
@@ -111,47 +109,58 @@ def diebold_mariano(loss_base: np.ndarray, loss_alt: np.ndarray, h: int = 1) -> 
     return float(stat), float(stats.t.sf(stat, n - 1))
 
 
-def arima_vs_random_walk(r: np.ndarray, horizon: int, n_eval: int = 250, refit_every: int = 63) -> dict:
-    """ARIMA(p,0,q) 1 bước, kiểm Diebold-Mariano so với random walk (dự báo lợi suất = 0)."""
-    from statsmodels.tsa.arima.model import ARIMA
+def _ar_fit(y: np.ndarray, p: int) -> tuple[np.ndarray, float]:
+    """AR(p) có hằng số bằng OLS. Trả (hệ số [c, phi_1..phi_p], AIC)."""
+    n = len(y) - p
+    cols = [np.ones(n)] + [y[p - k - 1 : len(y) - k - 1] for k in range(p)]
+    x = np.column_stack(cols)
+    t = y[p:]
+    beta, *_ = np.linalg.lstsq(x, t, rcond=None)
+    sse = float(np.sum((t - x @ beta) ** 2))
+    aic = n * np.log(max(sse / n, 1e-300)) + 2 * (p + 2)
+    return beta, aic
 
+
+def _ar_forecast(y: np.ndarray, beta: np.ndarray, steps: int) -> np.ndarray:
+    p = len(beta) - 1
+    hist = list(y[len(y) - p :]) if p else []
+    out = []
+    for _ in range(steps):
+        v = beta[0] + sum(beta[k + 1] * hist[-1 - k] for k in range(p))
+        out.append(v)
+        if p:
+            hist.append(v)
+    return np.array(out)
+
+
+def arima_vs_random_walk(r: np.ndarray, horizon: int, n_eval: int = 250, refit_every: int = 21,
+                         max_p: int = 3) -> dict:
+    """ARIMA(p,0,0) (= AR(p) bằng OLS, p chọn theo AIC) 1 bước, kiểm Diebold-Mariano so với
+    random walk (dự báo lợi suất = 0). Refit mở rộng mỗi `refit_every` phiên; bậc chọn một lần
+    trên phần huấn luyện đầu.
+    """
     r = np.asarray(r, dtype=float) * 100
     n = len(r)
     n_eval = min(n_eval, n // 3)
     if n_eval < 30:
         raise ValueError("Không đủ dữ liệu để kiểm ARIMA")
     start = n - n_eval
-
-    def fit(data, order):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            return ARIMA(data, order=(order[0], 0, order[1]), trend="c").fit()
-
-    best, best_aic = (0, 0), np.inf
-    for p in range(2):
-        for q in range(2):
-            try:
-                aic = fit(r[:start], (p, q)).aic
-            except Exception:  # noqa: BLE001, S112
-                continue
-            if aic < best_aic:
-                best, best_aic = (p, q), aic
+    aics = {p: _ar_fit(r[:start], p)[1] for p in range(max_p + 1)}
+    best = min(aics, key=lambda p: aics[p])
     preds = np.empty(n_eval)
-    res = None
+    beta = None
     for i in range(n_eval):
         if i % refit_every == 0:
-            res = fit(r[: start + i], best)
-        else:
-            res = res.append(r[start + i - 1 : start + i], refit=False)
-        preds[i] = float(np.asarray(res.forecast(1))[0])
+            beta, _ = _ar_fit(r[: start + i], best)
+        preds[i] = _ar_forecast(r[: start + i], beta, 1)[0]
     actual = r[start:]
     stat, p_value = diebold_mariano(actual**2, (actual - preds) ** 2, 1)
     beats = bool(p_value < 0.05)
     drift = None
     if beats:
-        final = fit(r, best)
-        drift = (np.asarray(final.forecast(horizon)) / 100).tolist()
-    return {"order": [best[0], 0, best[1]], "dm_stat": stat, "p_value": p_value,
+        beta, _ = _ar_fit(r, best)
+        drift = (_ar_forecast(r, beta, horizon) / 100).tolist()
+    return {"order": [best, 0, 0], "dm_stat": stat, "p_value": p_value,
             "beats_random_walk": beats, "n_eval": n_eval, "drift_path": drift}
 
 

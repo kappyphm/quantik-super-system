@@ -135,6 +135,7 @@ def _vol_section(rv: volatility.RollingVol, r: np.ndarray) -> dict:
         "n_oos": len(hist),
         "n_refits": rv.n_fits,
         "n_fallback_ewma": rv.n_fallback,
+        "n_lock_days_excluded_from_fit": rv.n_lock_excluded,
         "fallback_events": list(rv.events),
         "std_resid_skew": float(stats.skew(z)),
         "std_resid_excess_kurtosis": float(stats.kurtosis(z)),
@@ -190,8 +191,11 @@ def analyze(symbol: str, ohlcv: pd.DataFrame, index_ohlcv: pd.DataFrame,
     tier = liq.tier if liq else "D"
     sections["costs"] = run("costs", lambda: costs.cost_report(tier), ("liquidity",)) or {}
 
+    lock = None
+    if cfg.garch_exclude_locks:
+        lock = (quality.lock_flags(df, cfg.exchange).reindex(r_series.index).fillna(0) != 0).to_numpy()
     rv = run("volatility", lambda: volatility.rolling_garch(
-        r, cfg.garch_window, cfg.garch_min_train, cfg.garch_refit_every))
+        r, cfg.garch_window, cfg.garch_min_train, cfg.garch_refit_every, lock))
     if rv is not None:
         sections["volatility"] = _vol_section(rv, r)
 
@@ -252,7 +256,7 @@ def analyze(symbol: str, ohlcv: pd.DataFrame, index_ohlcv: pd.DataFrame,
         df, cfg.exchange, tier, cfg), ("liquidity",)) or {}
 
     hmm_bull = None
-    if stock_regime:
+    if stock_regime and not stock_regime.get("fallback"):
         probs = stock_regime["filtered_probabilities"]
         hmm_bull = float(probs.get("BULL", 0.0)) + 0.5 * float(probs.get("SIDEWAYS", 0.0))
     extras = {"hmm_regime": hmm_bull, "liquidity": scoring.TIER_UNIT.get(tier),

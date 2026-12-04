@@ -9,7 +9,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from quantik_analysis.backtests import brier, brier_skill, ece, reliability, wilson_ci
+from quantik_analysis.backtests import (
+    SLOPE_RANGE,
+    brier,
+    brier_skill,
+    ece,
+    reliability,
+    reliability_slope,
+    wilson_ci,
+)
 
 
 def setup_keys(close: pd.Series) -> np.ndarray:
@@ -96,6 +104,10 @@ def probability_calibration(close: pd.Series, horizon: int, min_past: int = 30,
     p, y, b = np.array(ps), np.array(ys), np.array(bases)
     skill = brier_skill(p, y, b)
     e = ece(p, y)
+    slope = reliability_slope(p, y)
+    slope_ok = bool(np.isfinite(slope) and SLOPE_RANGE[0] <= slope <= SLOPE_RANGE[1])
     return {"status": "ok", "n": len(p), "brier": brier(p, y), "brier_skill": float(skill),
             "ece": e, "reliability": reliability(p, y),
-            "passes_gate": bool(skill > 0 and e <= 0.03)}
+            "reliability_slope": slope if np.isfinite(slope) else None,
+            "slope_in_range": slope_ok,
+            "passes_gate": bool(skill > 0 and e <= 0.03 and slope_ok)}

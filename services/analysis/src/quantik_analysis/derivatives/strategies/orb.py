@@ -6,15 +6,18 @@ Quy tac (khop nghien cuu VN30F 2026-11):
   nen KE TIEP (``latency_bars`` them tre). Khong vao sau nen ``last_entry``. Moi ngay 1 lenh.
 * Thoat: dong cua cua nen quay lai thung canh doi dien (stop="opposite") -> thoat tai mo cua nen ke
   tiep; neu khong, dong tai gia dong cua nen cuoi truoc ATC (``exit_bar``).
-* Chi phi: phi + truot gia moi chieu theo ``FuturesSpec`` (phi VSDC khong ap dung trong ngay).
+* Chi phi: phi + truot gia moi chieu theo ``FuturesSpec``. Phi VSDC qua dem KHONG ap dung vi
+  lenh luon dong trong ngay (truoc ATC).
+* ``skip_dates``: bo qua cac ngay (vd. ngay dao han/cuon hop dong).
 
 Khong nhin tuong lai: quyet dinh o nen k chi dung du lieu den het nen k.
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import time
+from datetime import date, time
 from typing import Literal
 
 import numpy as np
@@ -122,7 +125,10 @@ def _trade_day(day: pd.DataFrame, cfg: OrbConfig, spec: FuturesSpec) -> dict | N
 
 
 def run_orb(
-    bars: pd.DataFrame, cfg: OrbConfig | None = None, spec: FuturesSpec = VN30F
+    bars: pd.DataFrame,
+    cfg: OrbConfig | None = None,
+    spec: FuturesSpec = VN30F,
+    skip_dates: Collection[date] | None = None,
 ) -> pd.DataFrame:
     """Chay ORB tren nen 5 phut. ``bars``: DatetimeIndex (gio dia phuong, nhan = gio bat dau nen),
     cot open/high/low/close. Tra ve DataFrame cac lenh (cot ``TRADE_COLUMNS``)."""
@@ -134,7 +140,10 @@ def run_orb(
         raise TypeError("bars phai co DatetimeIndex")
     bars = bars.sort_index()
     rows = []
-    for _, day in bars.groupby(bars.index.normalize()):
+    skip = {pd.Timestamp(d).normalize() for d in skip_dates or ()}
+    for stamp, day in bars.groupby(bars.index.normalize()):
+        if stamp in skip:
+            continue
         trade = _trade_day(day, cfg, spec)
         if trade is not None:
             rows.append(trade)

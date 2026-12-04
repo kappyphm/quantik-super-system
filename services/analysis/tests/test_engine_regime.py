@@ -47,7 +47,7 @@ def test_filtered_probs_have_no_lookahead(two_regime):
 
 def test_analyze_regime_output(two_regime):
     r, _, _ = two_regime
-    out = regime.analyze_regime(pd.Series(r), "TEST", min_obs=500, refit_every=63,
+    out = regime.analyze_regime(pd.Series(r), "TEST", min_obs=700, refit_every=300,
                                 n_init=3, n_iter=50)
     assert out["probability_kind"] == "filtered"
     assert sum(out["filtered_probabilities"].values()) == pytest.approx(1.0)
@@ -55,8 +55,9 @@ def test_analyze_regime_output(two_regime):
     assert len(out["recent_labels"]) == 20
     assert out["oos_loglik_per_obs"] is None or np.isfinite(out["oos_loglik_per_obs"])
     assert out["fit_end_index"] <= out["n_obs"]
-    with pytest.raises(ValueError):
-        regime.analyze_regime(pd.Series(r[:300]), "TEST", min_obs=500)
+    assert out["n_refits"] == 3 and out["fallback"] is False
+    short = regime.analyze_regime(pd.Series(r[:300]), "TEST", min_obs=500)
+    assert short["fallback"] is True and short["fallback_reason"].startswith("HMM_NEEDS_500")
 
 
 def test_analyze_regime_exact_fit_end_has_no_oos():
@@ -115,3 +116,61 @@ def test_index_regime_labels():
     two = flat.copy()
     two[-5:] = [1000, 990, 980, 970, 948]
     assert regime.detect_index_regime(series(two))["label"] == "CRISIS"
+
+
+def test_expanding_refit_forward_vol_differs_by_state():
+    r, _ = sim_two_regime(2200, seed=12)
+    out = regime.analyze_regime(pd.Series(r), "FWD", min_obs=750, refit_every=360,
+                                n_init=3, n_iter=60, fwd_horizon=5)
+    assert out["n_refits"] == 5  # 750, 1110, 1470, 1830, 2190
+    fv = out["forward_vol_test"]
+    assert fv["status"] == "ok" and fv["significant"] and fv["kruskal_p"] < 0.01
+    vols = {k: v["mean_forward_vol"] for k, v in fv["by_state"].items()}
+    assert len(vols) == 2 and max(vols.values()) > 1.5 * min(vols.values())
+    assert out["oos_loglik_per_obs"] is not None
+    assert all(out["hungarian_aligned"]) or out["k_changed"]
+
+
+def test_forward_vol_test_edge_cases():
+    labels = np.array(["A"] * 100, dtype=object)
+    res = regime.forward_vol_test(labels, np.random.default_rng(0).normal(0, 0.01, 100), 5)
+    assert res["status"] == "insufficient_oos" and res["kruskal_p"] is None
+
+
+def _model(means, covars=None):
+    k = len(means)
+    z = np.array(means, dtype=float)
+    cov = covars if covars is not None else np.array([np.eye(2)] * k)
+    return regime.RegimeModel(k, np.full(k, 1 / k), np.full((k, k), 1 / k), z, cov,
+                              np.zeros(2), np.ones(2), 0.0, 0.0, {}, True,
+                              np.full(k, 1 / k), np.full(k, 20.0))
+
+
+def test_hungarian_alignment_matches_states_by_mean_and_vol():
+    prev = _model([[-1.0, 2.0], [0.0, 0.0], [1.0, -2.0]])
+    # lần refit mới: mean lợi suất đổi thứ tự (sắp theo r) nhưng đặc trưng vol vẫn ứng với trạng thái cũ
+    new = _model([[-0.9, -1.9], [0.1, 0.1], [1.1, 2.1]])
+    aligned, ok = regime.align_to_previous(new, prev)
+    assert ok
+    assert sorted(map(tuple, aligned.means.round(6))) == sorted(map(tuple, new.means.round(6)))
+    perm_cost = np.linalg.norm(aligned.means - prev.means, axis=1)
+    swapped = np.linalg.norm(new.means - prev.means, axis=1)
+    assert perm_cost.sum() <= swapped.sum() + 1e-12
+    other_k, ok2 = regime.align_to_previous(_model([[0.0, 0.0], [1.0, 1.0]]), prev)
+    assert not ok2 and other_k.k == 2
+
+
+def test_permute_model_consistency():
+    m = _model([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+    p = regime.permute_model(m, np.array([2, 0, 1]))
+    assert np.allclose(p.means[:, 0], [2.0, 0.0, 1.0])
+    assert p.transmat.shape == (3, 3) and np.allclose(p.transmat.sum(axis=1), 1)
+
+
+def test_rule_based_fallback_states():
+    up = pd.Series(np.full(80, 0.004))
+    assert regime.rule_based_regime(up)["state"] == "BULL"
+    dn = pd.Series(np.full(80, -0.004))
+    assert regime.rule_based_regime(dn)["state"] == "BEAR"
+    assert regime.rule_based_regime(pd.Series(np.zeros(80)))["state"] == "SIDEWAYS"
+    assert regime.rule_based_regime(pd.Series(np.zeros(10)))["state"] == "UNKNOWN"

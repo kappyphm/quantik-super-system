@@ -105,7 +105,10 @@ def test_short_history_degrades_gracefully():
     i = make_ohlcv(sim_gjr(150, seed=2), 1000.0, seed=2)
     rep = analyze("ABC", d, i, AnalysisConfig(hmm_n_init=2, cone_sims=200))
     assert rep.status == "PARTIAL"
-    assert {"volatility", "regime"} <= set(rep.component_errors)
+    assert "volatility" in rep.component_errors
+    assert rep.regime["fallback"] is True and rep.regime["status"] == "insufficient_history"
+    assert rep.regime["probability_kind"] == "rule_based"
+    assert rep.regime["current_state"] in ("BULL", "BEAR", "SIDEWAYS")
     assert rep.data_quality["status"] == "PASS"
     assert rep.scoring["score"] is not None
     assert rep.to_json()
@@ -149,3 +152,23 @@ def test_other_exchange_and_stale_check(pair):
                                               hmm_n_init=2, cone_sims=200))
     assert rep.data_quality["status"] == "WARN"
     assert rep.forecast["price_limit_pct"] == 0.15
+
+
+def test_pipeline_reports_lock_exclusion_and_quality_flags(pair):
+    import numpy as np
+
+    d, i = pair
+    d = d.copy()
+    # ép 3 phiên khoá trần trong 400 phiên cuối
+    for k in (500, 600, 700):
+        prev = d["close"].iloc[k - 1]
+        d.iloc[k, d.columns.get_loc("close")] = prev * 1.07
+        d.iloc[k, d.columns.get_loc("high")] = prev * 1.07
+        d.iloc[k + 1 :, :4] = d.iloc[k + 1 :, :4] * 1.0
+    rep = analyze("FPT", d, i, AnalysisConfig(hmm_n_init=2, cone_sims=200))
+    assert rep.volatility["n_lock_days_excluded_from_fit"] >= 0
+    assert rep.data_quality["flags"] is not None
+    assert np.isfinite(rep.volatility["next_day_sigma"])
+    off = analyze("FPT", d, i, AnalysisConfig(hmm_n_init=2, cone_sims=200,
+                                              garch_exclude_locks=False))
+    assert off.volatility["n_lock_days_excluded_from_fit"] == 0

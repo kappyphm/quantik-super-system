@@ -11,7 +11,14 @@ from scipy.optimize import brentq
 
 from .calendar import TradingCalendar, year_fraction
 from .curves import DividendSchedule, RateCurve
-from .rules import VN30F, FuturesSpec, SettlementMethod, ceil_to_tick, floor_to_tick
+from .rules import (
+    VN30F,
+    ArbitrageCosts,
+    FuturesSpec,
+    SettlementMethod,
+    ceil_to_tick,
+    floor_to_tick,
+)
 
 Dividends = Sequence[tuple[float, float]]  # [(t_i nam, diem_i)]
 
@@ -245,3 +252,79 @@ def final_settlement_price(
     if not last_window_prices:
         raise ValueError("can last_window_prices cho AVG_LAST_30M")
     return sum(last_window_prices) / len(last_window_prices)
+
+
+# --- bien gia tri hop ly khong arbitrage -------------------------------
+@dataclass(frozen=True)
+class FairValueBand:
+    lower: float  # can duoi: duoi day, mua tuong lai - ban ro (reverse cash-and-carry) co lai
+    upper: float  # can tren: tren day, ban tuong lai - mua ro (cash-and-carry) co lai
+    carry_fair: float  # cost-of-carry khong chi phi voi lai suat trung binh vay/gui
+
+    @property
+    def width(self) -> float:
+        return self.upper - self.lower
+
+
+def fair_value_band(
+    spot: float,
+    t: float,
+    dividends: Dividends = (),
+    costs: ArbitrageCosts | None = None,
+    spec: FuturesSpec = VN30F,
+    borrow_rate: float | None = None,
+    deposit_rate: float | None = None,
+) -> FairValueBand:
+    """Bien khong arbitrage cua gia tuong lai gom phi, thue, truot gia, chenh lai vay/gui.
+
+    Can tren (mua ro vay lai ``borrow_rate``, ban tuong lai, thanh ly ro luc dao han):
+        F_up = [S (1 + c_buy) e^{r_b T} - FV_div + C_fut] / (1 - c_sell)
+    Can duoi (ban khong ro gui lai ``deposit_rate``, mua tuong lai, mua lai ro):
+        F_lo = [S (1 - c_sell) e^{(r_d - borrow_fee) T} - FV_div - C_fut] / (1 + c_buy)
+    FV_div: co tuc nhan lai gui tai ngay dao han; C_fut: phi + truot gia tuong lai 2 chieu (diem).
+    Moi tham so chi phi la cau hinh unverified (``ArbitrageCosts``).
+    """
+    if spot <= 0 or t < 0:
+        raise ValueError("spot > 0 va t >= 0")
+    c = costs or ArbitrageCosts()
+    rb = c.borrow_rate if borrow_rate is None else borrow_rate
+    rd = c.deposit_rate if deposit_rate is None else deposit_rate
+    live = [(ti, a) for ti, a in dividends if 0 < ti <= t]
+    fv_div = sum(a * math.exp(rd * (t - ti)) for ti, a in live)
+    c_fut = round_trip_cost_points(spec)
+    upper = (spot * (1 + c.buy_cost_rate) * math.exp(rb * t) - fv_div + c_fut) / (
+        1 - c.sell_cost_rate
+    )
+    lower = (
+        spot * (1 - c.sell_cost_rate) * math.exp((rd - c.stock_borrow_fee_rate) * t)
+        - fv_div
+        - c_fut
+    ) / (1 + c.buy_cost_rate)
+    fair = theoretical_futures(spot, t, 0.5 * (rb + rd), dividends)
+    return FairValueBand(lower, upper, fair)
+
+
+@dataclass(frozen=True)
+class BandCheck:
+    flag: str  # "above" | "below" | "inside"
+    excess_points: float  # >0 vuot can tren, <0 duoi can duoi, 0 neu trong band
+    band: FairValueBand
+
+
+def basis_band_check(
+    futures: float,
+    spot: float,
+    t: float,
+    dividends: Dividends = (),
+    costs: ArbitrageCosts | None = None,
+    spec: FuturesSpec = VN30F,
+    borrow_rate: float | None = None,
+    deposit_rate: float | None = None,
+) -> BandCheck:
+    """Co basis ngoai band: ``above`` (tuong lai qua dat), ``below`` (qua re), ``inside``."""
+    band = fair_value_band(spot, t, dividends, costs, spec, borrow_rate, deposit_rate)
+    if futures > band.upper:
+        return BandCheck("above", futures - band.upper, band)
+    if futures < band.lower:
+        return BandCheck("below", futures - band.lower, band)
+    return BandCheck("inside", 0.0, band)

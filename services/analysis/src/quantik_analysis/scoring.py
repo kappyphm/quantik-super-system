@@ -11,6 +11,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 
+from quantik_analysis import score_validation
 from quantik_analysis.structure import cmf_series, trend_quality_series
 
 SERIES_FACTORS = ("trend_quality", "momentum", "relative_strength", "cmf", "vol_calm")
@@ -129,6 +130,7 @@ def build_scoring(ohlcv: pd.DataFrame, index_close: pd.Series | None, extras: Ma
     comp = composite_score(factors, cfg.score_weights, regime_label, cfg.regime_multipliers)
     core = technical_core_series(frame, cfg.score_weights).dropna()
     hist = core.tail(cfg.score_history_days)
+    validation = score_validation.validate_score(core, ohlcv["close"], cfg.validation_horizon)
     pct = None
     if len(hist) >= 60 and len(core):
         pct = percentile_rank(hist.to_numpy(), float(core.iloc[-1]))
@@ -143,8 +145,14 @@ def build_scoring(ohlcv: pd.DataFrame, index_close: pd.Series | None, extras: Ma
         "percentile_basis": "technical_core_score",
         "percentile_window_days": len(hist),
         "metric_percentiles": own_history_percentiles(frame, cfg.score_history_days),
-        "score_kind": "descriptive" if not cfg.score_validated else "validated",
-        "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+        "score_kind": "validated" if validation.passed else "descriptive",
+        "validation": validation.to_dict(),
+        "validation_basis": "technical_core_score",
+        "score_note": (
+            "Điểm đã qua kiểm định chuỗi thời gian của chính mã (lõi kỹ thuật)."
+            if validation.passed else
+            "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng."
+        ),
     }
 
 

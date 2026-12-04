@@ -123,3 +123,28 @@ def cw_price_limits(
     ceiling = floor_to_tick(cw_reference + up, spec.tick)
     floor = ceil_to_tick(cw_reference - down, spec.tick)
     return ceiling, max(floor, spec.min_floor)
+
+
+@dataclass(frozen=True)
+class ArbitrageCosts:
+    """Chi phi arbitrage co so (ro co phieu <-> hop dong tuong lai). Moi truong deu unverified."""
+
+    stock_fee_rate: float = (
+        0.0015  # phi moi gioi co phieu moi chieu (ty le gia tri). unverified
+    )
+    stock_sale_tax_rate: float = 0.001  # thue ban chung khoan 0,1%. unverified
+    stock_slippage_rate: float = 0.0005  # truot gia ro nhieu ma (ty le). unverified
+    stock_borrow_fee_rate: float = (
+        0.0  # phi vay co phieu de ban khong (nam). unverified
+    )
+    # Ban khong ro co phieu tai VN thuc te rat han che: can duoi chi la can ly thuyet.
+    borrow_rate: float = 0.08  # lai vay (nam) de mua ro. unverified
+    deposit_rate: float = 0.04  # lai gui (nam) khi ban ro. unverified
+
+    @property
+    def buy_cost_rate(self) -> float:
+        return self.stock_fee_rate + self.stock_slippage_rate
+
+    @property
+    def sell_cost_rate(self) -> float:
+        return self.stock_fee_rate + self.stock_slippage_rate + self.stock_sale_tax_rate

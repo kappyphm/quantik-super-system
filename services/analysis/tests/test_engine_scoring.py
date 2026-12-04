@@ -74,8 +74,7 @@ def test_build_scoring_descriptive_and_percentile():
     assert 0 <= out["score"] <= 100 and 0 <= out["percentile_vs_own_history"] <= 100
     assert out["percentile_window_days"] <= cfg.score_history_days
     assert out["metric_percentiles"]["cmf"]["band"] in ("low", "mid", "high")
-    validated = sc.build_scoring(df, idx, extras, "NEUTRAL", AnalysisConfig(score_validated=True))
-    assert validated["score_kind"] == "validated"
+    assert out["validation"]["horizon"] == cfg.validation_horizon
     # Không có chỉ số: relative_strength bị bỏ, vẫn chấm được
     noidx = sc.build_scoring(df, None, extras, "UNKNOWN", cfg)
     assert noidx["score"] is not None and "relative_strength" not in noidx["factors_unit"]
@@ -112,3 +111,18 @@ def test_decide_action_labels():
     banned = {"BUY", "SELL", "SWING BUY"}
     for s in (80, 55, 30, None):
         assert sc.decide_action(s, **base)["label"] not in banned
+
+
+def test_score_kind_validated_only_when_validation_passes(monkeypatch):
+    from quantik_analysis import score_validation as sv
+
+    df = make_ohlcv(sim_gjr(900, seed=4))
+    extras = {"hmm_regime": 0.6, "liquidity": 1.0, "data_quality": 1.0}
+    cfg = AnalysisConfig()
+    base = sc.build_scoring(df, None, extras, "NEUTRAL", cfg)
+    assert base["validation"]["passed"] is False and base["score_kind"] == "descriptive"
+    fake = sv.ScoreValidation(True, 500, 10, 0.1, 3.0, 5, (0.1,) * 5, 1.0)
+    monkeypatch.setattr(sc.score_validation, "validate_score", lambda *a, **k: fake)
+    ok = sc.build_scoring(df, None, extras, "NEUTRAL", cfg)
+    assert ok["score_kind"] == "validated" and ok["validation"]["passed"] is True
+    assert ok["validation_basis"] == "technical_core_score"

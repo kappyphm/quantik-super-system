@@ -8,6 +8,7 @@ Lợi suất bị biên độ ngày kiểm duyệt nên biến động có thể
 from __future__ import annotations
 
 import warnings
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -73,9 +74,51 @@ def _ewma_model(r: np.ndarray, reason: str | None) -> tuple[VolModel, float]:
     return VolModel("ewma", 0.0, 0.0, 0.0, 0.0, 0.0, float("nan"), reason), last
 
 
-def fit_gjr_garch(r: np.ndarray) -> tuple[VolModel, float]:
-    """Fit trên lợi suất log ngày (phân số). Trả (model, phương sai điều kiện tại quan sát cuối)."""
+_FIT_CACHE: OrderedDict[bytes, tuple[VolModel, float]] = OrderedDict()
+_FIT_CACHE_SIZE = 256
+MIN_FIT_OBS_AFTER_EXCLUDE = 100
+
+
+def clear_fit_cache() -> None:
+    _FIT_CACHE.clear()
+
+
+def fit_gjr_garch(r: np.ndarray, lock: np.ndarray | None = None) -> tuple[VolModel, float]:
+    """Fit trên lợi suất log ngày (phân số), có cache theo nội dung dữ liệu.
+
+    `lock` (bool) đánh dấu ngày khoá trần/sàn: lợi suất ngày đó bị biên độ kiểm duyệt nên bị
+    loại khỏi mẫu fit (nếu còn đủ quan sát); phương sai tại quan sát cuối được lan truyền qua
+    các ngày khoá ở cuối cửa sổ. Trả (model, phương sai điều kiện tại quan sát cuối).
+    """
     r = np.asarray(r, dtype=float)
+    lk = None if lock is None else np.asarray(lock, dtype=bool)
+    if lk is not None and lk.any() and (~lk).sum() >= MIN_FIT_OBS_AFTER_EXCLUDE:
+        key = r.tobytes() + b"|" + lk.tobytes()
+    else:
+        lk = None
+        key = r.tobytes()
+    hit = _FIT_CACHE.get(key)
+    if hit is not None:
+        _FIT_CACHE.move_to_end(key)
+        return hit
+    out = _fit_uncached(r, lk)
+    _FIT_CACHE[key] = out
+    if len(_FIT_CACHE) > _FIT_CACHE_SIZE:
+        _FIT_CACHE.popitem(last=False)
+    return out
+
+
+def _fit_uncached(r: np.ndarray, lk: np.ndarray | None) -> tuple[VolModel, float]:
+    if lk is None:
+        return _fit_core(r)
+    model, var = _fit_core(r[~lk])
+    last_unlocked = int(np.flatnonzero(~lk)[-1])
+    for i in range(last_unlocked + 1, len(r)):  # qua các ngày khoá ở cuối cửa sổ
+        var = max(float(model.next_variance(var, r[i - 1] - model.mu)), 1e-12)
+    return model, var
+
+
+def _fit_core(r: np.ndarray) -> tuple[VolModel, float]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -131,6 +174,7 @@ class RollingVol:
     final_model: VolModel
     final_var: float  # phương sai dự báo cho phiên kế tiếp sau mẫu
     n_fallback: int = 0
+    n_lock_excluded: int = 0
     n_fits: int = 0
     events: tuple[str, ...] = field(default_factory=tuple)
 
@@ -140,9 +184,12 @@ class RollingVol:
 
 
 def rolling_garch(
-    r: np.ndarray, window: int = 1000, min_train: int = 250, refit_every: int = 21
+    r: np.ndarray, window: int = 1000, min_train: int = 250, refit_every: int = 21,
+    lock: np.ndarray | None = None,
 ) -> RollingVol:
     r = np.asarray(r, dtype=float)
+    lock_all = None if lock is None else np.asarray(lock, dtype=bool)
+    n_excl = 0
     n = len(r)
     if n <= min_train:
         raise ValueError(f"Cần > {min_train} quan sát lợi suất, có {n}")
@@ -157,7 +204,10 @@ def rolling_garch(
     events: list[str] = []
     for t in range(min_train, n + 1):
         if (t - min_train) % refit_every == 0:
-            model, prev_var = fit_gjr_garch(r[max(0, t - window) : t])
+            lo = max(0, t - window)
+            lk = None if lock_all is None else lock_all[lo:t]
+            model, prev_var = fit_gjr_garch(r[lo:t], lk)
+            n_excl = int(lk.sum()) if lk is not None else 0
             n_fits += 1
             if model.kind == "ewma":
                 n_fb += 1
@@ -173,4 +223,4 @@ def rolling_garch(
             nu[t] = model.nu
         prev_var = var
     assert model is not None
-    return RollingVol(sigma, mu, omega, pers, nu, model, prev_var, n_fb, n_fits, tuple(events[:10]))
+    return RollingVol(sigma, mu, omega, pers, nu, model, prev_var, n_fb, n_excl, n_fits, tuple(events[:10]))
