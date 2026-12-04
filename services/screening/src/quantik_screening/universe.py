@@ -6,6 +6,7 @@ spec as unverified calibration assumptions.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -21,6 +22,10 @@ from .market_rules import Exchange
 class UniverseConfig:
     min_history: int = 250
     min_price: float = 5_000.0  # VND, assumption
+    # Back-adjusted history understates nominal prices. The price floor uses the optional
+    # ``raw_close`` column when the source supplies it; otherwise it applies only to bars on or
+    # after this date (research: adjusted close ~ nominal after 2025-06-01).
+    price_floor_cutoff: dt.date = dt.date(2025, 6, 1)
     min_adv20_value: float = 3e9  # "visible" ranking floor, VND
     min_adv20_value_upcom: float = 5e9  # UPCOM double threshold, assumption
     min_traded_days_20: int = 15  # >=15 of last 20 days traded
@@ -58,7 +63,13 @@ def tradable_gate(p: Prepared, cfg: UniverseConfig | None = None) -> GateResult:
     if n < cfg.min_history:
         return GateResult(p.symbol, False, ("INSUFFICIENT_HISTORY",))
     vol = p.bars["volume"].to_numpy(float)
-    if p.bars["close"].iloc[-1] < cfg.min_price:
+    if "raw_close" in p.bars.columns:
+        price_ref: float | None = float(p.bars["raw_close"].iloc[-1])
+    elif p.bars.index[-1] >= pd.Timestamp(cfg.price_floor_cutoff):
+        price_ref = float(p.bars["close"].iloc[-1])
+    else:
+        price_ref = None
+    if price_ref is not None and price_ref < cfg.min_price:
         r.append("LOW_PRICE")
     adv20 = float(np.median(p.value.iloc[-20:]))
     adv_floor = cfg.min_adv20_value_upcom if p.exchange is Exchange.UPCOM else cfg.min_adv20_value

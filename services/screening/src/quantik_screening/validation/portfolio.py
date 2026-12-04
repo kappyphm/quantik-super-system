@@ -24,6 +24,7 @@ class BacktestConfig:
     entry_lag: int = 1
     max_exit_delay: int = 5
     periods_per_year: float = 52.0
+    top_n: int | None = None  # also build an equal-weight top-N portfolio
     rules: MarketRules = DEFAULT_RULES
 
 
@@ -44,6 +45,9 @@ class QuantileResult:
     turnover: pd.DataFrame  # one-way (sum of buys) per period
     universe_net: pd.Series  # equal weight of all valid names, same costs
     rho: float  # Spearman rho of mean gross return across quantiles vs quantile number
+    topn_net: pd.Series | None = None
+    topn_gross: pd.Series | None = None
+    topn_turnover: pd.Series | None = None
 
 
 def perf_stats(r: pd.Series, periods_per_year: float) -> Perf:
@@ -113,6 +117,7 @@ def quantile_portfolios(
     slip_fn = np.vectorize(cfg.rules.slippage)
     wq: list[list[np.ndarray]] = [[] for _ in range(q)]
     wu: list[np.ndarray] = []
+    wt: list[np.ndarray] = []
     rets: list[np.ndarray] = []
     slips: list[np.ndarray] = []
     dates = []
@@ -142,6 +147,11 @@ def quantile_portfolios(
         w = np.zeros(n)
         w[buyable] = 1.0 / elig.sum()
         wu.append(w)
+        if cfg.top_n:
+            order = np.argsort(-np.where(elig, s[i], -np.inf), kind="stable")[: min(cfg.top_n, int(elig.sum()))]
+            w = np.zeros(n)
+            w[order[buyable[order]]] = 1.0 / len(order)
+            wt.append(w)
         rets.append(r)
         slips.append(slip_fn(np.nan_to_num(av[i], nan=0.0)))
         dates.append(sig.index[e])
@@ -158,6 +168,11 @@ def quantile_portfolios(
     rho = float("nan")
     if q > 2 and np.ptp(means) > 0:
         rho = float(stats.spearmanr(np.arange(1, q + 1), means).statistic)
+    tg = tn_ = tt = None
+    if cfg.top_n:
+        g_, n_, t_ = _simulate(wt, rets, slips, cfg.rules)
+        tg, tn_, tt = pd.Series(g_, index=idx), pd.Series(n_, index=idx), pd.Series(t_, index=idx)
     return QuantileResult(
-        pd.DataFrame(net, index=idx), gdf, pd.DataFrame(turn, index=idx), pd.Series(un, index=idx), rho
+        pd.DataFrame(net, index=idx), gdf, pd.DataFrame(turn, index=idx), pd.Series(un, index=idx), rho,
+        tn_, tg, tt,
     )

@@ -9,6 +9,7 @@ uv sync
 uv run pytest -q                                   # toàn bộ test
 uv run pytest -q --cov=quantik_screening --cov-report=term-missing
 uv run ruff check .
+uv run pytest -q --runslow -s tests/test_perf.py     # benchmark 1.500 mã x 400 bar (mặc định bị bỏ qua)
 ```
 
 Test dùng dữ liệu tổng hợp sinh bằng numpy với seed cố định (`tests/synth.py`), nguồn giả `FakeSource` cho pipeline end-to-end.
@@ -36,7 +37,8 @@ run.to_json()          # ScreeningRun bất biến, serialize được JSON
 | `universe.py` | Cổng tradable (>= 250 phiên, giá, ADV20 trung vị, tỷ lệ ngày giao dịch, chuỗi khóa trần/sàn, volume explosion, đột biến không xu hướng) và loại top decile điểm pump-dump. |
 | `composite.py` | Winsorize 1/99, rank-gauss, trung hòa ngành tùy chọn, trọng số EW hoặc IC co về đều (lambda = T/(T+T0)), trần 40%, gộp factor tương quan > 0.7 bằng PC1. Hướng dấu mặc định: -ivol63, -amihud63, -max5, -ceil_freq63, +high52. |
 | `labels.py` | "Khỏe" và "Hidden gem" theo phần tính được từ OHLCV. |
-| `validation/` | `stats` (rank IC, Newey-West, ICIR), `portfolio` (quantile long-only có chi phí, không vào lệnh ngày khóa trần, hoãn thoát khi khóa sàn, T+2), `fama_macbeth`, `dsr`, `pbo` (CSCV), `splits` (purged k-fold + embargo, walk-forward), `bootstrap` (stationary block), `registry` (đếm số lần thử), `gates` (PASS GATES và tier). |
+| `validation/` | `harness` (`run_study`, xem mục Study), `stats` (rank IC, Newey-West, ICIR), `portfolio` (quantile long-only có chi phí, không vào lệnh ngày khóa trần, hoãn thoát khi khóa sàn, T+2), `fama_macbeth`, `dsr`, `pbo` (CSCV), `splits` (purged k-fold + embargo, walk-forward), `bootstrap` (stationary block), `registry` (đếm số lần thử), `gates` (PASS GATES và tier). |
+| `serialize.py` | Chuyển đối tượng kết quả bất biến sang JSON an toàn. |
 | `pipeline.py` | `run_screening(source, session, slot, config) -> ScreeningRun`. |
 
 ## Kết quả một lần chạy
@@ -45,15 +47,30 @@ run.to_json()          # ScreeningRun bất biến, serialize được JSON
 
 Atomic: lỗi của một mã (dữ liệu hỏng, thiếu, cũ, ngoại lệ bất ngờ) chỉ tạo rejection reason cho mã đó. Lỗi toàn nguồn (không có listing, không có VNINDEX, nguồn ném lỗi) ném `ScreeningError` và không tạo run. Lỗi ở bước composite không làm mất kết quả tiêu chí.
 
+## Study (kiểm định)
+
+`validation.harness.run_study(panel, index, StudyConfig)` chạy quy trình methodology-spec §3 trên panel `dict[symbol, Prepared]` và VNINDEX, trả `StudyReport` (JSON) chứa `GateInputs`, `GateReport` và tier. Gắn vào pipeline bằng `ScreeningConfig(gate_report=report.gate_report)`.
+
+- Tín hiệu hàng tuần, vào lệnh ở close t+1, giữ `rebalance` phiên (>= T+2).
+- 504 phiên cuối (24 tháng) bị khóa: ở chế độ khóa, dữ liệu này bị cắt khỏi mọi đầu vào trước khi tính. Mở khóa một lần bằng `HoldoutLock` (`unlock()`, dùng lần hai ném `HoldoutAlreadyUsed`); kết quả trước holdout giống hệt ở hai chế độ.
+- Trọng số composite (và dấu factor nếu `learn_signs`) chỉ học từ IS, hoặc walk-forward mở rộng (`walk_forward`, `refit_every`); dữ liệu học bị cắt tại điểm học nên lợi suất tương lai không vượt qua nó.
+- Quantile và top-N có chi phí; mọi trial (Q1/Q5 từng factor, biến thể composite, bài kiểm IC) được đăng ký; `effective_n` theo cụm tương quan lợi nhuận trial; DSR dùng phương sai Sharpe OOS giữa các trial; PBO qua CSCV.
+- Robustness: tỷ lệ năm có IC dương >= 70%, lag +1 ngày, chi phí x2, bỏ 5% ADV đầu và cuối, CI bootstrap của IC trung bình. Trượt robustness thì tier tối đa EXPERIMENTAL.
+
 ## Tier
 
 - Tiêu chí 21: luôn `DESCRIPTIVE`.
 - Composite và nhãn: tier lấy từ `ScreeningConfig.gate_report` (kết quả `validation.gates.evaluate_gates`). Không có bằng chứng kiểm định thì `DESCRIPTIVE`.
 - `VERIFIED`: qua mọi gate. `EXPERIMENTAL`: qua các gate bằng chứng thống kê (NW t, IC trung bình, ICIR) nhưng còn gate khác trượt hoặc chưa đánh giá. `DESCRIPTIVE`: còn lại, hiển thị là "sàng lọc mô tả, không phải dự báo".
 
+## Hiệu năng
+
+`run_screening` với 1.500 mã x 400 bar synthetic: khoảng 22 giây (một máy cloud, một lần đo).
+
 ## Giới hạn hiện tại
 
 - Hằng số thị trường chưa xác minh từ văn bản gốc.
+- Cổng giá tối thiểu 5.000 VND dùng cột `raw_close` nếu nguồn cấp; nếu không chỉ áp cho bar từ `UniverseConfig.price_floor_cutoff` (mặc định 2025-06-01) trở đi.
 - Nhãn Hidden gem thiếu bộ lọc chất lượng cơ bản (ROE, dòng tiền, đòn bẩy) và dùng abnormal volume thay cho turnover do không có số cổ phiếu lưu hành.
 - Ngành lấy từ `Listing.sector` của nguồn; thiếu ngành thì bỏ qua trung hòa ngành cho mã đó.
 - Bằng chứng nghiên cứu hiện tại (DSR thấp) chưa đủ cho tier `VERIFIED`.

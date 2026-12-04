@@ -74,6 +74,10 @@ def validate_ohlcv(df: pd.DataFrame) -> Validation:
         reasons.append("HIGH_LOW_DO_NOT_ENCLOSE")
     if (v < 0).any():
         reasons.append("NEGATIVE_VOLUME")
+    if "raw_close" in df.columns:
+        rc = df["raw_close"].to_numpy(dtype=float)
+        if not (np.isfinite(rc) & (rc > 0)).all():
+            reasons.append("INVALID_RAW_CLOSE")
     return Validation(not reasons, tuple(reasons))
 
 

@@ -7,13 +7,11 @@ stored or written; the run only carries scores.
 
 from __future__ import annotations
 
-import dataclasses
 import datetime as dt
-import math
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from enum import Enum, StrEnum
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
@@ -26,6 +24,7 @@ from .data import Listing, Prepared, PriceSource, prepare, validate_ohlcv
 from .factors import FACTOR_NAMES, compute_factors, trend_r2
 from .labels import LabelConfig, assign_labels
 from .market_rules import DEFAULT_RULES, MarketRules
+from .serialize import jsonable
 from .universe import UniverseConfig, apply_universe, pump_dump_inputs, pump_dump_score
 from .validation.gates import GateReport, Tier
 
@@ -102,7 +101,7 @@ class ScreeningRun:
     layers: Mapping[str, str]
 
     def to_dict(self) -> dict[str, Any]:
-        return _jsonable(self)  # type: ignore[no-any-return]
+        return jsonable(self)  # type: ignore[no-any-return]
 
     def to_json(self) -> str:
         import json
@@ -114,28 +113,6 @@ class ScreeningRun:
             if r.symbol == symbol:
                 return r
         raise KeyError(symbol)
-
-
-def _jsonable(x: Any) -> Any:
-    if x is None or isinstance(x, bool | int | str):
-        return x
-    if isinstance(x, Enum):
-        return x.value
-    if isinstance(x, float | np.floating):
-        return float(x) if math.isfinite(float(x)) else None
-    if isinstance(x, np.integer):
-        return int(x)
-    if isinstance(x, np.bool_):
-        return bool(x)
-    if isinstance(x, pd.Timestamp | dt.datetime | dt.date):
-        return x.isoformat()
-    if dataclasses.is_dataclass(x) and not isinstance(x, type):
-        return {f.name: _jsonable(getattr(x, f.name)) for f in dataclasses.fields(x)}
-    if isinstance(x, Mapping):
-        return {str(k): _jsonable(v) for k, v in x.items()}
-    if isinstance(x, list | tuple | set | frozenset):
-        return [_jsonable(v) for v in x]
-    raise TypeError(f"not serialisable: {type(x)!r}")
 
 
 def _blank(symbol: str, listing: Listing, reasons: list[str], status: str = "REJECTED") -> SymbolResult:
@@ -387,3 +364,6 @@ def _score_universe(
         rules=cfg.rules,
     )
     return z_df, composite, labels
+
+
+_jsonable = jsonable  # kept for tests/back-compat of internal imports

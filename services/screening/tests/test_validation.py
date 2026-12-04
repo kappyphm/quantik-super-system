@@ -336,3 +336,20 @@ def test_gates_descriptive_and_thresholds():
     assert set(bad.failed) == {"pbo", "turnover", "max_drawdown", "oos_sharpe", "quantile_monotonic"}
     nan = G.evaluate_gates(replace(GOOD, dsr=float("nan")))
     assert "dsr" in nan.unavailable and nan.tier is G.Tier.EXPERIMENTAL
+
+
+def test_top_n_portfolio_and_subset_sharpe_variance():
+    _, close = panel(16, t=200, n=60)
+    sig = planted_signal(close)
+    adv = pd.DataFrame(1e10, index=close.index, columns=close.columns)
+    res = PF.quantile_portfolios(sig, close, flags(close), flags(close), adv, PF.BacktestConfig(top_n=10))
+    assert res.topn_net is not None and len(res.topn_net) == len(res.net)
+    assert res.topn_gross.mean() > res.universe_net.mean()
+    assert res.topn_net.mean() < res.topn_gross.mean()
+    none = PF.quantile_portfolios(sig, close, flags(close), flags(close), adv)
+    assert none.topn_net is None
+    rng = np.random.default_rng(3)
+    reg = TrialRegistry()
+    for k in range(4):
+        reg.register(f"t{k}", pd.Series(rng.normal(0, 0.01, 100)))
+    assert reg.sharpe_variance(pd.RangeIndex(50)) != reg.sharpe_variance()

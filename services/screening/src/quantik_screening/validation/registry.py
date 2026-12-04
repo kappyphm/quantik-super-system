@@ -36,9 +36,11 @@ class TrialRegistry:
     def matrix(self) -> pd.DataFrame:
         return pd.DataFrame(self._series)
 
-    def sharpe_variance(self) -> float:
-        """Cross-trial variance of per-period Sharpe ratios (ddof=1)."""
+    def sharpe_variance(self, rows: pd.Index | None = None) -> float:
+        """Cross-trial variance of per-period Sharpe ratios (ddof=1), optionally on a subset of periods."""
         m = self.matrix()
+        if rows is not None:
+            m = m.loc[m.index.intersection(rows)]
         sr = (m.mean() / m.std(ddof=1)).replace([np.inf, -np.inf], np.nan).dropna()
         return float(sr.var(ddof=1)) if len(sr) > 1 else 0.0
 

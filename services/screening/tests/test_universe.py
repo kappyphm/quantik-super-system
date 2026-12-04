@@ -126,3 +126,29 @@ def test_pd_components_and_zero_variance(rng):
     s = pump_dump_score(comp)
     assert s.iloc[1] > s.iloc[0]
     assert s.sum() == pytest.approx(0.0)
+
+
+def test_price_floor_uses_raw_close_when_supplied(rng):
+    df = base(rng, price0=3_000.0, base_volume=3_000_000.0)  # adjusted close below 5,000
+    assert "LOW_PRICE" in reasons(prep(df))  # recent bars: adjusted ~ nominal, floor applies
+    df["raw_close"] = 20_000.0  # nominal price is fine
+    assert "LOW_PRICE" not in reasons(prep(df))
+    df["raw_close"] = 4_000.0
+    assert "LOW_PRICE" in reasons(prep(df))
+
+
+def test_price_floor_skipped_before_cutoff(rng):
+    import datetime as dt
+
+    df = base(rng, price0=3_000.0, base_volume=3_000_000.0)
+    late = UniverseConfig(price_floor_cutoff=dt.date(2030, 1, 1))
+    assert "LOW_PRICE" not in reasons(prep(df), late)
+    assert "LOW_PRICE" in reasons(prep(df), UniverseConfig(price_floor_cutoff=dt.date(2020, 1, 1)))
+
+
+def test_invalid_raw_close_rejected(rng):
+    from quantik_screening.data import validate_ohlcv
+
+    df = base(rng)
+    df["raw_close"] = -1.0
+    assert "INVALID_RAW_CLOSE" in validate_ohlcv(df).reasons
