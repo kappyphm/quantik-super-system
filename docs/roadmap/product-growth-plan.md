@@ -2,7 +2,7 @@
 
 Phạm vi tài liệu: lõi engine Python (phần thuật toán của `services/screening`, `services/analysis`) và frontend (`apps/web`, Next.js). Backend identity/billing, DB, gateway là phụ thuộc do Khánh hoặc team khác làm; tài liệu chỉ nêu điểm giao tiếp và hợp đồng.
 
-Thực trạng repo: chỉ có tài liệu và file `.gitkeep`, chưa có mã nguồn. Mọi phase bên dưới bắt đầu từ trạng thái này.
+Thực trạng repo: engine screening (`services/screening`) và engine analysis một mã cùng thư viện phái sinh (`services/analysis`) đã có mã và test với dữ liệu tổng hợp; kiến trúc và API của engine mô tả ở [docs/architecture/engine.md](../architecture/engine.md). Chưa có lớp service bọc engine (API, DB, lịch chạy, lưu báo cáo), `apps/web`, `packages/contracts` và `services/identity` mới có thư mục giữ chỗ. Lộ trình ở mục 8 bắt đầu từ trạng thái này.
 
 Ràng buộc cố định (nguồn: `AGENTS.md`, `docs/scope.md`): không đổi gói, giá, quota (giữ chính sách production tại quantik.io.vn/plans); trang chủ đóng băng; không lưu dữ liệu giá ([ADR 0002](../decisions/0002-no-price-storage.md)); đổi hợp đồng API phải qua PR riêng được duyệt trước; không đưa chữ giữ chỗ, lời kể AI hay bình luận thiết kế lên giao diện người dùng cuối.
 
@@ -39,7 +39,7 @@ Các con số trên chỉ dùng để xác định thứ tự ưu tiên, không 
 | | A. F0 / trader ngắn hạn, 25-40 tuổi | B. NĐT giá trị, 35-50 tuổi, 3-5 năm kinh nghiệm | C. Người dùng AI chatbot tự phát |
 |---|---|---|---|
 | Nhu cầu | Lọc nhanh mã đang mạnh, cảnh báo | Chấm điểm có giải thích, báo cáo để ra quyết định | Cần câu trả lời có nguồn, kiểm chứng được |
-| Tính năng phù hợp | Screener, bộ lọc cột, cảnh báo (P4) | Chi tiết tiêu chí, mã lý do, báo cáo phân tích | Trang phương pháp, minh bạch tiêu chí và giả định |
+| Tính năng phù hợp | Screener, bộ lọc cột, cảnh báo (hướng tăng trưởng, mục 8) | Chi tiết tiêu chí, mã lý do, báo cáo phân tích | Trang phương pháp, minh bạch tiêu chí và giả định |
 | Kênh | Nhóm Facebook, TikTok, YouTube Shorts | YouTube dài, Zalo OA, email | SEO, nội dung giải thích phương pháp |
 | Rủi ro | Kỳ vọng "mã tăng chắc chắn" | Đòi hỏi độ sâu, nhạy cảm với sai số | Quen câu trả lời miễn phí, khó chuyển đổi |
 
@@ -70,9 +70,9 @@ Khoảng giá phổ biến: 150.000 đến 600.000 đồng/tháng. Chính sách 
 Câu định vị: công cụ hỗ trợ quyết định, minh bạch tiêu chí, cho thị trường cổ phiếu Việt Nam.
 
 1. **Chấm điểm tri-state minh bạch.** 21 tiêu chí chia 3 nhóm (MẠNH, TÍCH LŨY, PHÂN PHỐI), mỗi tiêu chí trả TRUE/FALSE/UNAVAILABLE kèm mã lý do (`INVALID_OR_MISSING_BARS`, `INSUFFICIENT_HISTORY`, `INPUT_UNAVAILABLE`, `NO_COMPARISON_SESSIONS`). Người dùng thấy vì sao một mã được điểm cao hay bị loại (`SCREENING_INSUFFICIENT_HISTORY`, `SCREENING_LOW_LIQUIDITY`). Nguồn: `docs/analysis/screening-spec.md`, `docs/analysis/analysis-engine-principles.md` mục 3.
-2. **Phân tích định lượng có kế hoạch giao dịch.** Báo cáo có vùng vào lệnh, cắt lỗ theo ATR, chốt lời, khối lượng theo giới hạn rủi ro (`analysis-engine-principles.md` mục 9). Giả định (chi phí giao dịch, bước giá, biên độ) hiển thị trong báo cáo.
+2. **Phân tích định lượng có kế hoạch giao dịch.** Báo cáo có giá vào tham chiếu (close gần nhất), cắt lỗ và chốt lời theo ATR làm tròn đúng bước giá sàn, khối lượng theo giới hạn rủi ro và ADV20, ngày thoát thanh khoản, kèm trạng thái hiệu chỉnh mô hình (`risk_plan`, `calibration` trong [engine.md](../architecture/engine.md)). Giả định (chi phí giao dịch, bước giá, biên độ) hiển thị trong báo cáo.
 3. **Công khai kết quả kiểm chứng.** Track record theo `run_id`: chỉ lưu kết quả điểm và báo cáo (đúng [ADR 0002](../decisions/0002-no-price-storage.md)), không lưu giá. Việc so sánh kết quả sau này với giá thực tế dùng dữ liệu lấy trực tiếp từ vnstock tại thời điểm tính, không lưu lại. Chỉ số công bố phải kèm phương pháp, không chọn mẫu.
-4. **Ngôn ngữ hỗ trợ quyết định, không tư vấn đầu tư.** Căn cứ pháp lý cần xét: Luật Chứng khoán 2019; Nghị định 155/2020/NĐ-CP được sửa đổi bởi Nghị định 245/2025/NĐ-CP. Cần luật sư rà soát trước khi ra mắt công khai. Các nhãn như "SWING BUY", "BUY & HOLD" trong engine phải được rà soát; hiển thị người dùng dùng ngôn ngữ trung tính (ví dụ "tín hiệu mạnh", "theo dõi") và disclaimer ở mọi màn có kết quả. Không dùng ngôn ngữ cam kết lợi nhuận. Nội dung này là kế hoạch, chưa phải kết luận pháp lý.
+4. **Ngôn ngữ hỗ trợ quyết định, không tư vấn đầu tư.** Căn cứ pháp lý cần xét: Luật Chứng khoán 2019; Nghị định 155/2020/NĐ-CP được sửa đổi bởi Nghị định 245/2025/NĐ-CP. Cần luật sư rà soát trước khi ra mắt công khai. Engine chỉ phát nhãn trung tính (`TICH_CUC`, `THEO_DOI`, `THAN_TRONG`, `RUI_RO_CAO`, `KHONG_DU_DIEU_KIEN`); câu chữ hiển thị cho người dùng vẫn cần luật sư rà soát (ví dụ "tín hiệu mạnh", "theo dõi") và disclaimer ở mọi màn có kết quả. Không dùng ngôn ngữ cam kết lợi nhuận. Nội dung này là kế hoạch, chưa phải kết luận pháp lý.
 
 Bài học thị trường cần tránh: kỳ vọng "AI chọn cổ phiếu thắng thị trường" ([VnBusiness](https://vnbusiness.vn/ai-chon-co-phieu-cong-nghe-co-thang-duoc-thi-truong.html)) và việc siết tư vấn trái phép ngay cả với KOL tài chính ([Stockbiz](https://stockbiz.vn/tin-tuc/siet-tu-van-chung-khoan-chui-kho-nhat-van-la-kol-tai-chinh-tren-khong-gian-so/40550995)). Cả hai đều ủng hộ cách định vị minh bạch, có kiểm chứng.
 
@@ -100,47 +100,24 @@ Phần do team này làm: Next.js, `engine` bên trong screening và analysis. G
 
 ### 5.1 Cấu trúc engine
 
-Nguyên tắc: tách hàm thuần (không I/O, không đọc đồng hồ, không ngẫu nhiên ngoài seed truyền vào) khỏi lớp I/O, để kiểm thử được bằng dữ liệu tổng hợp. Mỗi service tự chứa engine của mình; không có package engine dùng chung giữa hai hệ (xem `docs/scope.md`: không tiền xử lý chung).
+Cấu trúc module, luồng chạy, tier kiểm định, pipeline analysis, thư viện phái sinh và bảng tham số chưa xác minh nằm ở [docs/architecture/engine.md](../architecture/engine.md). Mỗi service tự chứa engine của mình; không có package engine dùng chung giữa hai hệ (`docs/scope.md`: không tiền xử lý chung). Công thức và nhãn nghiệp vụ theo [ADR 0010](../decisions/0010-screening-scoring-evidence.md), [ADR 0011](../decisions/0011-analysis-calibrated-single-symbol.md), [ADR 0012](../decisions/0012-derivatives-pricing-library.md).
 
-```
-data_adapter  (I/O: vnstock, cooldown, retry, giới hạn tần suất)
-      |
-quality_checks (thuần: kiểm tra OHLCV, điểm chất lượng)
-      |
-criteria / models (thuần: 21 tiêu chí tri-state; 13 thành phần baseline)
-      |
-scoring (thuần: gộp điểm, xếp hạng, quyết định)
-      |
-publisher (I/O: ghi kết quả theo run_id / lưu báo cáo)
-```
+Lớp service bọc engine chưa triển khai: nạp dữ liệu từ vnstock (cooldown, retry, giới hạn tần suất) thành `PriceSource`, lịch chạy slot, công bố nguyên tử kết quả theo `run_id`, lưu báo cáo analysis và xoá dữ liệu tính toán sau khi xong (`AGENTS.md`). Phần này thuộc bước 3 của mục 8.
 
-- `data_adapter`: cho phép hoán đổi nguồn; áp dụng cooldown theo mã lỗi (`VNSTOCK_AUTH_*` 300 giây, lỗi retryable khác 60 giây) và giới hạn tần suất theo cấu hình, theo `docs/analysis/screening-spec.md`. Không ghi lịch sử giá xuống đĩa/DB.
-- `quality_checks`: cổng FAIL dừng pipeline (`DATA_QUALITY_FAIL`), trừ điểm theo bảng trong `analysis-engine-principles.md` mục 1.
-- `criteria`: mỗi tiêu chí khai báo số phiên tối thiểu riêng (bảng RULES) và trả mã lý do khi UNAVAILABLE. `ranking_eligible` chỉ khi `hard_pass` (volume trung bình 20 phiên >= 100.000) và không có tiêu chí UNAVAILABLE.
-- `models` (analysis): 13 thành phần baseline chạy song song, lỗi từng thành phần ghi vào `component_errors` và không làm hỏng toàn bộ (dist, stats, vol, ac, arima, garch, hmm, alpha, sr, trend, flow, momentum_alpha, hurst), sau đó mô phỏng rủi ro Monte Carlo (1000 đường, horizon 10 phiên, seed xác định theo mã).
-- `scoring` (analysis): hợp nhất hướng (chỉ momentum, cross-sectional LightGBM, conditional residual reversion bỏ phiếu hướng; điều chỉnh trọng số theo Hurst và HMM; chặn theo regime VNINDEX), chi phí giao dịch, ATR stop 14 phiên làm tròn theo bước giá, khối lượng theo rủi ro 2% và ADV20, điểm cuối và hành động. Nguồn: `analysis-engine-principles.md` mục 5-9, 11.
-- `publisher`: screening công bố nguyên tử `screening_results` + `published_screenings` theo run_id; analysis lưu báo cáo, xoá dữ liệu tính toán sau khi xong (`AGENTS.md`).
+### 5.2 Quyết định kiến trúc liên quan
 
-Phần lõi chấm điểm viết lại theo miền, không mang nguyên khối `engines.py` (1.806 dòng) và `screening_legacy.py` (1.079 dòng): xem `docs/analysis/overlap-and-debt.md`.
-
-### 5.2 Mâu thuẫn cần chốt (đề xuất ADR, chờ Khánh/Long duyệt)
-
-Mỗi mục là một file ADR riêng trong `docs/decisions/`, 1 file 1 quyết định. Dưới đây là đề xuất, chưa có hiệu lực cho đến khi được duyệt.
-
-| # | Mâu thuẫn | Tài liệu liên quan | Đề xuất |
-|---|---|---|---|
-| 1 | Điểm cuối có 50% cross-sectional (z robust theo phân phối toàn sàn) và LightGBM cross-sectional cần tối thiểu 5 mã, 400 dòng huấn luyện; nhưng [ADR 0004](../decisions/0004-drop-cross-sectional.md) bỏ điểm tương đối, không cào tập mã tham chiếu, không đọc phân phối từ screening | `analysis-engine-principles.md` mục 8, 9, 11; ADR 0004 | Theo ADR 0004: điểm cuối 100% điểm tuyệt đối, chuẩn hoá lại trọng số 12 yếu tố; bỏ LightGBM khỏi bỏ phiếu hướng, chia lại trọng số momentum và MR (tổng 1); định nghĩa lại bảng xếp hạng ngưỡng 80/65/50/35 bằng backtest ngoài prod vì thang điểm thay đổi |
-| 2 | Screening còn bước snapshot top-300 và mã loại `SCREENING_OUTSIDE_TOP300`; scope và ADR bỏ snapshot dùng chung, analysis không phụ thuộc snapshot | `screening-spec.md` bước 6; `docs/scope.md` | Bỏ snapshot khỏi mọi luồng; analysis chấp nhận mã bất kỳ có đủ lịch sử và thanh khoản; bỏ mã lỗi `SYMBOL_SNAPSHOT_INELIGIBLE`, `SNAPSHOT_*` khỏi hợp đồng (cần PR contract riêng); `SCREENING_OUTSIDE_TOP300` bỏ nếu không còn top-300 |
-| 3 | Tên policy tristate: `screening-tristate-1` (principles) và `screening-tristate-3` (screening-spec) | Hai file nói trên | Chốt tên policy mới theo bộ quy tắc được cài đặt; mỗi kết quả lưu kèm `policy_version`; tên policy là hằng trong một nơi duy nhất |
-| 4 | Request trúng cache vẫn trừ quota | [ADR 0003](../decisions/0003-cache-quota.md) đã chốt trừ | Giữ nguyên. Engine/FE phải hiển thị rõ "kết quả dùng chung, vẫn tính 1 lượt" ở mức phù hợp ngôn ngữ người dùng. Không cần ADR mới |
-
-Điểm mở thêm cho ADR 1: công thức bên trong `AlphaEngine.extract`, `MomentumAlphaEngine`, `ConditionalResidualReversionEngine` và ngưỡng phân hạng thanh khoản A/B/C/D chưa được trích trong tài liệu hiện có (mục "Chưa xác định từ code"); phải đọc đủ trước khi cài đặt.
+| # | Chủ đề | Trạng thái trong code và tài liệu |
+|---|---|---|
+| 1 | Điểm analysis không có thành phần so chéo toàn sàn | Theo [ADR 0004](../decisions/0004-drop-cross-sectional.md) và [ADR 0011](../decisions/0011-analysis-calibrated-single-symbol.md); engine dùng percentile so với lịch sử chính mã |
+| 2 | Không snapshot dùng chung giữa hai hệ | Engine analysis nhận OHLCV của mã bất kỳ, không đọc dữ liệu screening; các mã lỗi tham chiếu snapshot trong hợp đồng cần được gỡ qua PR contract riêng |
+| 3 | Tên policy tristate | Một hằng `POLICY_VERSION` trong `quantik_screening/criteria.py`, mỗi `ScreeningRun` mang `policy_version` |
+| 4 | Request trúng cache vẫn trừ quota | Giữ theo [ADR 0003](../decisions/0003-cache-quota.md); FE hiển thị rõ "kết quả dùng chung, vẫn tính 1 lượt" ở mức phù hợp ngôn ngữ người dùng |
 
 ### 5.3 Kiểm thử
 
-- **Golden fixtures.** Dữ liệu tổng hợp (synthetic) là ưu tiên: chuỗi OHLCV sinh bằng hàm có seed, cố ý dựng mẫu (breakout, tích lũy, phân phối, lịch sử ngắn, bar lỗi). Nếu cần fixture từ dữ liệu thật của vnstock thì chỉ ghi tạm trong thư mục fixtures của test, không đưa vào production, không dùng làm kho dữ liệu; điều này phải được Khánh duyệt vì cần đối chiếu [ADR 0002](../decisions/0002-no-price-storage.md) và điều khoản dữ liệu vnstock/DNSE.
+- **Golden fixtures.** Test hiện dùng dữ liệu tổng hợp (synthetic): chuỗi OHLCV sinh bằng hàm có seed (`tests/synth.py`, `tests/engine_synth.py`), cố ý dựng mẫu (breakout, tích lũy, phân phối, lịch sử ngắn, bar lỗi). Nếu cần fixture từ dữ liệu thật của vnstock thì chỉ ghi tạm trong thư mục fixtures của test, không đưa vào production, không dùng làm kho dữ liệu; điều này phải được Khánh duyệt vì cần đối chiếu [ADR 0002](../decisions/0002-no-price-storage.md) và điều khoản dữ liệu vnstock/DNSE.
 - **Property tests.** Ví dụ: điểm nhóm luôn trong [0, 100]; số tiêu chí đạt chia 7 đúng; kết quả bất biến khi thêm phiên không ảnh hưởng cửa sổ; stop luôn thấp hơn giá vào cho lệnh mua và đúng bước giá sàn; seed cố định cho kết quả lặp lại.
-- **Backtest harness** nằm ngoài production (thư mục riêng, không triển khai), dùng để hiệu chỉnh ngưỡng và tạo số liệu track record. Không lưu giá trong prod.
+- **Harness kiểm định** là `quantik_screening.validation` (`run_study`, `HoldoutLock`), nằm trong thư viện engine nhưng chỉ chạy ngoài production, dùng để xác định tier và tạo số liệu track record. Dữ liệu giá của nghiên cứu không được lưu trong prod.
 - CI: lint, kiểm kiểu, test engine, test FE, kiểm tra hợp đồng (`packages/contracts`) khớp client sinh ra.
 
 ### 5.4 Frontend
@@ -232,63 +209,67 @@ Các kênh khác:
 
 **Giá:** không đổi. Nếu muốn thử nghiệm giá (ví dụ gói năm, ưu đãi), ghi là **đề xuất cần Khánh/Long duyệt** và không thuộc phạm vi team này.
 
-## 8. Lộ trình theo phase
+## 8. Lộ trình: các bước tiếp theo từ trạng thái hiện tại
 
-Quy trình: mỗi việc một issue có tiêu chí chấp nhận, một branch, một PR; CI xanh mới xét merge; không AI nào tự merge, Khánh hoặc Long duyệt. Nhánh con → nhánh tính năng → `develop` → PR release khối lượng trung bình cao vào `main`; không PR vụn vào `main`; luôn pull `main` về branch và kiểm tra conflict trước khi merge. Làm một việc tại một thời điểm.
+Quy trình: mỗi việc một issue có tiêu chí chấp nhận, một branch, một PR; CI xanh mới xét merge; không AI nào tự merge, Khánh hoặc Long duyệt. Nhánh con → nhánh tính năng → `develop` → PR release khối lượng trung bình cao vào `main`; không PR vụn vào `main`; luôn pull `main` về branch và kiểm tra conflict trước khi merge. Làm một việc tại một thời điểm, theo thứ tự dưới đây trừ khi Khánh/Long đổi.
 
-Lộ trình 3 ngày trong `docs/roadmap/3-day-plan.md` là khung thời gian tổng thể; các phase dưới đây chi tiết phần engine và FE.
+Lộ trình 3 ngày trong `docs/roadmap/3-day-plan.md` là khung thời gian tổng thể.
 
-### P0. Nền móng engine, khung FE, CI
-Issue gợi ý:
-- Khung `services/screening/engine` và `services/analysis/engine` (cấu trúc `data_adapter`, `quality_checks`, `criteria/models`, `scoring`, `publisher`).
-- Khung `apps/web` Next.js App Router, layout, trang chủ nguyên trạng.
-- Pipeline CI: lint, kiểu, test.
-- Sinh client TypeScript từ `packages/contracts`.
-- Bộ sinh dữ liệu OHLCV tổng hợp cho test.
-- ADR đề xuất cho 3 mâu thuẫn ở mục 5.2.
+### Bước 1. Chạy harness trên dữ liệu vnstock thật, ngoài production
 
-Tiêu chí chấp nhận: CI xanh trên repo trống chức năng; client sinh ra khớp hợp đồng; test mẫu chạy với dữ liệu tổng hợp; ADR có file riêng và được duyệt.
-Phụ thuộc: `packages/contracts` có hợp đồng (Khánh); cách cài package qua CLI, không sửa tay manifest.
+Việc: chạy `run_study` (screening) và `validate_score` (analysis) trên dữ liệu lấy trực tiếp từ vnstock trong môi trường nghiên cứu riêng; xác định tier của composite và `score_kind` của điểm analysis.
 
-### P1. Screening một phiên thật, FE screener
-Issue gợi ý:
-- Cài đặt 21 tiêu chí tri-state có mã lý do và số phiên tối thiểu.
-- Xếp hạng top 70, công bố theo `run_id`.
-- `data_adapter` vnstock với cooldown và retry.
-- `/screener`: bảng kết quả, bộ lọc cột, trạng thái hết quota.
+Tiêu chí chấp nhận:
+- Có `StudyReport` ghi rõ cấu hình, số trial, `GateReport` và tier; holdout 504 phiên chỉ mở một lần bằng `HoldoutLock`.
+- Dữ liệu giá không nằm trong repo, DB hay artifact của production; việc dùng dữ liệu thật đã được Khánh duyệt theo điều khoản vnstock/DNSE.
+- Kết quả tái lập được từ cùng cấu hình và seed; tier chỉ gắn vào `ScreeningConfig.gate_report` sau khi báo cáo được duyệt.
+- Nếu tier không đạt `VERIFIED`, tài liệu và giao diện ghi đúng tier thực tế.
 
-Tiêu chí chấp nhận: golden test cho từng tiêu chí; property test cho điểm nhóm; chạy một slot thật và công bố board qua API; `/screener` hiển thị board qua domain thật, có đăng nhập.
-Phụ thuộc: khoá API vnstock/DNSE; DB screening và gateway (Khánh); identity kiểm tra quota.
+### Bước 2. Xác minh luật thị trường từ văn bản gốc
 
-### P2. Analysis một mã, FE analysis
-Issue gợi ý:
-- Cổng chất lượng dữ liệu và thanh khoản.
-- 13 thành phần baseline và mô phỏng rủi ro.
-- Hợp nhất hướng, chi phí, ATR stop, khối lượng, điểm cuối theo ADR đã duyệt.
-- `/analysis`: form chọn mã, báo cáo, polling job.
+Việc: đối chiếu từng tham số trong bảng ở [engine.md](../architecture/engine.md) (biên độ, bước giá, lô, T+2, phí, thuế, trượt giá, thông số VN30F/VN100F, ký quỹ, giá thanh toán cuối, quy tắc CW) với văn bản của HOSE, HNX, UPCOM, VSDC, UBCKNN.
 
-Tiêu chí chấp nhận: một mã chạy trọn pipeline; kết quả tái lập với cùng seed; dữ liệu tính toán bị xoá sau khi xong, chỉ báo cáo được lưu; lỗi từng thành phần không làm hỏng báo cáo.
-Phụ thuộc: Redis cho cache 20-30 phút và single-flight ([ADR 0006](../decisions/0006-redis.md)); quyết định ADR mục 5.2; identity trừ quota kể cả khi trúng cache ([ADR 0003](../decisions/0003-cache-quota.md)).
+Tiêu chí chấp nhận:
+- Mỗi tham số có dẫn nguồn văn bản gốc kèm ngày hiệu lực, hoặc được ghi rõ là giả định.
+- Giá trị sai được sửa trong cấu hình (`market_rules.py`, `derivatives/rules.py`), không viết cứng trong công thức; test cập nhật theo.
+- Các mâu thuẫn nguồn (ví dụ ký quỹ 13% và 17%) có quyết định được duyệt.
+- Nhãn `unverified` chỉ còn ở tham số chưa xác minh được.
 
-### P3. PayOS FE, paywall, e2e qua domain thật
-Issue gợi ý:
-- PR contract riêng cho đơn hàng và thanh toán (mục 6).
-- `/plans`, `/orders/[id]`, `/account/orders`, `/account/payments`.
-- Paywall và banner gia hạn.
-- Kiểm thử e2e qua domain công khai + proxy FE + xác thực.
+### Bước 3. Lớp service và hợp đồng API (ngoài phạm vi engine)
 
-Tiêu chí chấp nhận: contract PR được duyệt trước; mọi trạng thái 5 loại hiển thị đúng; returnUrl không làm đổi trạng thái; luồng mua gói chạy trọn trên domain thật và `/api/v1/me/usage` cập nhật.
-Phụ thuộc: identity tích hợp PayOS, webhook, cấp gói (Khánh/team khác); khoá PayOS.
+Việc: PR contract riêng trong `packages/contracts` cho screening, analysis, identity, được duyệt trước khi viết code; sau đó lớp service bọc engine với DB riêng mỗi service, lịch slot, công bố theo `run_id`, lưu báo cáo, kiểm tra quota qua identity.
 
-### P4. Tăng trưởng
-Issue gợi ý:
-- Trang track record công khai theo `run_id`, kèm phương pháp.
-- Cảnh báo (kênh, tần suất cần quyết định riêng).
-- Bảng xếp hạng top trễ 1 phiên công khai, SEO, trang phương pháp.
-- Đo activation, trial → paid, retention.
+Tiêu chí chấp nhận:
+- PR contract được duyệt trước khi có code service; hợp đồng gỡ các mã lỗi snapshot và top-300, có trường tier, lý do loại, `calibration`, `component_errors`, `score_kind`.
+- Screening chỉ lưu kết quả theo `run_id`; analysis xoá dữ liệu tính toán sau khi xong, chỉ lưu báo cáo; không service nào đọc DB của service khác; screening và analysis không gọi nhau.
+- Một slot screening thật công bố được board; một yêu cầu analysis chạy trọn pipeline qua API.
+- Kiểm chứng qua domain công khai, proxy FE và xác thực.
+Phụ thuộc: khoá API vnstock/DNSE; DB, gateway, Redis và identity do Khánh/team khác ([ADR 0006](../decisions/0006-redis.md)).
 
-Tiêu chí chấp nhận: số liệu track record tái lập từ harness ngoài prod; không lưu giá; trang công khai có disclaimer và đạt kiểm tra SEO cơ bản.
-Phụ thuộc: quyết định pháp lý (mục 9); quyết định quota đọc công khai; hạ tầng gửi cảnh báo (team khác).
+### Bước 4. Frontend
+
+Việc: màn `/screener` hiển thị tier và lý do; màn `/analysis` hiển thị báo cáo và trạng thái hiệu chỉnh; luồng PayOS phía FE (`/plans`, `/orders/[id]`, `/account/orders`, `/account/payments`, paywall, banner gia hạn), giữ giao diện sát production và không đổi trang chủ.
+
+Tiêu chí chấp nhận:
+- `/screener` hiển thị tier (`VERIFIED`, `EXPERIMENTAL`, `DESCRIPTIVE`), lý do từng tiêu chí và lý do loại do backend trả; tier `DESCRIPTIVE` hiển thị "sàng lọc mô tả, không phải dự báo"; có trạng thái hết quota.
+- `/analysis` hiển thị báo cáo, nhãn trung tính kèm lý do, `calibration.status` (nhãn `model not calibrated` khi áp dụng), `score_kind`, `component_errors` ở mức người dùng hiểu được, disclaimer; polling dùng helper chung.
+- FE không tính điểm hay diễn giải; không có chữ giữ chỗ hay dữ liệu mẫu trên giao diện.
+- PayOS: mọi trạng thái đơn (5 loại) hiển thị đúng; `returnUrl` không làm đổi trạng thái; luồng mua gói chạy trọn trên domain thật và `/api/v1/me/usage` cập nhật; giá và gói theo production, không hard-code.
+- Kiểm thử e2e qua domain công khai, proxy FE và xác thực.
+Phụ thuộc: bước 3; identity tích hợp PayOS, webhook, cấp gói; khoá PayOS.
+
+### Bước 5. Phái sinh: giao diện chờ duyệt
+
+Việc: giao diện và API phái sinh theo [ADR 0008](../decisions/0008-cut-mock-screens.md) và [ADR 0012](../decisions/0012-derivatives-pricing-library.md); thư viện `derivatives` hiện chỉ là lõi tính toán, không có endpoint.
+
+Tiêu chí chấp nhận:
+- Có quyết định duyệt của Khánh/Long về phạm vi màn hình phái sinh trước khi mở issue triển khai.
+- Hợp đồng API phái sinh đi qua PR contract riêng; bước 2 đã xác minh luật phái sinh dùng trong màn hình.
+- Màn hình hiển thị giả định (lãi suất, cổ tức, vol) và giới hạn mô hình; không dùng chữ giữ chỗ.
+
+### Hướng tăng trưởng sau các bước trên
+
+Trang track record công khai theo `run_id` kèm phương pháp, cảnh báo, bảng xếp hạng top trễ 1 phiên công khai, SEO, đo activation, trial → paid, retention. Tiêu chí chung: số liệu track record tái lập từ harness ngoài prod; không lưu giá; trang công khai có disclaimer. Phụ thuộc: quyết định pháp lý (mục 9), quyết định quota đọc công khai, hạ tầng gửi cảnh báo (team khác).
 
 ## 9. Rủi ro và câu hỏi mở
 
@@ -300,12 +281,13 @@ Phụ thuộc: quyết định pháp lý (mục 9); quyết định quota đọc
 | Pháp lý tư vấn đầu tư | Rủi ro xử phạt, mất uy tín | Luật sư rà soát nhãn, disclaimer, nội dung marketing, KOL |
 | Biểu phí và hạn mức PayOS chưa có trong repo | Ảnh hưởng chi phí, thời hạn link, UX hết hạn | Xác nhận với PayOS qua Khánh; `expires_at` do identity trả |
 | Độ tin cậy dữ liệu đối thủ | Thông điệp so sánh sai | Xác minh từng nguồn (mục 3), ghi ngày chụp |
-| Thang điểm sau khi bỏ cross-sectional | Ngưỡng xếp hạng không còn ý nghĩa | Hiệu chỉnh bằng backtest ngoài prod, ADR riêng |
-| Độ trễ analysis (cào lại, 13 thành phần, Monte Carlo) | Người dùng bỏ dở | Đo p50/p95 từ P2; tối ưu song song; hiển thị tiến độ qua polling |
+| Điểm analysis chưa được kiểm định ngoài mẫu trên dữ liệu thật | `score_kind` mặc định `descriptive`, nhãn `model not calibrated` khi trượt cổng hiệu chỉnh | Chạy harness và `score_validation` trên dữ liệu vnstock thật ngoài prod (bước 1 mục 8) |
+| Độ trễ analysis (cào lại dữ liệu, GJR-GARCH rolling, HMM, mô phỏng FHS) | Người dùng bỏ dở | Engine đo khoảng 1,4-1,5 giây/mã với 800 phiên synthetic (không tính cào dữ liệu); đo p50/p95 thật từ lớp service; hiển thị tiến độ qua polling |
 | Số liệu thị trường là ước tính | Sai lệch kỳ vọng doanh thu | Gắn nhãn ước tính, đo thật sau ra mắt |
-| Một số tên mã lỗi trong hợp đồng còn tham chiếu snapshot | Mâu thuẫn với ADR 0004 và scope | PR contract riêng sau khi ADR được duyệt |
+| Hợp đồng còn tham chiếu mã lỗi snapshot và top-300 | Mâu thuẫn với ADR 0004 và scope | PR contract riêng (bước 3 mục 8) |
+| Luật thị trường chưa xác minh từ văn bản gốc | Sai biên độ, bước giá, phí, ký quỹ làm lệch kết quả | Bước 2 mục 8; bảng tham số ở [engine.md](../architecture/engine.md) |
 
-Câu hỏi mở cần Khánh/Long trả lời: quota đọc cho bảng công khai trễ 1 phiên; cơ chế referral; có làm cảnh báo ở P4 không và kênh nào; gói/giá hiển thị cho đối tác CTCK; quy trình duyệt nội dung marketing.
+Câu hỏi mở cần Khánh/Long trả lời: quota đọc cho bảng công khai trễ 1 phiên; cơ chế referral; có làm cảnh báo không và kênh nào; gói/giá hiển thị cho đối tác CTCK; quy trình duyệt nội dung marketing.
 
 ## 10. Nguồn tham khảo
 
