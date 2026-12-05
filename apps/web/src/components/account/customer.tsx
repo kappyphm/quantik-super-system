@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, isTerminalOrder } from "@/lib/api/client";
 import { formatCountdown, formatDateTime, formatVnd } from "@/lib/api/format";
 import type { Order, OrderStatus, Plan } from "@/lib/api/types";
-import { CheckCircle2, Clock, Crown, Check, UserRound, Gauge, History, ReceiptText } from "lucide-react";
+import { CheckCircle2, Check, UserRound, Gauge, History, ReceiptText } from "lucide-react";
 import { PageHeading } from "../ui";
 import { Badge, Card, Meter, Notice, kit } from "../kit/kit";
 import c from "./customer.module.css";
@@ -51,7 +51,7 @@ function Account() {
     <div className={c.grid}>
       <Card tone="info" icon={UserRound} title="Thông tin tài khoản"><div className={c.profile}><span className={c.avatar} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span><div><h2>{name}</h2>{email && <p>{email}</p>}<p>Đăng nhập bằng Google</p></div></div></Card>
       <Card tone="positive" icon={Gauge} title="Quyền sử dụng"><ResourceState {...usage} retry={usage.reload}/>{u && <div className={c.quota}>
-        <div className={c.quotaHead}><Badge tone={u.active ? "positive" : "neutral"} icon={Crown}>{u.active ? u.plan.name : "Chưa có gói hiệu lực"}</Badge>{u.subscription_valid_until && <span className={kit.muted} style={{ fontSize: 14 }}>Hiệu lực đến {formatDateTime(u.subscription_valid_until)}</span>}</div>
+        <div className={c.quotaHead}><Badge tone="neutral">{u.active ? u.plan.name : "Chưa có gói hiệu lực"}</Badge>{u.subscription_valid_until && <span className={kit.muted} style={{ fontSize: 14 }}>Hiệu lực đến {formatDateTime(u.subscription_valid_until)}</span>}</div>
         <Meter label="Yêu cầu phân tích còn lại hôm nay" valueText={`${u.remaining}/${u.daily_limit}`} value={u.remaining} max={Math.max(1, u.daily_limit)} tone={quotaTone(u.remaining, u.daily_limit)}/>
         {u.screening.limit == null ? <Meter label="Lượt xem quét hôm nay" valueText="Không giới hạn" value={100} tone="info"/> : <Meter label="Lượt xem quét còn lại hôm nay" valueText={`${u.screening.remaining}/${u.screening.limit}`} value={u.screening.remaining ?? 0} max={Math.max(1, u.screening.limit)} tone={quotaTone(u.screening.remaining ?? 0, u.screening.limit)}/>}
         <Meter label="Phân tích đang chạy" valueText={`${u.active_jobs}/${u.active_limit}`} value={u.active_jobs} max={Math.max(1, u.active_limit)} tone="info"/>
@@ -104,7 +104,7 @@ function PlanCard({ plan }: { plan: Plan }) {
     const perks = ["Quét toàn sàn: xếp hạng và nhóm cần thận trọng theo từng ca", "Báo cáo Quant: biến động, chế độ thị trường, nón giá, kế hoạch giao dịch", "Hạn mức lượt phân tích đặt lại lúc 00:00 giờ Việt Nam"];
     return <article ref={card} tabIndex={-1} data-pro={paid || undefined} className={c.plan}>
       {paid && <span className={c.ribbon}>Đề xuất</span>}
-      <div className={c.planName}><h2>{plan.name}</h2><Badge tone={paid ? "accent" : "neutral"}>{paid ? `${plan.duration_days} ngày` : "Cấp khi đăng ký"}</Badge></div>
+      <div className={c.planName}><h2>{plan.name}</h2><Badge tone="neutral">{paid ? `${plan.duration_days} ngày` : "Cấp khi đăng ký"}</Badge></div>
       {discounted && plan.list_price_vnd && <div className={c.offer}><del aria-label="Giá niêm yết">{formatVnd(plan.list_price_vnd)}</del><Badge tone="accent">Ưu đãi đăng ký đợt này</Badge></div>}
       <div><p className={c.price} data-free={!paid || undefined}>{paid ? formatVnd(plan.price_vnd) : "Miễn phí"}</p>{paid && <p className={c.perDay}>≈ {formatVnd(Math.round(plan.price_vnd / Math.max(1, plan.duration_days) / 100) * 100)}/ngày</p>}</div>
       <div className={c.big}><strong>{plan.daily_request_limit}</strong><span>lượt phân tích mỗi ngày</span></div>
@@ -151,9 +151,9 @@ function OrderDetail({ id }: { id: string }) {
     }
     const mm = Math.max(0, Math.floor(remaining / 1000));
     return <><PageHeading title="Chi tiết đơn hàng"><Link className={kit.btn} href="/account/orders">Các đơn của tôi</Link></PageHeading><ResourceState {...result} retry={result.reload}/><ErrorNotice error={error}/>{order && <div className={c.order}>
-    <Card tone={order.status === "PAID" ? "positive" : order.status === "PENDING" ? "warn" : "negative"} icon={ReceiptText} title={`Đơn #${order.order_code}`} action={order.status === "PENDING" && canTransfer ? <Badge tone={mm < 120 ? "negative" : "warn"} size="lg" icon={Clock}>Còn {formatCountdown(remaining)}</Badge> : <Badge tone={statusTone[order.status] ?? "neutral"} size="lg">{orderStatus(order.status)}</Badge>}>
+    <Card tone={order.status === "PAID" ? "positive" : order.status === "PENDING" ? "warn" : "negative"} icon={ReceiptText} title={`Đơn #${order.order_code}`} action={order.status === "PENDING" && canTransfer ? <span className={c.timer} data-low={mm < 120 || undefined}>Còn {formatCountdown(remaining)}</span> : <Badge tone={statusTone[order.status] ?? "neutral"}>{orderStatus(order.status)}</Badge>}>
     <div className={c.orderTop}><div><div className={c.code}>Số tiền cần thanh toán</div><p className={c.amount}>{formatVnd(order.amount)}</p></div></div>
-    {order.status === "PAID" && <div className={c.paid} role="status"><CheckCircle2 size={44} aria-hidden="true"/><div><h3>Đã thanh toán</h3><p>Thanh toán đã được xác nhận. Nếu đang có gói, kỳ vừa mua sẽ nối tiếp kỳ hiện tại. <Link className={textLink} href="/account">Xem gói và hạn mức ngày →</Link></p></div></div>}
+    {order.status === "PAID" && <div className={c.paid} role="status"><CheckCircle2 size={28} aria-hidden="true"/><div><h3>Đã thanh toán</h3><p>Thanh toán đã được xác nhận. Nếu đang có gói, kỳ vừa mua sẽ nối tiếp kỳ hiện tại. <Link className={textLink} href="/account">Xem gói và hạn mức ngày →</Link></p></div></div>}
     {canTransfer && <><div className={c.checkout}>{order.qr_code && <div><div className={c.qrFrame}><div className={c.qrInner}><QrImage value={order.qr_code}/></div></div><p className={c.qrNote}>Quét mã bằng ứng dụng ngân hàng. Nếu mã không hiển thị, mở trang thanh toán.</p></div>}<dl className={kit.facts}><div><dt>Số tiền</dt><dd><span className={c.copyRow}>{formatVnd(order.amount)} <button className={textLink} onClick={() => void copy(String(order.amount), "số tiền")}>Sao chép</button></span></dd></div><div><dt>Mã đơn</dt><dd><span className={c.copyRow}>{order.order_code} <button className={textLink} onClick={() => void copy(String(order.order_code), "mã đơn")}>Sao chép</button></span></dd></div><div><dt>Hết hạn</dt><dd>{formatDateTime(order.expires_at)}</dd></div></dl></div><Notice tone="info">Chuyển đúng số tiền. Hệ thống tự xác nhận khi nhận được giao dịch.</Notice><p aria-live="polite" className={kit.muted} style={{ margin: 0 }}>{copied}</p><div className={kit.actions}>{order.checkout_url && <a className={kit.btnPrimary} href={order.checkout_url} target="_blank" rel="noopener noreferrer">Mở trang thanh toán PayOS</a>}{sample && <button className={kit.btn} disabled={busy} onClick={() => void simulate()}>Mô phỏng thanh toán</button>}</div></>}
     {pending && result.error && <Notice tone="warn" role="status">Tạm ẩn thông tin chuyển khoản vì chưa cập nhật được trạng thái đơn. Hệ thống sẽ tự thử lại; nếu đã chuyển tiền, không chuyển thêm.</Notice>}
     {pending && !result.error && !canTransfer && <Notice tone="warn" role="status">Đã hết thời gian chuyển khoản. Đang chờ máy chủ xác nhận trạng thái đơn; không chuyển tiền vào đơn này.</Notice>}

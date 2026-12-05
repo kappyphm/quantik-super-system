@@ -64,7 +64,7 @@ export function StockDetail({ runId, symbol, session, onClose }: { runId: string
         </div>
         <div style={{ textAlign: "right" }}>
           <div className={kit.muted} style={{ fontSize: 13 }}>Điểm tiêu chí</div>
-          <div style={{ font: "600 40px/1.1 var(--font-mono)", color: "var(--accent)" }}>{formatNumber(r.overall_score, 1)}</div>
+          <div style={{ font: "600 36px/1.1 var(--font-sans)", color: "var(--accent)" }}>{formatNumber(r.overall_score, 1)}</div>
           <div className={kit.muted} style={{ fontSize: 13 }}>Tổng hợp z {formatNumber(r.composite, 2)} · {data.ranks.overall ? `hạng ${data.ranks.overall}` : "ngoài bảng xếp hạng"}{data.ranks.distribution ? ` · phân phối hạng ${data.ranks.distribution}` : ""}</div>
         </div>
       </div>
@@ -73,7 +73,7 @@ export function StockDetail({ runId, symbol, session, onClose }: { runId: string
         {r.rejection_reasons.length > 0 && <Notice tone="warn"><b>Lý do loại:</b> {r.rejection_reasons.map(code => rejectionLabels[code] ?? code).join(" · ")}</Notice>}
         <div className={styles.cols3}>{groups.map(g => { const s = r.groups[g]; return <div key={g} className={styles.grp}><h4>{groupLabels[g]}</h4>
           <strong>{s?.score == null ? "—" : `${formatNumber(s.score, 0)}%`}</strong>
-          <Meter value={s?.score} tone={groupTone[g]}/>
+          <Meter value={s?.score}/>
           <small>{s ? `${s.true_count} đạt · ${s.false_count} không · ${s.unavailable_count} thiếu dữ liệu` : "Chưa có dữ liệu"}</small></div>; })}</div>
         <div>
           <h3 className={styles.sectionTitle}>Tiêu chí (21)</h3>
@@ -85,7 +85,7 @@ export function StockDetail({ runId, symbol, session, onClose }: { runId: string
           <h3 className={styles.sectionTitle}>Nhãn</h3>
           {r.label ? <Notice tone="positive">{labelExplain[r.label]}</Notice> : <Notice tone="info">Chưa đạt nhãn Khỏe hay Hidden gem.{detail?.failed_khoe?.length ? <> Khỏe còn thiếu: {detail.failed_khoe.map(c => labelDetailReasons[c] ?? c).join(", ")}.</> : null}{detail?.failed_gem?.length ? <> Hidden gem còn thiếu: {detail.failed_gem.map(c => labelDetailReasons[c] ?? c).join(", ")}.</> : null}</Notice>}
           {detail?.unavailable?.length ? <p className={kit.muted} style={{ fontSize: 13 }}>Thiếu dữ liệu: {detail.unavailable.map(c => labelDetailReasons[c] ?? c).join(" · ")}.</p> : null}
-          {detail?.strength_score != null && <Meter label="Điểm sức mạnh trong nhóm so sánh" valueText={`${formatNumber(detail.strength_score, 0)}/100`} value={detail.strength_score} tone={bandTone(detail.strength_score)}/>}
+          {detail?.strength_score != null && <Meter label="Điểm sức mạnh trong nhóm so sánh" valueText={`${formatNumber(detail.strength_score, 0)}/100`} value={detail.strength_score}/>}
         </div>
         <div><h3 className={styles.sectionTitle}>Yếu tố so chéo toàn sàn (z)</h3><FactorBars z={r.factor_z} used={run.composite_factors}/></div>
       </div>

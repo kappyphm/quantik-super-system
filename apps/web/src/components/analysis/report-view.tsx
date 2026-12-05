@@ -13,7 +13,7 @@ import { Badge, Card, Collapsible, Meter, Metric, Metrics, Notice, ScoreRing, St
 import styles from "./analysis.module.css";
 
 const actionBadge: Record<string, Tone> = { TICH_CUC: "positive", THEO_DOI: "info", THAN_TRONG: "warn", RUI_RO_CAO: "negative", KHONG_DU_DIEU_KIEN: "neutral" };
-const regimeColor: Record<string, string> = { BULL: "var(--positive)", SIDEWAYS: "var(--neutral)", BEAR: "var(--negative)", CRISIS: "var(--negative)", WEAK: "var(--neutral)", NEUTRAL: "var(--info)" };
+const regimeColor: Record<string, string> = { BULL: "var(--positive)", SIDEWAYS: "var(--info)", BEAR: "var(--negative)", CRISIS: "var(--negative)", WEAK: "var(--subtle)", NEUTRAL: "var(--muted)" };
 const regimeTone: Record<string, Tone> = { BULL: "positive", SIDEWAYS: "warn", BEAR: "negative", CRISIS: "negative", WEAK: "warn", NEUTRAL: "info" };
 const has = (o: object | undefined) => !!o && Object.keys(o).length > 0;
 const reasonText = (code: string) => /^INSUFFICIENT_OBS_/.test(code) ? "Chưa đủ quan sát để kiểm định điểm của chính mã (cần ít nhất 250)" : scoreValidationReasons[code] ?? code;
@@ -23,8 +23,8 @@ const pass = (ok: boolean, yes: string, no: string) => <Badge tone={ok ? "positi
 function Interval({ lo, hi, p }: { lo: number; hi: number; p: number }) {
   return <div className={styles.ci}><svg viewBox="0 0 100 22" preserveAspectRatio="none" role="img" aria-label={`Tần suất ${formatPercent(p, 0)}, khoảng Wilson ${formatPercent(lo, 0)} đến ${formatPercent(hi, 0)}`}>
     <line x1="0" x2="100" y1="11" y2="11" stroke="var(--border-strong)"/><line x1="50" x2="50" y1="4" y2="18" stroke="var(--border-strong)" strokeDasharray="2 2"/>
-    <rect x={lo * 100} y="7" width={Math.max(0.8, (hi - lo) * 100)} height="8" rx="2" fill="var(--cyan)" fillOpacity=".4"/>
-    <line x1={p * 100} x2={p * 100} y1="3" y2="19" stroke="var(--cyan)" strokeWidth="2.5"/></svg></div>;
+    <rect x={lo * 100} y="7" width={Math.max(0.8, (hi - lo) * 100)} height="8" rx="2" fill="var(--info)" fillOpacity=".35"/>
+    <line x1={p * 100} x2={p * 100} y1="3" y2="19" stroke="var(--text)" strokeWidth="2"/></svg></div>;
 }
 const toc = [["dq", "Chất lượng dữ liệu", "var(--cyan)"], ["vol", "Biến động", "var(--model)"], ["regime", "Chế độ thị trường", "var(--info)"], ["cone", "Nón giá", "var(--info)"], ["plan", "Kế hoạch giao dịch", "var(--accent)"], ["prob", "Xác suất lịch sử", "var(--cyan)"], ["score", "Điểm và nhãn", "var(--positive)"], ["tech", "Chi tiết kỹ thuật", "var(--muted)"]] as const;
 
@@ -32,11 +32,11 @@ function Ladder({ plan }: { plan: AnalysisReport["risk_plan"] }) {
   const e = plan.entry!;
   const pct = (v?: number | null) => v == null ? undefined : `${v >= e ? "+" : ""}${formatNumber(((v - e) / e) * 100, 1)}% so với giá vào`;
   const rungs = [
-    { key: "ceil", label: "Giá trần phiên kế tiếp", v: plan.ceiling_price, c: "var(--muted)" },
+    { key: "ceil", label: "Giá trần phiên kế tiếp", v: plan.ceiling_price, c: "var(--subtle)" },
     { key: "target", label: "Mục tiêu", v: plan.target, c: "var(--positive)" },
     { key: "entry", label: "Giá vào tham chiếu", v: plan.entry, c: "var(--accent)" },
     { key: "stop", label: "Cắt lỗ", v: plan.stop, c: "var(--negative)" },
-    { key: "floor", label: "Giá sàn phiên kế tiếp", v: plan.floor_price, c: "var(--muted)" },
+    { key: "floor", label: "Giá sàn phiên kế tiếp", v: plan.floor_price, c: "var(--subtle)" },
   ].filter(x => x.v != null).sort((a, b) => b.v! - a.v!);
   return <div className={styles.ladder} role="list" aria-label="Thang giá của kế hoạch">{rungs.map(x => <div key={x.key} role="listitem" className={styles.rung} data-key={x.key} style={{ ["--c" as string]: x.c }}>
     <span>{x.label}</span><b>{formatPrice(x.v)}</b>{x.key !== "entry" && <small>{pct(x.v)}</small>}</div>)}</div>;
@@ -57,14 +57,14 @@ export function ReportView({ report: r }: { report: AnalysisReport }) {
           <h2>{r.symbol}</h2>
           <p>Dữ liệu đến phiên {formatDate(r.as_of)}</p>
           <div className={styles.heroBadges}>
-            <Badge tone={tone} size="lg" icon={tone === "negative" ? AlertTriangle : tone === "positive" ? ShieldCheck : Activity}>{actionNames[act.label] ?? act.label}</Badge>
+            <Badge tone={tone} size="lg">{actionNames[act.label] ?? act.label}</Badge>
             <Badge tone={r.status === "OK" ? "positive" : r.status === "PARTIAL" ? "warn" : "negative"}>{reportStatus[r.status] ?? r.status}</Badge>
             {calibrated && <Badge tone="positive" icon={ShieldCheck}>{calibrationStatus[cal.status]}</Badge>}
           </div>
           {act.reasons.length > 0 && <ul className={styles.heroReasons}>{act.reasons.map(x => <li key={x.code}>{x.text}</li>)}</ul>}
         </div>
         <div className={styles.heroScore}>
-          <ScoreRing value={sc.score} size={150} caption={sc.score_kind === "validated" ? "đã kiểm định" : "điểm mô tả"}/>
+          <ScoreRing value={sc.score} caption={sc.score_kind === "validated" ? "đã kiểm định" : "điểm mô tả"}/>
           {sc.percentile_vs_own_history != null && <span>Phân vị so với lịch sử chính mã: <b className="mono">{formatNumber(sc.percentile_vs_own_history, 0)}</b></span>}
         </div>
       </section>
@@ -76,12 +76,12 @@ export function ReportView({ report: r }: { report: AnalysisReport }) {
         <StatCard icon={CircleDollarSign} tone="info" label="Giá đóng cửa gần nhất" value={r.forecast.last_close != null ? formatPrice(r.forecast.last_close) : "—"} unit="₫" hint={r.forecast.price_limit_pct != null ? `Biên độ ±${formatPercent(r.forecast.price_limit_pct, 0)}` : undefined}/>
         <StatCard icon={Waves} tone={regimeTone[rg.current_state ?? ""] ?? "info"} label="Chế độ thị trường" value={rg.current_state ? regimeNames[rg.current_state] ?? rg.current_state : "—"} hint={has(r.market_regime) ? `VNINDEX: ${regimeNames[r.market_regime.label ?? ""] ?? r.market_regime.label}` : undefined}/>
         <StatCard icon={Gauge} tone="model" label="Biến động quy năm" value={r.volatility.next_day_sigma_annualized != null ? formatPercent(r.volatility.next_day_sigma_annualized, 1) : "—"} hint={r.volatility.next_day_sigma != null ? `Sigma phiên kế tiếp ${formatPercent(r.volatility.next_day_sigma, 2)}` : undefined}/>
-        <StatCard icon={Wallet} tone="accent" accent label="Khối lượng gợi ý" value={r.risk_plan.sizing ? formatNumber(r.risk_plan.sizing.shares) : "—"} unit="cp" hint={r.risk_plan.sizing ? `Giá trị ${formatVndCompact(r.risk_plan.sizing.value_vnd)}` : undefined}/>
+        <StatCard icon={Wallet} label="Khối lượng gợi ý" value={r.risk_plan.sizing ? formatNumber(r.risk_plan.sizing.shares) : "—"} unit="cp" hint={r.risk_plan.sizing ? `Giá trị ${formatVndCompact(r.risk_plan.sizing.value_vnd)}` : undefined}/>
       </div>
 
       <div className={styles.grid2}>
         <Card id="dq" tone="cyan" icon={Database} title="Chất lượng dữ liệu" action={<Badge tone={dqTone}>{dqStatus[r.data_quality.status] ?? r.data_quality.status}</Badge>}>
-          <Meter label="Điểm chất lượng" valueText={`${formatNumber(r.data_quality.score, 0)}/100`} value={r.data_quality.score} tone={bandTone(r.data_quality.score)}/>
+          <Meter label="Điểm chất lượng" valueText={`${formatNumber(r.data_quality.score, 0)}/100`} value={r.data_quality.score}/>
           <Metrics>
             <Metric label="Số phiên">{formatNumber(r.data_quality.n_rows)}</Metric>
             <Metric label="Phiên khóa trần / sàn">{r.data_quality.n_lock_ceiling} / {r.data_quality.n_lock_floor}</Metric>
@@ -106,7 +106,7 @@ export function ReportView({ report: r }: { report: AnalysisReport }) {
               <Metric label="Sigma phiên kế tiếp">{formatPercent(r.volatility.next_day_sigma, 2)}</Metric>
               <Metric label="Quy năm">{formatPercent(r.volatility.next_day_sigma_annualized, 1)}</Metric>
             </Metrics>
-            <Meter label="Phân vị so với lịch sử ngoài mẫu" valueText={`${formatNumber(r.volatility.sigma_percentile_vs_oos_history, 0)}/100`} value={r.volatility.sigma_percentile_vs_oos_history} tone="model"/>
+            <Meter label="Phân vị so với lịch sử ngoài mẫu" valueText={`${formatNumber(r.volatility.sigma_percentile_vs_oos_history, 0)}/100`} value={r.volatility.sigma_percentile_vs_oos_history}/>
             <p className={styles.note}>Biến động hiện tại ở phân vị {formatNumber(r.volatility.sigma_percentile_vs_oos_history, 0)} so với {formatNumber(r.volatility.n_oos)} quan sát lịch sử của chính mã.</p>
             {r.volatility.warning && <p className={styles.note}>{r.volatility.warning}</p>}
           </> : unavailable(["volatility"], r)}
@@ -131,7 +131,7 @@ export function ReportView({ report: r }: { report: AnalysisReport }) {
       <Card id="cone" tone="info" icon={LineChart} title="Nón giá và khoảng conformal">
         {r.forecast.cone && r.forecast.last_close != null ? <>
           <PriceCone lastClose={r.forecast.last_close} path={r.forecast.cone.path} conformal={conformal}/>
-          <div className={styles.legend}><span><i style={{ background: "var(--accent)", height: 4 }}/>Trung vị (P50)</span><span><i className="dash"/>P5 và P95</span>{conformal.length > 0 && <span><i className="band"/>Khoảng conformal 90%</span>}<span>Rê chuột để xem giá theo từng phiên</span></div>
+          <div className={styles.legend}><span><i/>Trung vị (P50)</span><span><i className={styles.dash}/>P5 và P95</span>{conformal.length > 0 && <span><i className={styles.band}/>Khoảng conformal 90%</span>}<span>Rê chuột để xem giá theo từng phiên</span></div>
           <TableWrap label="Nón giá theo số phiên"><table className={kit.table}><thead><tr><th>Số phiên</th><th>P5</th><th>P50</th><th>P95</th><th>Conformal 90%</th></tr></thead><tbody>
             {Object.entries(r.forecast.cone.horizons).map(([h, v]) => { const c = r.forecast.conformal?.find(x => String(x.horizon) === h); return <tr key={h}><td>{h}</td><td>{formatPrice(v.p5)}</td><td>{formatPrice(v.p50)}</td><td>{formatPrice(v.p95)}</td><td>{c ? `${formatPrice(c.lower)} – ${formatPrice(c.upper)}` : "—"}</td></tr>; })}</tbody></table></TableWrap>
         </> : unavailable(["forecast", "volatility"], r)}
@@ -170,7 +170,7 @@ export function ReportView({ report: r }: { report: AnalysisReport }) {
       <Card id="score" tone="positive" icon={ListChecks} title="Điểm và nhãn">
         {sc.score != null && sc.factors_unit ? <>
           <div className={styles.grid2}>
-            <div style={{ display: "grid", gap: 12, alignContent: "start" }}>{Object.entries(sc.factors_unit).map(([k, v]) => <Meter key={k} size="sm" label={scoreFactorNames[k] ?? k} valueText={formatNumber(v * 100, 0)} value={v * 100} tone={bandTone(v * 100)}/>)}</div>
+            <div style={{ display: "grid", gap: 12, alignContent: "start" }}>{Object.entries(sc.factors_unit).map(([k, v]) => <Meter key={k} size="sm" label={scoreFactorNames[k] ?? k} valueText={formatNumber(v * 100, 0)} value={v * 100}/>)}</div>
             <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
               <Metrics>
                 <Metric label="Điểm">{formatNumber(sc.score, 1)}</Metric>

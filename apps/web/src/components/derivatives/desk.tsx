@@ -12,7 +12,7 @@ import { Badge, Card, Collapsible, Meter, Metric, Metrics, StatCard, TableWrap, 
 import styles from "../analysis/analysis.module.css";
 import d from "./desk.module.css";
 
-const valTone = (v: string | null | undefined): Tone => (v === "cheap" ? "positive" : v === "rich" ? "negative" : v === "fair" ? "info" : "neutral");
+const valTone = (v: string | null | undefined): Tone => (v === "cheap" ? "info" : v === "rich" ? "warn" : "neutral");
 type Contract = FuturesBoard["contracts"][number];
 
 function BandBar({ c }: { c: Contract }) {
@@ -55,10 +55,10 @@ function Desk() {
       <ResourceState {...cw} retry={cw.reload}/>
       {cw.data && <>
         <TableWrap label="Chứng quyền có bảo đảm"><table className={kit.table}><thead><tr><th>Mã CW</th><th>CKCS</th><th>Giá thực hiện</th><th>Đáo hạn</th><th>Giá CW</th><th>Premium</th><th>Đòn bẩy hiệu dụng</th><th>IV</th><th>Phân vị IV</th><th>Xác suất ITM</th><th>Định giá</th></tr></thead><tbody>
-          {cw.data.rows.map(r => <tr key={r.symbol}><td style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>{r.symbol}</td><td>{r.underlying}</td><td>{formatPrice(r.strike)}</td><td>{formatDate(r.expiry)}</td><td>{formatPrice(r.market_price)}</td><td>{formatPercent(r.premium, 1)}</td>
-            <td><div className={d.cell}><Meter size="sm" value={r.effective_leverage} max={15} tone="info"/><span>{formatNumber(r.effective_leverage, 1)}x</span></div></td>
+          {cw.data.rows.map(r => <tr key={r.symbol}><td style={{ fontFamily: "var(--font-ticker)", fontWeight: 600 }}>{r.symbol}</td><td>{r.underlying}</td><td>{formatPrice(r.strike)}</td><td>{formatDate(r.expiry)}</td><td>{formatPrice(r.market_price)}</td><td>{formatPercent(r.premium, 1)}</td>
+            <td><div className={d.cell}><Meter size="sm" value={r.effective_leverage} max={15}/><span>{formatNumber(r.effective_leverage, 1)}x</span></div></td>
             <td>{formatPercent(r.implied_vol, 1)}</td>
-            <td><div className={d.cell}><Meter size="sm" value={r.iv_percentile} tone={r.iv_percentile == null ? "neutral" : r.iv_percentile >= 70 ? "negative" : r.iv_percentile <= 30 ? "positive" : "info"}/><span>{formatNumber(r.iv_percentile, 0)}</span></div></td>
+            <td><div className={d.cell}><Meter size="sm" value={r.iv_percentile} /><span>{formatNumber(r.iv_percentile, 0)}</span></div></td>
             <td>{formatPercent(r.prob_itm, 0)}</td>
             <td>{r.status === "ok" ? <Badge tone={valTone(r.valuation)}>{cwValuation[r.valuation ?? ""] ?? "—"}</Badge> : <Badge tone="neutral">Chưa tính được</Badge>}</td></tr>)}</tbody></table></TableWrap>
         <Collapsible title="Giả định mô hình"><p className={styles.note}>CW được định giá theo cách thanh toán bằng tiền trên giá bình quân 5 phiên của cổ phiếu cơ sở, với lãi suất {formatPercent(cw.data.assumptions.rate, 1)} một năm và cổ tức {formatPercent(cw.data.assumptions.div_yield, 1)}. Biến động tham chiếu đặt riêng cho từng cổ phiếu cơ sở; phân vị IV so với mẫu 250 điểm biến động mô phỏng. Xác suất ITM tính theo trung tính rủi ro, không phải dự báo.</p></Collapsible>
