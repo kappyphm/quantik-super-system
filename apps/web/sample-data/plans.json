@@ -1,0 +1,35 @@
+{
+ "plans": [
+  {
+   "active_limit": 1,
+   "analysis_quota": 5,
+   "available": false,
+   "currency": "VND",
+   "daily_request_limit": 5,
+   "duration_days": 30,
+   "features": {},
+   "list_price_vnd": null,
+   "name": "Free",
+   "plan_id": "free",
+   "price_vnd": 0,
+   "purchasable": false,
+   "screening_quota": null
+  },
+  {
+   "active_limit": 1,
+   "analysis_quota": 20,
+   "available": true,
+   "currency": "VND",
+   "daily_request_limit": 20,
+   "duration_days": 30,
+   "features": {},
+   "list_price_vnd": 229000,
+   "name": "QuanTik Pro",
+   "plan_id": "62f64ccf-6ef4-47b7-9627-0b7f1acc9dee",
+   "price_vnd": 149000,
+   "purchasable": true,
+   "screening_quota": null
+  }
+ ],
+ "source": "quantik---design/docs/LAUNCH-OFFER-PRODUCTION.md; frontend/src/lib/api/contracts.ts"
+}

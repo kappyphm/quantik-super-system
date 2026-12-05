@@ -1,0 +1,5084 @@
+{
+ "options": {
+  "items": [
+   {
+    "eligible": true,
+    "exchange": "HOSE",
+    "session": "2026-12-04",
+    "symbol": "FPT"
+   },
+   {
+    "eligible": true,
+    "exchange": "HOSE",
+    "session": "2026-12-04",
+    "symbol": "VCB"
+   },
+   {
+    "eligible": true,
+    "exchange": "HOSE",
+    "session": "2026-12-04",
+    "symbol": "HPG"
+   },
+   {
+    "eligible": true,
+    "exchange": "HOSE",
+    "session": "2026-12-04",
+    "symbol": "MWG"
+   },
+   {
+    "eligible": true,
+    "exchange": "HOSE",
+    "session": "2026-12-04",
+    "symbol": "SSI"
+   },
+   {
+    "eligible": true,
+    "exchange": "HNX",
+    "session": "2026-12-04",
+    "symbol": "SHS"
+   },
+   {
+    "eligible": true,
+    "exchange": "HOSE",
+    "session": "2026-12-04",
+    "symbol": "ABC"
+   }
+  ],
+  "target_session": "2026-12-04"
+ },
+ "reports": {
+  "ABC": {
+   "action": {
+    "label": "THEO_DOI",
+    "reasons": [
+     {
+      "code": "DATA_QUALITY_WARN",
+      "text": "Dữ liệu có cảnh báo chất lượng."
+     },
+     {
+      "code": "SCORE_MID",
+      "text": "Điểm mô tả trung bình hoặc bối cảnh chưa thuận (54/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {},
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "BACKTEST_UNAVAILABLE"
+    ],
+    "status": "not_run"
+   },
+   "component_errors": {
+    "arima": "ValueError: Không đủ dữ liệu để kiểm ARIMA",
+    "backtests": "DEPENDENCY_FAILED:volatility,forecast",
+    "forecast": "DEPENDENCY_FAILED:volatility",
+    "volatility": "ValueError: Cần > 250 quan sát lợi suất, có 44"
+   },
+   "config_fingerprint": "847845abeda1bcfb",
+   "costs": {
+    "breakeven_gross_return": 0.01,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 100.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 30.0,
+    "tier": "B",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [
+     "SHORT_HISTORY"
+    ],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 45,
+    "score": 65.0,
+    "status": "WARN"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {},
+   "liquidity": {
+    "adv20_vnd": 16452605883.369202,
+    "avg_volume20": 548085.9523969898,
+    "reasons": [],
+    "tier": "B",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": false,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "status": "no_setup"
+      },
+      "unconditional": {
+       "ci95": [
+        0.13684428582359742,
+        0.6942576053973727
+       ],
+       "k": 3,
+       "n": 8,
+       "n_raw": 40,
+       "p": 0.375
+      }
+     },
+     {
+      "current_setup_known": false,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "status": "no_setup"
+      },
+      "unconditional": {
+       "ci95": [
+        0.15003898915214947,
+        0.8499610108478506
+       ],
+       "k": 2,
+       "n": 4,
+       "n_raw": 35,
+       "p": 0.5
+      }
+     },
+     {
+      "current_setup_known": false,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "status": "no_setup"
+      },
+      "unconditional": {
+       "ci95": [
+        0.0,
+        0.6576197724933469
+       ],
+       "k": 0,
+       "n": 2,
+       "n_raw": 24,
+       "p": 0.0
+      }
+     }
+    ],
+    "calibration": {
+     "status": "insufficient_data"
+    }
+   },
+   "regime": {
+    "current_state": "SIDEWAYS",
+    "fallback": true,
+    "fallback_reason": "HMM_NEEDS_750_OBS_HAVE_35",
+    "n_obs": 35,
+    "probability_kind": "rule_based",
+    "rule": {
+     "ret_20d": -0.01923653565179284,
+     "state": "SIDEWAYS"
+    },
+    "status": "insufficient_history"
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 401.8433979884298,
+    "atr_pct": 0.013667336394158833,
+    "board_lot": 100,
+    "ceiling_price": 31450.0,
+    "entry": 29401.734646713623,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 27350.0,
+    "reward_risk": 1.4068528947481775,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 2864379.982951898,
+     "risk_per_share": 1145.7519931807592,
+     "shares": 2500,
+     "shares_by_cap": {
+      "adv": 27404.29761984949,
+      "position": 2550.869902785927,
+      "risk": 8727.89230087977
+     },
+     "shares_without_adv_cap": 2500,
+     "value_vnd": 73504336.61678405
+    },
+    "stop": 28550.0,
+    "target": 30600.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": -0.05196290342601616,
+     "data_quality": 0.65,
+     "hmm_regime": null,
+     "liquidity": 0.75,
+     "momentum": null,
+     "relative_strength": null,
+     "trend_quality": null,
+     "vol_calm": null
+    },
+    "factors_unit": {
+     "cmf": 0.44803709657398383,
+     "data_quality": 0.65,
+     "liquidity": 0.75
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": null,
+      "n": 26,
+      "percentile": null,
+      "value": null
+     },
+     "momentum": {
+      "band": null,
+      "n": 0,
+      "percentile": null,
+      "value": null
+     },
+     "relative_strength": {
+      "band": null,
+      "n": 0,
+      "percentile": null,
+      "value": null
+     },
+     "rv20": {
+      "band": null,
+      "n": 25,
+      "percentile": null,
+      "value": null
+     },
+     "trend_quality": {
+      "band": null,
+      "n": 0,
+      "percentile": null,
+      "value": null
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": null,
+    "percentile_window_days": 0,
+    "raw_score": 63.7009274143496,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 54.14578830219716,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [],
+     "horizon": 10,
+     "mean_ic": null,
+     "n": 0,
+     "n_folds": 0,
+     "nw_t": null,
+     "passed": false,
+     "positive_fold_share": null,
+     "reasons": [
+      "INSUFFICIENT_OBS_0_LT_250"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "PARTIAL",
+   "structure": {
+    "cmf20": -0.05196290342601616,
+    "efficiency_ratio": 0.13270168816956293,
+    "hurst": null,
+    "hurst_regime": "UNKNOWN",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 29658.658848292067,
+       "touches": 3
+      },
+      {
+       "price": 30407.990084034544,
+       "touches": 2
+      },
+      {
+       "price": 30989.785385763196,
+       "touches": 4
+      }
+     ],
+     "lookback": 45,
+     "resistance": {
+      "price": 29658.658848292067,
+      "touches": 3
+     },
+     "support": null
+    },
+    "trend_quality": null
+   },
+   "symbol": "ABC",
+   "volatility": {}
+  },
+  "FPT": {
+   "action": {
+    "label": "THEO_DOI",
+    "reasons": [
+     {
+      "code": "SCORE_MID",
+      "text": "Điểm mô tả trung bình hoặc bối cảnh chưa thuận (68/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {
+    "conformal_coverage": [
+     {
+      "ci": [
+       0.8859451911438936,
+       0.9578478281716571
+      ],
+      "coverage": 0.93,
+      "horizon": 5,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.9354635928425008,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.8980683070423372,
+       0.9653478057456681
+      ],
+      "coverage": 0.94,
+      "horizon": 10,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.2955920507191605,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.7499876129240015,
+       0.8583282847220932
+      ],
+      "coverage": 0.81,
+      "horizon": 21,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.0282204865820552,
+      "within_tolerance": false
+     }
+    ],
+    "var": [
+     {
+      "basel_zone": "green",
+      "cc_lr": 0.7619985129582005,
+      "cc_p": 0.6831783975771277,
+      "exceedances": 29,
+      "expected": 32.45000000000003,
+      "independence_lr": 0.362196980427143,
+      "independence_p": 0.547288613401171,
+      "kupiec_lr": 0.39980153253105755,
+      "kupiec_p": 0.5271917715159888,
+      "level": 0.95,
+      "n": 649,
+      "rate": 0.04468412942989214,
+      "status": "pass"
+     },
+     {
+      "basel_zone": "green",
+      "cc_lr": 1.1675817730099425,
+      "cc_p": 0.5577798734240038,
+      "exceedances": 4,
+      "expected": 6.4900000000000055,
+      "independence_lr": 0.04968976049156737,
+      "independence_p": 0.8236039954052989,
+      "kupiec_lr": 1.1178920125183751,
+      "kupiec_p": 0.2903728113305386,
+      "level": 0.99,
+      "n": 649,
+      "rate": 0.0061633281972265025,
+      "status": "pass"
+     }
+    ]
+   },
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "CONFORMAL_H21_COVERAGE_OFF"
+    ],
+    "status": "not_calibrated"
+   },
+   "component_errors": {},
+   "config_fingerprint": "847845abeda1bcfb",
+   "costs": {
+    "breakeven_gross_return": 0.006,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 60.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 10.0,
+    "tier": "A",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 900,
+    "score": 100.0,
+    "status": "PASS"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {
+    "arima_test": {
+     "beats_random_walk": false,
+     "dm_stat": 1.170843083933994,
+     "n_eval": 250,
+     "order": [
+      2,
+      0,
+      0
+     ],
+     "p_value": 0.12139056667949444
+    },
+    "cone": {
+     "horizons": {
+      "10": {
+       "p5": 113974.13299218407,
+       "p50": 118574.81430323944,
+       "p95": 123622.55597485213
+      },
+      "21": {
+       "p5": 111725.0396538067,
+       "p50": 118445.88305173726,
+       "p95": 126240.40403542931
+      },
+      "5": {
+       "p5": 115230.61742762913,
+       "p50": 118470.80785190208,
+       "p95": 122011.502843257
+      }
+     },
+     "method": "filtered_historical_simulation",
+     "path": {
+      "p5": [
+       117082.5762693203,
+       116515.80930849495,
+       115906.05641893289,
+       115473.9015694338,
+       115230.61742762913,
+       114897.35379666525,
+       114501.80757631306,
+       114247.43758332462,
+       114010.90574445158,
+       113974.13299218407,
+       113636.4540911353,
+       113338.63967113185,
+       113259.82788028978,
+       113056.18112230623,
+       112760.13944112815,
+       112680.66289555814,
+       112346.62940446848,
+       112240.39619450932,
+       112309.91349877881,
+       112173.67865584964,
+       111725.0396538067
+      ],
+      "p50": [
+       118532.920347128,
+       118536.190963021,
+       118525.65854894051,
+       118526.35229106783,
+       118470.80785190208,
+       118509.33386102851,
+       118514.13706735833,
+       118486.25052232822,
+       118534.18449018811,
+       118574.81430323944,
+       118506.21785351045,
+       118554.97759283704,
+       118534.78679329823,
+       118519.2821189386,
+       118515.49554803033,
+       118550.27579835954,
+       118551.80044753337,
+       118515.69394838027,
+       118474.02828294405,
+       118550.79762129518,
+       118445.88305173726
+      ],
+      "p95": [
+       120245.52276415002,
+       120819.2833670673,
+       121311.70251622918,
+       121722.44283503703,
+       122011.502843257,
+       122408.40368310052,
+       122631.16548242013,
+       123022.87258413454,
+       123212.55864360166,
+       123622.55597485213,
+       123903.06930250426,
+       124256.19261001803,
+       124538.37579231802,
+       124668.0903510728,
+       124913.35062419117,
+       125065.27082625452,
+       125481.44844687052,
+       125677.06042587549,
+       125984.8362358292,
+       125966.88396627372,
+       126240.40403542931
+      ]
+     }
+    },
+    "conformal": [
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8859451911438936,
+        0.9578478281716571
+       ],
+       "coverage": 0.93,
+       "horizon": 5,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.9354635928425008,
+       "within_tolerance": true
+      },
+      "horizon": 5,
+      "lower": 114706.23550371482,
+      "n_cal": 500,
+      "q": 1.8660676384525774,
+      "status": "ok",
+      "upper": 122419.23848634392
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8980683070423372,
+        0.9653478057456681
+       ],
+       "coverage": 0.94,
+       "horizon": 10,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.2955920507191605,
+       "within_tolerance": true
+      },
+      "horizon": 10,
+      "lower": 112200.1572994222,
+      "n_cal": 500,
+      "q": 2.2006411697520774,
+      "status": "ok",
+      "upper": 125153.56785575835
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.7499876129240015,
+        0.8583282847220932
+       ],
+       "coverage": 0.81,
+       "horizon": 21,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.0282204865820552,
+       "within_tolerance": false
+      },
+      "horizon": 21,
+      "lower": 109508.56218085594,
+      "n_cal": 500,
+      "q": 2.1628749387497597,
+      "status": "ok",
+      "upper": 128229.69930706327
+     }
+    ],
+    "drift_kind": "zero",
+    "last_close": 118499.99999999999,
+    "price_limit_pct": 0.07
+   },
+   "liquidity": {
+    "adv20_vnd": 218095268359.9484,
+    "avg_volume20": 1878764.5631088268,
+    "reasons": [],
+    "tier": "A",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": true,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.551246483089225,
+        0.7580007814294651
+       ],
+       "k": 51,
+       "n": 77,
+       "n_raw": 354,
+       "p": 0.6623376623376623,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.49658681576229546,
+        0.640143661894397
+       ],
+       "k": 102,
+       "n": 179,
+       "n_raw": 895,
+       "p": 0.5698324022346368
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.5980603857923197,
+        0.858128813609037
+       ],
+       "k": 30,
+       "n": 40,
+       "n_raw": 349,
+       "p": 0.75,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5028653953994611,
+        0.7017845556175188
+       ],
+       "k": 54,
+       "n": 89,
+       "n_raw": 890,
+       "p": 0.6067415730337079
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.5656004682477829,
+        0.8987696001475147
+       ],
+       "k": 17,
+       "n": 22,
+       "n_raw": 341,
+       "p": 0.7727272727272727,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.44494312750039344,
+        0.7295713885251867
+       ],
+       "k": 25,
+       "n": 42,
+       "n_raw": 879,
+       "p": 0.5952380952380952
+      }
+     }
+    ],
+    "calibration": {
+     "brier": 0.2299559818799933,
+     "brier_skill": 0.06345888704521796,
+     "ece": 0.12708829416319575,
+     "n": 640,
+     "passes_gate": false,
+     "reliability": [
+      {
+       "freq": 0.45901639344262296,
+       "mean_pred": 0.21732813006293997,
+       "n": 61
+      },
+      {
+       "freq": 0.43283582089552236,
+       "mean_pred": 0.3325947274177237,
+       "n": 67
+      },
+      {
+       "freq": 0.375,
+       "mean_pred": 0.4269202533437926,
+       "n": 64
+      },
+      {
+       "freq": 0.4603174603174603,
+       "mean_pred": 0.49706200073241696,
+       "n": 63
+      },
+      {
+       "freq": 0.6461538461538462,
+       "mean_pred": 0.5507151439815994,
+       "n": 65
+      },
+      {
+       "freq": 0.8070175438596491,
+       "mean_pred": 0.6274453583230785,
+       "n": 57
+      },
+      {
+       "freq": 0.9014084507042254,
+       "mean_pred": 0.7053560978332697,
+       "n": 71
+      },
+      {
+       "freq": 0.6349206349206349,
+       "mean_pred": 0.7234784069245808,
+       "n": 63
+      },
+      {
+       "freq": 0.7846153846153846,
+       "mean_pred": 0.7405900043441586,
+       "n": 65
+      },
+      {
+       "freq": 0.53125,
+       "mean_pred": 0.7724989382911001,
+       "n": 64
+      }
+     ],
+     "reliability_slope": 0.6562126719735528,
+     "slope_in_range": false,
+     "status": "ok"
+    }
+   },
+   "regime": {
+    "bic_by_k": {
+     "2": 3207.626305515439,
+     "3": 2902.364846144713
+    },
+    "constraints_ok": true,
+    "current_state": "SIDEWAYS",
+    "fallback": false,
+    "filtered_probabilities": {
+     "BEAR": 3.3443747799281604e-17,
+     "BULL": 4.4160813643423475e-06,
+     "SIDEWAYS": 0.9999955839186355
+    },
+    "fit_end_index": 876,
+    "forward_vol_test": {
+     "by_state": {
+      "BULL": {
+       "mean_forward_vol": 0.007206793185042272,
+       "n": 26
+      }
+     },
+     "horizon": 5,
+     "kruskal_p": null,
+     "significant": false,
+     "status": "insufficient_oos"
+    },
+    "hungarian_aligned": [
+     false,
+     false
+    ],
+    "k": 3,
+    "k_changed": true,
+    "low_confidence": false,
+    "n_obs": 890,
+    "n_refits": 3,
+    "oos_loglik_per_obs": -1.1374752364062515,
+    "probability_kind": "filtered",
+    "recent_labels": [
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS",
+     "SIDEWAYS"
+    ],
+    "refit_ends": [
+     750,
+     813,
+     876
+    ],
+    "state_stats": [
+     {
+      "expected_duration_days": 114.84510254776609,
+      "label": "BEAR",
+      "mean_ln_rv": -3.7934284021375544,
+      "mean_return": -0.0010563276792109532,
+      "occupancy": 0.5277011220118141,
+      "return_std": 0.02350203349223039
+     },
+     {
+      "expected_duration_days": 24.14101369420725,
+      "label": "SIDEWAYS",
+      "mean_ln_rv": -4.969187514844689,
+      "mean_return": 0.0013304599465557923,
+      "occupancy": 0.2768180421469851,
+      "return_std": 0.007150002416710426
+     },
+     {
+      "expected_duration_days": 12.40696152140896,
+      "label": "BULL",
+      "mean_ln_rv": -4.582361305622232,
+      "mean_return": 0.0028078845859942,
+      "occupancy": 0.19548083584120124,
+      "return_std": 0.009767141927530419
+     }
+    ],
+    "status": "ok",
+    "transition_matrix": [
+     [
+      0.9912926195561184,
+      2.599461744289857e-44,
+      0.00870738044388159
+     ],
+     [
+      4.740637986842812e-55,
+      0.9585767187464893,
+      0.041423281253510684
+     ],
+     [
+      0.01740293775527554,
+      0.06319697369560145,
+      0.919400088549123
+     ]
+    ]
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 1482.9318745984408,
+    "atr_pct": 0.012514193034586,
+    "board_lot": 100,
+    "ceiling_price": 126700.0,
+    "entry": 118499.99999999999,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 110300.0,
+    "reward_risk": 1.4666666666666786,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 2226599.999999991,
+     "risk_per_share": 3710.9999999999854,
+     "shares": 600,
+     "shares_by_cap": {
+      "adv": 93938.22815544135,
+      "position": 632.9113924050633,
+      "risk": 2694.6914578280894
+     },
+     "shares_without_adv_cap": 600,
+     "value_vnd": 71099999.99999999
+    },
+    "stop": 115500.0,
+    "target": 122900.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": 0.026079586322539452,
+     "data_quality": 1.0,
+     "hmm_regime": 0.5000022080406821,
+     "liquidity": 1.0,
+     "momentum": 1.286194365623908,
+     "relative_strength": 0.11684519849243014,
+     "trend_quality": 0.7907364310160485,
+     "vol_calm": 0.8768211920529801
+    },
+    "factors_unit": {
+     "cmf": 0.5260795863225395,
+     "data_quality": 1.0,
+     "hmm_regime": 0.5000022080406821,
+     "liquidity": 1.0,
+     "momentum": 0.7143657276039846,
+     "relative_strength": 0.6947419974873835,
+     "trend_quality": 0.8953682155080243,
+     "vol_calm": 0.8768211920529801
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 47.42063492063492,
+      "value": 0.026079586322539452,
+      "window_days": 756
+     },
+     "momentum": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 62.5,
+      "value": 1.286194365623908,
+      "window_days": 756
+     },
+     "relative_strength": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 69.77513227513228,
+      "value": 0.11684519849243014,
+      "window_days": 756
+     },
+     "rv20": {
+      "band": "low",
+      "n": 756,
+      "percentile": 12.367724867724867,
+      "value": 0.007052764951085754,
+      "window_days": 756
+     },
+     "trend_quality": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 76.25661375661376,
+      "value": 0.7907364310160485,
+      "window_days": 756
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": 66.46825396825398,
+    "percentile_window_days": 756,
+    "raw_score": 79.93930308448884,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 67.94840762181552,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [
+      -0.32219662058371734,
+      -0.552755376344086,
+      -0.5122887864823349,
+      0.34543010752688175,
+      -0.2616647465437788,
+      -0.2651209677419355,
+      -0.34936635944700467,
+      -0.718125960061444,
+      -0.2730414746543779,
+      -0.36371927803379417,
+      -0.6616743471582182,
+      -0.07651689708141321,
+      -0.7225422427035331
+     ],
+     "horizon": 10,
+     "mean_ic": 0.2817309799570703,
+     "n": 830,
+     "n_folds": 13,
+     "nw_t": 3.1147798108356257,
+     "passed": false,
+     "positive_fold_share": 0.07692307692307693,
+     "reasons": [
+      "UNSTABLE_ACROSS_FOLDS"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "OK",
+   "structure": {
+    "cmf20": 0.026079586322539452,
+    "efficiency_ratio": 0.37051469316788177,
+    "hurst": 0.558150625132219,
+    "hurst_regime": "PERSISTENT",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 106356.19728526784,
+       "touches": 2
+      },
+      {
+       "price": 108843.90218697891,
+       "touches": 6
+      },
+      {
+       "price": 111833.16174736363,
+       "touches": 7
+      },
+      {
+       "price": 114978.47881716432,
+       "touches": 3
+      },
+      {
+       "price": 117525.53743924992,
+       "touches": 3
+      },
+      {
+       "price": 119082.33983441585,
+       "touches": 1
+      }
+     ],
+     "lookback": 120,
+     "resistance": {
+      "price": 119082.33983441585,
+      "touches": 1
+     },
+     "support": {
+      "price": 117525.53743924992,
+      "touches": 3
+     }
+    },
+    "trend_quality": 0.7907364310160485
+   },
+   "symbol": "FPT",
+   "volatility": {
+    "fallback_events": [
+     "t=250:UNSTABLE_OR_NOT_CONVERGED",
+     "t=292:UNSTABLE_OR_NOT_CONVERGED",
+     "t=334:UNSTABLE_OR_NOT_CONVERGED",
+     "t=397:UNSTABLE_OR_NOT_CONVERGED",
+     "t=418:UNSTABLE_OR_NOT_CONVERGED",
+     "t=439:UNSTABLE_OR_NOT_CONVERGED",
+     "t=460:UNSTABLE_OR_NOT_CONVERGED",
+     "t=523:UNSTABLE_OR_NOT_CONVERGED",
+     "t=544:UNSTABLE_OR_NOT_CONVERGED",
+     "t=565:UNSTABLE_OR_NOT_CONVERGED"
+    ],
+    "model": {
+     "alpha": 0.04398737615681772,
+     "beta": 0.9468778533500394,
+     "fallback_reason": null,
+     "gamma": 0.012559559110711764,
+     "kind": "gjr_garch_t",
+     "mu": 0.0014967425635113887,
+     "nu": 31.260837428387557,
+     "omega": 5.007291905252978e-07,
+     "persistence": 0.9971450090622129
+    },
+    "n_fallback_ewma": 15,
+    "n_lock_days_excluded_from_fit": 0,
+    "n_oos": 649,
+    "n_refits": 31,
+    "next_day_sigma": 0.007755869438415536,
+    "next_day_sigma_annualized": 0.12312061041080218,
+    "sigma_percentile_vs_oos_history": 9.861325115562405,
+    "std_resid_excess_kurtosis": 0.3079958940206904,
+    "std_resid_skew": 0.11057956633227568,
+    "warning": "Biên độ ngày kiểm duyệt lợi suất; biến động có thể bị đánh giá thấp gần trần/sàn."
+   }
+  },
+  "HPG": {
+   "action": {
+    "label": "THEO_DOI",
+    "reasons": [
+     {
+      "code": "SCORE_MID",
+      "text": "Điểm mô tả trung bình hoặc bối cảnh chưa thuận (73/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {
+    "conformal_coverage": [
+     {
+      "ci": [
+       0.8051011913429243,
+       0.9013301736654437
+      ],
+      "coverage": 0.86,
+      "horizon": 5,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.7659260357986022,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.7445595562538726,
+       0.8539447946559949
+      ],
+      "coverage": 0.805,
+      "horizon": 10,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.9956189230768975,
+      "within_tolerance": false
+     },
+     {
+      "ci": [
+       0.7499876129240015,
+       0.8583282847220932
+      ],
+      "coverage": 0.81,
+      "horizon": 21,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.233971977558584,
+      "within_tolerance": false
+     }
+    ],
+    "var": [
+     {
+      "basel_zone": "green",
+      "cc_lr": 0.7143395332790874,
+      "cc_p": 0.6996537097926256,
+      "exceedances": 28,
+      "expected": 32.45000000000003,
+      "independence_lr": 0.04207053563465024,
+      "independence_p": 0.837485377029933,
+      "kupiec_lr": 0.6722689976444371,
+      "kupiec_p": 0.4122616479964166,
+      "level": 0.95,
+      "n": 649,
+      "rate": 0.04314329738058552,
+      "status": "pass"
+     },
+     {
+      "basel_zone": "green",
+      "cc_lr": 0.4529677853733247,
+      "cc_p": 0.7973321850888949,
+      "exceedances": 5,
+      "expected": 6.4900000000000055,
+      "independence_lr": 0.07776128134285187,
+      "independence_p": 0.7803544934834494,
+      "kupiec_lr": 0.37520650403047284,
+      "kupiec_p": 0.5401798654452543,
+      "level": 0.99,
+      "n": 649,
+      "rate": 0.007704160246533128,
+      "status": "pass"
+     }
+    ]
+   },
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "CONFORMAL_H10_COVERAGE_OFF",
+     "CONFORMAL_H21_COVERAGE_OFF"
+    ],
+    "status": "not_calibrated"
+   },
+   "component_errors": {},
+   "config_fingerprint": "847845abeda1bcfb",
+   "costs": {
+    "breakeven_gross_return": 0.01,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 100.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 30.0,
+    "tier": "B",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 900,
+    "score": 100.0,
+    "status": "PASS"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {
+    "arima_test": {
+     "beats_random_walk": true,
+     "dm_stat": 2.8913689243702434,
+     "n_eval": 250,
+     "order": [
+      3,
+      0,
+      0
+     ],
+     "p_value": 0.0020872733051177576
+    },
+    "cone": {
+     "horizons": {
+      "10": {
+       "p5": 26495.58381611541,
+       "p50": 27601.653911197143,
+       "p95": 28802.303764503784
+      },
+      "21": {
+       "p5": 26176.94818850479,
+       "p50": 27793.460229198212,
+       "p95": 29585.332315922777
+      },
+      "5": {
+       "p5": 26705.43852836714,
+       "p50": 27502.956725847023,
+       "p95": 28350.58071709966
+      }
+     },
+     "method": "filtered_historical_simulation",
+     "path": {
+      "p5": [
+       27088.420717408047,
+       26948.540048075873,
+       26869.684928149592,
+       26788.044833491833,
+       26705.43852836714,
+       26658.1754085801,
+       26615.210974125373,
+       26581.66837560287,
+       26565.84558533314,
+       26495.58381611541,
+       26481.369410336407,
+       26421.122968962587,
+       26396.908998898347,
+       26347.7496084657,
+       26308.724963738092,
+       26290.351187836906,
+       26255.86126058669,
+       26266.748303141092,
+       26227.637021768158,
+       26195.763412255114,
+       26176.94818850479
+      ],
+      "p50": [
+       27424.513775528667,
+       27462.39550626061,
+       27477.017638129004,
+       27499.074055746336,
+       27502.956725847023,
+       27518.49553747653,
+       27548.96953533028,
+       27568.59710297132,
+       27574.656203797334,
+       27601.653911197143,
+       27614.643478216836,
+       27635.9313484138,
+       27665.74123446545,
+       27696.909516036874,
+       27708.89363877407,
+       27734.752094670435,
+       27735.736334972433,
+       27749.496157530273,
+       27760.97982972391,
+       27798.275958639537,
+       27793.460229198212
+      ],
+      "p95": [
+       27780.86548896462,
+       27985.115972216623,
+       28106.213201255265,
+       28219.145502588697,
+       28350.58071709966,
+       28436.386846806803,
+       28578.456028112887,
+       28647.78249036917,
+       28756.78629074438,
+       28802.303764503784,
+       28872.78608000272,
+       28890.972835752727,
+       28980.096869278477,
+       29068.76141784794,
+       29173.112694602205,
+       29176.979974473223,
+       29265.931345065634,
+       29410.87873356316,
+       29447.706974389846,
+       29518.00820281563,
+       29585.332315922777
+      ]
+     }
+    },
+    "conformal": [
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8051011913429243,
+        0.9013301736654437
+       ],
+       "coverage": 0.86,
+       "horizon": 5,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.7659260357986022,
+       "within_tolerance": true
+      },
+      "horizon": 5,
+      "lower": 26593.7715292013,
+      "n_cal": 500,
+      "q": 1.8987256972799194,
+      "status": "ok",
+      "upper": 28454.121332849925
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.7445595562538726,
+        0.8539447946559949
+       ],
+       "coverage": 0.805,
+       "horizon": 10,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.9956189230768975,
+       "within_tolerance": false
+      },
+      "horizon": 10,
+      "lower": 26074.028723676478,
+      "n_cal": 500,
+      "q": 2.2258504936079824,
+      "status": "ok",
+      "upper": 29197.586105704875
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.7499876129240015,
+        0.8583282847220932
+       ],
+       "coverage": 0.81,
+       "horizon": 21,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.233971977558584,
+       "within_tolerance": false
+      },
+      "horizon": 21,
+      "lower": 25295.428663946943,
+      "n_cal": 500,
+      "q": 2.4907985904767767,
+      "status": "ok",
+      "upper": 30498.9089651001
+     }
+    ],
+    "drift_kind": "arima",
+    "last_close": 27400.0,
+    "price_limit_pct": 0.07
+   },
+   "liquidity": {
+    "adv20_vnd": 48581816200.079544,
+    "avg_volume20": 1800491.4122481053,
+    "reasons": [],
+    "tier": "B",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": true,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.6362205885733584,
+        0.8100244432445008
+       ],
+       "k": 71,
+       "n": 97,
+       "n_raw": 440,
+       "p": 0.7319587628865979,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5189842940127406,
+        0.6614999364940938
+       ],
+       "k": 106,
+       "n": 179,
+       "n_raw": 895,
+       "p": 0.5921787709497207
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.6537364041400255,
+        0.8750606159176724
+       ],
+       "k": 40,
+       "n": 51,
+       "n_raw": 435,
+       "p": 0.7843137254901961,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5028653953994611,
+        0.7017845556175188
+       ],
+       "k": 54,
+       "n": 89,
+       "n_raw": 890,
+       "p": 0.6067415730337079
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.5794844592105632,
+        0.8896615059421671
+       ],
+       "k": 20,
+       "n": 26,
+       "n_raw": 424,
+       "p": 0.7692307692307693,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5397400606391092,
+        0.8092889714120513
+       ],
+       "k": 29,
+       "n": 42,
+       "n_raw": 879,
+       "p": 0.6904761904761905
+      }
+     }
+    ],
+    "calibration": {
+     "brier": 0.21498537791052708,
+     "brier_skill": 0.0675566574946932,
+     "ece": 0.1606643377746604,
+     "n": 640,
+     "passes_gate": false,
+     "reliability": [
+      {
+       "freq": 0.609375,
+       "mean_pred": 0.3625904611398486,
+       "n": 64
+      },
+      {
+       "freq": 0.5625,
+       "mean_pred": 0.44745479761897583,
+       "n": 64
+      },
+      {
+       "freq": 0.48333333333333334,
+       "mean_pred": 0.4613868888989951,
+       "n": 60
+      },
+      {
+       "freq": 0.6190476190476191,
+       "mean_pred": 0.49012160126797455,
+       "n": 63
+      },
+      {
+       "freq": 0.8115942028985508,
+       "mean_pred": 0.5602804154009969,
+       "n": 69
+      },
+      {
+       "freq": 0.6724137931034483,
+       "mean_pred": 0.6129971537516045,
+       "n": 58
+      },
+      {
+       "freq": 0.8285714285714286,
+       "mean_pred": 0.6698067082448261,
+       "n": 70
+      },
+      {
+       "freq": 0.921875,
+       "mean_pred": 0.7280168734150264,
+       "n": 64
+      },
+      {
+       "freq": 0.953125,
+       "mean_pred": 0.7463612040133623,
+       "n": 64
+      },
+      {
+       "freq": 0.5625,
+       "mean_pred": 0.7607624541091573,
+       "n": 64
+      }
+     ],
+     "reliability_slope": 0.7204899506567893,
+     "slope_in_range": false,
+     "status": "ok"
+    }
+   },
+   "regime": {
+    "bic_by_k": {
+     "2": 3028.9247755638103,
+     "3": 2703.873756289004
+    },
+    "constraints_ok": true,
+    "current_state": "BULL",
+    "fallback": false,
+    "filtered_probabilities": {
+     "BEAR": 4.538020264871381e-33,
+     "BULL": 0.9999999976300726,
+     "SIDEWAYS": 2.369927325263116e-09
+    },
+    "fit_end_index": 876,
+    "forward_vol_test": {
+     "by_state": {
+      "BULL": {
+       "mean_forward_vol": 0.007035743833339066,
+       "n": 27
+      }
+     },
+     "horizon": 5,
+     "kruskal_p": null,
+     "significant": false,
+     "status": "insufficient_oos"
+    },
+    "hungarian_aligned": [
+     true,
+     true
+    ],
+    "k": 3,
+    "k_changed": false,
+    "low_confidence": false,
+    "n_obs": 890,
+    "n_refits": 3,
+    "oos_loglik_per_obs": -1.053760974624764,
+    "probability_kind": "filtered",
+    "recent_labels": [
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL"
+    ],
+    "refit_ends": [
+     750,
+     813,
+     876
+    ],
+    "state_stats": [
+     {
+      "expected_duration_days": 19.264444551379253,
+      "label": "BEAR",
+      "mean_ln_rv": -3.652276592539821,
+      "mean_return": -0.002030940107316999,
+      "occupancy": 0.32650772017956176,
+      "return_std": 0.02575717373799191
+     },
+     {
+      "expected_duration_days": 10.958195484403214,
+      "label": "SIDEWAYS",
+      "mean_ln_rv": -4.0266967752207306,
+      "mean_return": -0.00021259669537258808,
+      "occupancy": 0.2111517753918058,
+      "return_std": 0.019065817211349343
+     },
+     {
+      "expected_duration_days": 403.86696296669396,
+      "label": "BULL",
+      "mean_ln_rv": -4.8712406902674195,
+      "mean_return": 0.0027068110247345308,
+      "occupancy": 0.46234050442863256,
+      "return_std": 0.0076327534905395065
+     }
+    ],
+    "status": "ok",
+    "transition_matrix": [
+     [
+      0.9480908988923636,
+      0.05190910110763644,
+      1.8740601067853508e-41
+     ],
+     [
+      0.08037937769166717,
+      0.9087440992065438,
+      0.01087652310178899
+     ],
+     [
+      2.864843826371244e-32,
+      0.002476062891240869,
+      0.9975239371087591
+     ]
+    ]
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 366.1402265209956,
+    "atr_pct": 0.013362781989817357,
+    "board_lot": 100,
+    "ceiling_price": 29300.0,
+    "entry": 27400.0,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 25500.0,
+    "reward_risk": 1.4,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 2764800.0,
+     "risk_per_share": 1024.0,
+     "shares": 2700,
+     "shares_by_cap": {
+      "adv": 90024.57061240527,
+      "position": 2737.2262773722628,
+      "risk": 9765.625
+     },
+     "shares_without_adv_cap": 2700,
+     "value_vnd": 73980000.0
+    },
+    "stop": 26650.0,
+    "target": 28450.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": 0.1959568674284061,
+     "data_quality": 1.0,
+     "hmm_regime": 0.9999999988150363,
+     "liquidity": 0.75,
+     "momentum": 2.4216320035779724,
+     "relative_strength": 0.18341427278715283,
+     "trend_quality": 0.8455517722760397,
+     "vol_calm": 0.7456953642384105
+    },
+    "factors_unit": {
+     "cmf": 0.6959568674284061,
+     "data_quality": 1.0,
+     "hmm_regime": 0.9999999988150363,
+     "liquidity": 0.75,
+     "momentum": 0.903605333929662,
+     "relative_strength": 0.8056904546452547,
+     "trend_quality": 0.9227758861380199,
+     "vol_calm": 0.7456953642384105
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 77.31481481481481,
+      "value": 0.1959568674284061,
+      "window_days": 756
+     },
+     "momentum": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 62.10317460317461,
+      "value": 2.4216320035779724,
+      "window_days": 756
+     },
+     "relative_strength": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 77.05026455026456,
+      "value": 0.18341427278715283,
+      "window_days": 756
+     },
+     "rv20": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 25.46296296296296,
+      "value": 0.007294773546621707,
+      "window_days": 756
+     },
+     "trend_quality": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 66.73280423280423,
+      "value": 0.8455517722760397,
+      "window_days": 756
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": 73.21428571428572,
+    "percentile_window_days": 756,
+    "raw_score": 86.25830588530835,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 73.31956000251209,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [
+      -0.1503936251920123,
+      -0.5642281105990783,
+      -0.4460445468509985,
+      -0.7056451612903226,
+      -0.25782450076804914,
+      -0.2824980798771122,
+      -0.4706701228878648,
+      -0.6916762672811061,
+      -0.026689708141321045,
+      -0.6269681259600615,
+      0.3793202764976959,
+      -0.5169450844854071,
+      -0.6866359447004607
+     ],
+     "horizon": 10,
+     "mean_ic": 0.09133220903191834,
+     "n": 830,
+     "n_folds": 13,
+     "nw_t": 1.1236864572695255,
+     "passed": false,
+     "positive_fold_share": 0.07692307692307693,
+     "reasons": [
+      "NW_T_BELOW_MIN",
+      "UNSTABLE_ACROSS_FOLDS"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "OK",
+   "structure": {
+    "cmf20": 0.1959568674284061,
+    "efficiency_ratio": 0.32800882325871433,
+    "hurst": 0.5827579023049759,
+    "hurst_regime": "PERSISTENT",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 20063.089174408804,
+       "touches": 1
+      },
+      {
+       "price": 20566.55892614346,
+       "touches": 3
+      },
+      {
+       "price": 20813.927681171055,
+       "touches": 1
+      },
+      {
+       "price": 21131.28302253057,
+       "touches": 1
+      },
+      {
+       "price": 21882.53524200865,
+       "touches": 2
+      },
+      {
+       "price": 22264.100462864986,
+       "touches": 2
+      },
+      {
+       "price": 23262.561852286406,
+       "touches": 1
+      },
+      {
+       "price": 24089.326834646,
+       "touches": 2
+      },
+      {
+       "price": 24340.425063462037,
+       "touches": 1
+      },
+      {
+       "price": 24988.31337988878,
+       "touches": 1
+      },
+      {
+       "price": 25644.11074334629,
+       "touches": 2
+      },
+      {
+       "price": 26082.655846723457,
+       "touches": 2
+      },
+      {
+       "price": 26741.164223574397,
+       "touches": 2
+      },
+      {
+       "price": 27680.824316102902,
+       "touches": 1
+      }
+     ],
+     "lookback": 120,
+     "resistance": {
+      "price": 27680.824316102902,
+      "touches": 1
+     },
+     "support": {
+      "price": 26741.164223574397,
+      "touches": 2
+     }
+    },
+    "trend_quality": 0.8455517722760397
+   },
+   "symbol": "HPG",
+   "volatility": {
+    "fallback_events": [
+     "t=523:UNSTABLE_OR_NOT_CONVERGED",
+     "t=544:UNSTABLE_OR_NOT_CONVERGED",
+     "t=565:UNSTABLE_OR_NOT_CONVERGED",
+     "t=586:UNSTABLE_OR_NOT_CONVERGED"
+    ],
+    "model": {
+     "alpha": 0.0656978270185466,
+     "beta": 0.9158828817457497,
+     "fallback_reason": null,
+     "gamma": 0.02640444614034604,
+     "kind": "gjr_garch_t",
+     "mu": 0.0021110385304137225,
+     "nu": 115.2593968144176,
+     "omega": 8.123633183993612e-07,
+     "persistence": 0.9947829318344693
+    },
+    "n_fallback_ewma": 4,
+    "n_lock_days_excluded_from_fit": 0,
+    "n_oos": 649,
+    "n_refits": 31,
+    "next_day_sigma": 0.007901889984775675,
+    "next_day_sigma_annualized": 0.1254386147226504,
+    "sigma_percentile_vs_oos_history": 27.73497688751926,
+    "std_resid_excess_kurtosis": 0.4120897808197381,
+    "std_resid_skew": 0.04753974770236596,
+    "warning": "Biên độ ngày kiểm duyệt lợi suất; biến động có thể bị đánh giá thấp gần trần/sàn."
+   }
+  },
+  "MWG": {
+   "action": {
+    "label": "THAN_TRONG",
+    "reasons": [
+     {
+      "code": "STOCK_BEAR_REGIME",
+      "text": "Xác suất chế độ giảm của mã cao (filtered >= 60%)."
+     },
+     {
+      "code": "SCORE_LOW",
+      "text": "Điểm mô tả thấp (46/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {
+    "conformal_coverage": [
+     {
+      "ci": [
+       0.874010511732856,
+       0.9501594141102401
+      ],
+      "coverage": 0.92,
+      "horizon": 5,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.5657896346617977,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.874010511732856,
+       0.9501594141102401
+      ],
+      "coverage": 0.92,
+      "horizon": 10,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.477864502598326,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.9361057075454807,
+       0.9861796856598887
+      ],
+      "coverage": 0.97,
+      "horizon": 21,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.6036201088174173,
+      "within_tolerance": false
+     }
+    ],
+    "var": [
+     {
+      "basel_zone": "yellow",
+      "cc_lr": 8.705126528296773,
+      "cc_p": 0.012873771375281676,
+      "exceedances": 47,
+      "expected": 32.45000000000003,
+      "independence_lr": 2.63699394095363,
+      "independence_p": 0.10440091659002108,
+      "kupiec_lr": 6.068132587343143,
+      "kupiec_p": 0.013764240901352833,
+      "level": 0.95,
+      "n": 649,
+      "rate": 0.0724191063174114,
+      "status": "fail"
+     },
+     {
+      "basel_zone": "yellow",
+      "cc_lr": 5.640362274721113,
+      "cc_p": 0.05959514682360219,
+      "exceedances": 13,
+      "expected": 6.4900000000000055,
+      "independence_lr": 0.5323206526504407,
+      "independence_p": 0.46563283972190894,
+      "kupiec_lr": 5.108041622070672,
+      "kupiec_p": 0.023815187749900917,
+      "level": 0.99,
+      "n": 649,
+      "rate": 0.020030816640986132,
+      "status": "fail"
+     }
+    ]
+   },
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "VAR_95_FAILED",
+     "VAR_99_FAILED",
+     "CONFORMAL_H21_COVERAGE_OFF"
+    ],
+    "status": "not_calibrated"
+   },
+   "component_errors": {},
+   "config_fingerprint": "847845abeda1bcfb",
+   "costs": {
+    "breakeven_gross_return": 0.006,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 60.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 10.0,
+    "tier": "A",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 900,
+    "score": 100.0,
+    "status": "PASS"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {
+    "arima_test": {
+     "beats_random_walk": false,
+     "dm_stat": -0.2690320994749079,
+     "n_eval": 250,
+     "order": [
+      3,
+      0,
+      0
+     ],
+     "p_value": 0.6059361172160966
+    },
+    "cone": {
+     "horizons": {
+      "10": {
+       "p5": 58272.150019900764,
+       "p50": 64704.263141729745,
+       "p95": 71784.15100214555
+      },
+      "21": {
+       "p5": 55638.52979432751,
+       "p50": 64850.88681494135,
+       "p95": 75007.59327891166
+      },
+      "5": {
+       "p5": 60128.59097913886,
+       "p50": 64709.59821735247,
+       "p95": 69794.50616636005
+      }
+     },
+     "method": "filtered_historical_simulation",
+     "path": {
+      "p5": [
+       62576.655350326946,
+       61695.33019460016,
+       61092.613516659025,
+       60518.04767640817,
+       60128.59097913886,
+       59422.83853390982,
+       59231.19623710011,
+       58851.75696013843,
+       58623.33698860948,
+       58272.150019900764,
+       57929.739263242,
+       57564.894825276155,
+       57300.88321601714,
+       56992.43802112347,
+       56741.110432565685,
+       56570.57444554025,
+       56137.75792655354,
+       55747.12292483339,
+       55809.33301096537,
+       56007.8225341316,
+       55638.52979432751
+      ],
+      "p50": [
+       64863.60036516584,
+       64833.998584682595,
+       64743.172174914595,
+       64756.19148605841,
+       64709.59821735247,
+       64692.63373247275,
+       64832.50325480558,
+       64720.630410222395,
+       64772.78687749231,
+       64704.263141729745,
+       64701.084527412015,
+       64687.208162633986,
+       64693.41439734555,
+       64594.51311915532,
+       64597.53832067197,
+       64734.27518197532,
+       64771.50617667149,
+       64863.087203254414,
+       64783.688154507836,
+       64795.786329611896,
+       64850.88681494135
+      ],
+      "p95": [
+       66811.78775280845,
+       67883.28192387048,
+       68517.55213810668,
+       69045.83039725953,
+       69794.50616636005,
+       70174.27546726461,
+       70674.48148860183,
+       71208.23931308059,
+       71426.74280784804,
+       71784.15100214555,
+       71976.90708122287,
+       72608.4541463784,
+       72754.54681396436,
+       73012.8861928833,
+       73199.25092454762,
+       73535.80224387367,
+       74027.49571774891,
+       74261.85594921846,
+       74584.00211479912,
+       74872.25053997162,
+       75007.59327891166
+      ]
+     }
+    },
+    "conformal": [
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.874010511732856,
+        0.9501594141102401
+       ],
+       "coverage": 0.92,
+       "horizon": 5,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.5657896346617977,
+       "within_tolerance": true
+      },
+      "horizon": 5,
+      "lower": 60528.24906521745,
+      "n_cal": 500,
+      "q": 1.5278939015133783,
+      "status": "ok",
+      "upper": 69373.22762262054
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.874010511732856,
+        0.9501594141102401
+       ],
+       "coverage": 0.92,
+       "horizon": 10,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.477864502598326,
+       "within_tolerance": true
+      },
+      "horizon": 10,
+      "lower": 59195.30413382272,
+      "n_cal": 500,
+      "q": 1.4324230353365308,
+      "status": "ok",
+      "upper": 70935.35646860159
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.9361057075454807,
+        0.9861796856598887
+       ],
+       "coverage": 0.97,
+       "horizon": 21,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.6036201088174173,
+       "within_tolerance": false
+      },
+      "horizon": 21,
+      "lower": 56675.6713248542,
+      "n_cal": 500,
+      "q": 1.4633455547652456,
+      "status": "ok",
+      "upper": 74088.93272621154
+     }
+    ],
+    "drift_kind": "zero",
+    "last_close": 64800.0,
+    "price_limit_pct": 0.07
+   },
+   "liquidity": {
+    "adv20_vnd": 103107838036.0211,
+    "avg_volume20": 1589067.5738164152,
+    "reasons": [],
+    "tier": "A",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": true,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.34849928364395105,
+        0.6515007163560489
+       ],
+       "k": 19,
+       "n": 38,
+       "n_raw": 124,
+       "p": 0.5,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.4193323829242027,
+        0.5642599597569941
+       ],
+       "k": 88,
+       "n": 179,
+       "n_raw": 895,
+       "p": 0.49162011173184356
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.16501315595463767,
+        0.4998825832219837
+       ],
+       "k": 8,
+       "n": 26,
+       "n_raw": 124,
+       "p": 0.3076923076923077,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.44726333152374137,
+        0.649676118957986
+       ],
+       "k": 49,
+       "n": 89,
+       "n_raw": 890,
+       "p": 0.550561797752809
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.09555044322080117,
+        0.4726179811956498
+       ],
+       "k": 4,
+       "n": 17,
+       "n_raw": 121,
+       "p": 0.23529411764705882,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.3335960123070547,
+        0.6227753586865502
+       ],
+       "k": 20,
+       "n": 42,
+       "n_raw": 879,
+       "p": 0.47619047619047616
+      }
+     }
+    ],
+    "calibration": {
+     "brier": 0.2681716886462202,
+     "brier_skill": -0.025315658348032066,
+     "ece": 0.16799688804861707,
+     "n": 640,
+     "passes_gate": false,
+     "reliability": [
+      {
+       "freq": 0.609375,
+       "mean_pred": 0.3760181219206389,
+       "n": 64
+      },
+      {
+       "freq": 0.30158730158730157,
+       "mean_pred": 0.40936146096823023,
+       "n": 63
+      },
+      {
+       "freq": 0.5263157894736842,
+       "mean_pred": 0.4269887436178273,
+       "n": 57
+      },
+      {
+       "freq": 0.3611111111111111,
+       "mean_pred": 0.4488262809542718,
+       "n": 72
+      },
+      {
+       "freq": 0.515625,
+       "mean_pred": 0.47482795848802495,
+       "n": 64
+      },
+      {
+       "freq": 0.34375,
+       "mean_pred": 0.49821830137371537,
+       "n": 64
+      },
+      {
+       "freq": 0.3492063492063492,
+       "mean_pred": 0.5410363199523611,
+       "n": 63
+      },
+      {
+       "freq": 0.38461538461538464,
+       "mean_pred": 0.59526580418224,
+       "n": 65
+      },
+      {
+       "freq": 0.36363636363636365,
+       "mean_pred": 0.6202364029787513,
+       "n": 55
+      },
+      {
+       "freq": 0.3698630136986301,
+       "mean_pred": 0.6634070237422746,
+       "n": 73
+      }
+     ],
+     "reliability_slope": -0.4649085647612869,
+     "slope_in_range": false,
+     "status": "ok"
+    }
+   },
+   "regime": {
+    "bic_by_k": {
+     "2": 4404.400912789339,
+     "3": 4057.1577657918774
+    },
+    "constraints_ok": true,
+    "current_state": "BEAR",
+    "fallback": false,
+    "filtered_probabilities": {
+     "BEAR": 0.9514022404555701,
+     "BULL": 0.0485977595444301
+    },
+    "fit_end_index": 876,
+    "forward_vol_test": {
+     "by_state": {
+      "BEAR": {
+       "mean_forward_vol": 0.01829557277428119,
+       "n": 11
+      },
+      "BULL": {
+       "mean_forward_vol": 0.019233347019390893,
+       "n": 16
+      }
+     },
+     "horizon": 5,
+     "kruskal_p": 0.5211959956711756,
+     "significant": false,
+     "status": "ok"
+    },
+    "hungarian_aligned": [
+     true,
+     true
+    ],
+    "k": 2,
+    "k_changed": false,
+    "low_confidence": false,
+    "n_obs": 890,
+    "n_refits": 3,
+    "oos_loglik_per_obs": -2.5696668444211714,
+    "probability_kind": "filtered",
+    "recent_labels": [
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR"
+    ],
+    "refit_ends": [
+     750,
+     813,
+     876
+    ],
+    "state_stats": [
+     {
+      "expected_duration_days": 18.823080994885135,
+      "label": "BEAR",
+      "mean_ln_rv": -4.203809509133548,
+      "mean_return": -0.0003706566200295723,
+      "occupancy": 0.4318419602139805,
+      "return_std": 0.015414933831210202
+     },
+     {
+      "expected_duration_days": 24.89281009088792,
+      "label": "BULL",
+      "mean_ln_rv": -3.804262661285548,
+      "mean_return": 0.00018137895004838536,
+      "occupancy": 0.5681580397860195,
+      "return_std": 0.022787131848028348
+     }
+    ],
+    "status": "ok",
+    "transition_matrix": [
+     [
+      0.9468737344183062,
+      0.05312626558169381
+     ],
+     [
+      0.04017224236029709,
+      0.9598277576397028
+     ]
+    ]
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 1478.757426362146,
+    "atr_pct": 0.022820330653736818,
+    "board_lot": 100,
+    "ceiling_price": 69300.0,
+    "entry": 64800.0,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 60300.0,
+    "reward_risk": 1.4666666666666666,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 3727680.0,
+     "risk_per_share": 3388.8,
+     "shares": 1100,
+     "shares_by_cap": {
+      "adv": 79453.37869082077,
+      "position": 1157.4074074074074,
+      "risk": 2950.8970727101037
+     },
+     "shares_without_adv_cap": 1100,
+     "value_vnd": 71280000.0
+    },
+    "stop": 61800.0,
+    "target": 69200.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": -0.1321642802727634,
+     "data_quality": 1.0,
+     "hmm_regime": 0.0485977595444301,
+     "liquidity": 1.0,
+     "momentum": -0.43606196068299735,
+     "relative_strength": -0.01789598845318985,
+     "trend_quality": -0.4957167640737364,
+     "vol_calm": 0.5841059602649006
+    },
+    "factors_unit": {
+     "cmf": 0.3678357197272366,
+     "data_quality": 1.0,
+     "hmm_regime": 0.0485977595444301,
+     "liquidity": 1.0,
+     "momentum": 0.4273230065528338,
+     "relative_strength": 0.4701733525780169,
+     "trend_quality": 0.25214161796313184,
+     "vol_calm": 0.5841059602649006
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": "low",
+      "n": 756,
+      "percentile": 18.32010582010582,
+      "value": -0.1321642802727634,
+      "window_days": 756
+     },
+     "momentum": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 44.510582010582006,
+      "value": -0.43606196068299735,
+      "window_days": 756
+     },
+     "relative_strength": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 52.976190476190474,
+      "value": -0.01789598845318985,
+      "window_days": 756
+     },
+     "rv20": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 41.6005291005291,
+      "value": 0.01908853934677811,
+      "window_days": 756
+     },
+     "trend_quality": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 36.7063492063492,
+      "value": -0.4957167640737364,
+      "window_days": 756
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": 41.732804232804234,
+    "percentile_window_days": 756,
+    "raw_score": 54.49605068492186,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 46.321643082183584,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [
+      0.05309139784946237,
+      -0.12605606758832566,
+      -0.025825652841781878,
+      -0.764304915514593,
+      0.10925499231950847,
+      0.3061155913978495,
+      -0.37668010752688175,
+      -0.3031874039938557,
+      -0.7483678955453149,
+      0.2391993087557604,
+      -0.10224654377880184,
+      -0.7603206605222735,
+      -0.7028609831029187
+     ],
+     "horizon": 10,
+     "mean_ic": 0.0748933014591801,
+     "n": 830,
+     "n_folds": 13,
+     "nw_t": 0.9348535869016086,
+     "passed": false,
+     "positive_fold_share": 0.3076923076923077,
+     "reasons": [
+      "NW_T_BELOW_MIN",
+      "UNSTABLE_ACROSS_FOLDS"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "OK",
+   "structure": {
+    "cmf20": -0.1321642802727634,
+    "efficiency_ratio": 0.11298957976624038,
+    "hurst": 0.47642377538545544,
+    "hurst_regime": "RANDOM_WALK",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 62013.97248274323,
+       "touches": 3
+      },
+      {
+       "price": 63620.808626592305,
+       "touches": 2
+      },
+      {
+       "price": 64777.21572050321,
+       "touches": 1
+      },
+      {
+       "price": 66819.999298131,
+       "touches": 5
+      },
+      {
+       "price": 67388.91554860014,
+       "touches": 1
+      },
+      {
+       "price": 69297.94776524116,
+       "touches": 6
+      },
+      {
+       "price": 71614.67474886955,
+       "touches": 2
+      },
+      {
+       "price": 72868.26868294632,
+       "touches": 1
+      },
+      {
+       "price": 77816.58158726033,
+       "touches": 1
+      }
+     ],
+     "lookback": 120,
+     "resistance": {
+      "price": 66819.999298131,
+      "touches": 5
+     },
+     "support": {
+      "price": 64777.21572050321,
+      "touches": 1
+     }
+    },
+    "trend_quality": -0.4957167640737364
+   },
+   "symbol": "MWG",
+   "volatility": {
+    "fallback_events": [
+     "t=292:UNSTABLE_OR_NOT_CONVERGED",
+     "t=313:UNSTABLE_OR_NOT_CONVERGED",
+     "t=355:UNSTABLE_OR_NOT_CONVERGED",
+     "t=460:UNSTABLE_OR_NOT_CONVERGED",
+     "t=481:UNSTABLE_OR_NOT_CONVERGED",
+     "t=544:UNSTABLE_OR_NOT_CONVERGED"
+    ],
+    "model": {
+     "alpha": 0.0850491240386053,
+     "beta": 0.302600668400195,
+     "fallback_reason": null,
+     "gamma": -0.06260786692042979,
+     "kind": "gjr_garch_t",
+     "mu": 3.296420979027868e-05,
+     "nu": 147.81300413639565,
+     "omega": 0.0002569859881779253,
+     "persistence": 0.35634585897858545
+    },
+    "n_fallback_ewma": 6,
+    "n_lock_days_excluded_from_fit": 0,
+    "n_oos": 649,
+    "n_refits": 31,
+    "next_day_sigma": 0.019914243889275752,
+    "next_day_sigma_annualized": 0.31612882127346803,
+    "sigma_percentile_vs_oos_history": 69.64560862865947,
+    "std_resid_excess_kurtosis": 0.10988090851974608,
+    "std_resid_skew": -0.19945241287480853,
+    "warning": "Biên độ ngày kiểm duyệt lợi suất; biến động có thể bị đánh giá thấp gần trần/sàn."
+   }
+  },
+  "SHS": {
+   "action": {
+    "label": "THAN_TRONG",
+    "reasons": [
+     {
+      "code": "STOCK_BEAR_REGIME",
+      "text": "Xác suất chế độ giảm của mã cao (filtered >= 60%)."
+     },
+     {
+      "code": "SCORE_LOW",
+      "text": "Điểm mô tả thấp (44/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {
+    "conformal_coverage": [
+     {
+      "ci": [
+       0.7499876129240015,
+       0.8583282847220932
+      ],
+      "coverage": 0.81,
+      "horizon": 5,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.4447565410144068,
+      "within_tolerance": false
+     },
+     {
+      "ci": [
+       0.7229769265100339,
+       0.8362812374549242
+      ],
+      "coverage": 0.785,
+      "horizon": 10,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.5191188126188369,
+      "within_tolerance": false
+     },
+     {
+      "ci": [
+       0.6593166064233035,
+       0.7822029967069265
+      ],
+      "coverage": 0.725,
+      "horizon": 21,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.6881592167498123,
+      "within_tolerance": false
+     }
+    ],
+    "var": [
+     {
+      "basel_zone": "green",
+      "cc_lr": 3.252246839432331,
+      "cc_p": 0.19669058495775008,
+      "exceedances": 23,
+      "expected": 32.45000000000003,
+      "independence_lr": 0.04162541457995417,
+      "independence_p": 0.8383354679662006,
+      "kupiec_lr": 3.210621424852377,
+      "kupiec_p": 0.07316169169347554,
+      "level": 0.95,
+      "n": 649,
+      "rate": 0.03543913713405239,
+      "status": "pass"
+     },
+     {
+      "basel_zone": "green",
+      "cc_lr": 4.315226783591839,
+      "cc_p": 0.11560068561961506,
+      "exceedances": 2,
+      "expected": 6.4900000000000055,
+      "independence_lr": 0.012383920712249363,
+      "independence_p": 0.9113918836031453,
+      "kupiec_lr": 4.30284286287959,
+      "kupiec_p": 0.03804872013787685,
+      "level": 0.99,
+      "n": 649,
+      "rate": 0.0030816640986132513,
+      "status": "fail"
+     }
+    ]
+   },
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "VAR_99_FAILED",
+     "CONFORMAL_H5_COVERAGE_OFF",
+     "CONFORMAL_H10_COVERAGE_OFF",
+     "CONFORMAL_H21_COVERAGE_OFF"
+    ],
+    "status": "not_calibrated"
+   },
+   "component_errors": {},
+   "config_fingerprint": "297b2c9aba4f0b29",
+   "costs": {
+    "breakeven_gross_return": 0.01,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 100.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 30.0,
+    "tier": "B",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 900,
+    "score": 100.0,
+    "status": "PASS"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {
+    "arima_test": {
+     "beats_random_walk": false,
+     "dm_stat": -1.4955758856454133,
+     "n_eval": 250,
+     "order": [
+      0,
+      0,
+      0
+     ],
+     "p_value": 0.9319847364662928
+    },
+    "cone": {
+     "horizons": {
+      "10": {
+       "p5": 16011.8208901325,
+       "p50": 17581.772970646205,
+       "p95": 19396.950937116773
+      },
+      "21": {
+       "p5": 15231.37630636202,
+       "p50": 17582.006329412096,
+       "p95": 20386.89740617368
+      },
+      "5": {
+       "p5": 16453.11330229908,
+       "p50": 17587.286650954004,
+       "p95": 18809.45222168542
+      }
+     },
+     "method": "filtered_historical_simulation",
+     "path": {
+      "p5": [
+       17047.344182462093,
+       16828.30196089042,
+       16686.42963940296,
+       16524.08166636658,
+       16453.11330229908,
+       16320.622476306373,
+       16225.522411920918,
+       16170.377793279979,
+       16121.085831161123,
+       16011.8208901325,
+       15872.910497305396,
+       15810.97011098352,
+       15722.750347448089,
+       15668.45377453548,
+       15635.46497674919,
+       15513.627660442544,
+       15456.01216216966,
+       15435.231689647368,
+       15370.349530112542,
+       15269.831897052123,
+       15231.37630636202
+      ],
+      "p50": [
+       17593.367245005582,
+       17589.758188313892,
+       17555.25972671879,
+       17561.012847503145,
+       17587.286650954004,
+       17570.27409892178,
+       17566.946214688287,
+       17604.074068333604,
+       17575.065757444354,
+       17581.772970646205,
+       17560.06966236906,
+       17587.830684608187,
+       17567.515148225266,
+       17598.174285827805,
+       17607.63724161416,
+       17600.24174804958,
+       17570.410165257348,
+       17580.63313232205,
+       17617.154095840306,
+       17559.96042864963,
+       17582.006329412096
+      ],
+      "p95": [
+       18160.19728066323,
+       18374.069452346754,
+       18513.39644139837,
+       18723.663575930343,
+       18809.45222168542,
+       18961.19309293633,
+       19031.660144231806,
+       19145.88576669269,
+       19245.666685263954,
+       19396.950937116773,
+       19395.60360393421,
+       19511.04784853539,
+       19593.12100936064,
+       19733.464653253846,
+       19793.407440391748,
+       19845.79611531411,
+       20019.203364521178,
+       20102.33365105115,
+       20201.433695881995,
+       20280.719308050546,
+       20386.89740617368
+      ]
+     }
+    },
+    "conformal": [
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.7499876129240015,
+        0.8583282847220932
+       ],
+       "coverage": 0.81,
+       "horizon": 5,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.4447565410144068,
+       "within_tolerance": false
+      },
+      "horizon": 5,
+      "lower": 16503.96833399531,
+      "n_cal": 500,
+      "q": 1.5497220957325266,
+      "status": "ok",
+      "upper": 18768.819336737826
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.7229769265100339,
+        0.8362812374549242
+       ],
+       "coverage": 0.785,
+       "horizon": 10,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.5191188126188369,
+       "within_tolerance": false
+      },
+      "horizon": 10,
+      "lower": 15952.411600603504,
+      "n_cal": 500,
+      "q": 1.6751182697555012,
+      "status": "ok",
+      "upper": 19417.753738768963
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.6593166064233035,
+        0.7822029967069265
+       ],
+       "coverage": 0.725,
+       "horizon": 21,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.6881592167498123,
+       "within_tolerance": false
+      },
+      "horizon": 21,
+      "lower": 14877.798749701367,
+      "n_cal": 500,
+      "q": 1.9761285011303842,
+      "status": "ok",
+      "upper": 20820.284318351707
+     }
+    ],
+    "drift_kind": "zero",
+    "last_close": 17600.0,
+    "price_limit_pct": 0.1
+   },
+   "liquidity": {
+    "adv20_vnd": 21057512858.48699,
+    "avg_volume20": 1142952.5145081887,
+    "reasons": [],
+    "tier": "B",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": true,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.3724245374822684,
+        0.6472444496631784
+       ],
+       "k": 24,
+       "n": 47,
+       "n_raw": 186,
+       "p": 0.5106382978723404,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.4193323829242027,
+        0.5642599597569941
+       ],
+       "k": 88,
+       "n": 179,
+       "n_raw": 895,
+       "p": 0.49162011173184356
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.37547963210970914,
+        0.7158683197696281
+       ],
+       "k": 16,
+       "n": 29,
+       "n_raw": 182,
+       "p": 0.5517241379310345,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.3929145023562317,
+        0.596314447590243
+       ],
+       "k": 44,
+       "n": 89,
+       "n_raw": 890,
+       "p": 0.4943820224719101
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.3600544264299978,
+        0.7838894320978518
+       ],
+       "k": 10,
+       "n": 17,
+       "n_raw": 182,
+       "p": 0.5882352941176471,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.3772246413134498,
+        0.6664039876929454
+       ],
+       "k": 22,
+       "n": 42,
+       "n_raw": 879,
+       "p": 0.5238095238095238
+      }
+     }
+    ],
+    "calibration": {
+     "brier": 0.26790915060400333,
+     "brier_skill": -0.060542756915378027,
+     "ece": 0.15680917457947338,
+     "n": 640,
+     "passes_gate": false,
+     "reliability": [
+      {
+       "freq": 0.765625,
+       "mean_pred": 0.33623237915424914,
+       "n": 64
+      },
+      {
+       "freq": 0.5964912280701754,
+       "mean_pred": 0.45504788310204913,
+       "n": 57
+      },
+      {
+       "freq": 0.6197183098591549,
+       "mean_pred": 0.4777431029447616,
+       "n": 71
+      },
+      {
+       "freq": 0.703125,
+       "mean_pred": 0.492263307112779,
+       "n": 64
+      },
+      {
+       "freq": 0.42105263157894735,
+       "mean_pred": 0.5015134396681052,
+       "n": 57
+      },
+      {
+       "freq": 0.4507042253521127,
+       "mean_pred": 0.5144110583346174,
+       "n": 71
+      },
+      {
+       "freq": 0.46875,
+       "mean_pred": 0.5275466623515304,
+       "n": 64
+      },
+      {
+       "freq": 0.38596491228070173,
+       "mean_pred": 0.5389731363921102,
+       "n": 57
+      },
+      {
+       "freq": 0.4225352112676056,
+       "mean_pred": 0.5664787070462438,
+       "n": 71
+      },
+      {
+       "freq": 0.46875,
+       "mean_pred": 0.6160186051543167,
+       "n": 64
+      }
+     ],
+     "reliability_slope": -1.3643159660420954,
+     "slope_in_range": false,
+     "status": "ok"
+    }
+   },
+   "regime": {
+    "bic_by_k": {
+     "2": 4470.069098187195,
+     "3": 4244.8442336949465
+    },
+    "constraints_ok": true,
+    "current_state": "BEAR",
+    "fallback": false,
+    "filtered_probabilities": {
+     "BEAR": 0.9994547177127511,
+     "BULL": 0.0005452822872491633
+    },
+    "fit_end_index": 876,
+    "forward_vol_test": {
+     "by_state": {
+      "BEAR": {
+       "mean_forward_vol": 0.016690377053949594,
+       "n": 17
+      },
+      "BULL": {
+       "mean_forward_vol": 0.01435810839566255,
+       "n": 10
+      }
+     },
+     "horizon": 5,
+     "kruskal_p": 0.546830892872225,
+     "significant": false,
+     "status": "ok"
+    },
+    "hungarian_aligned": [
+     true,
+     true
+    ],
+    "k": 2,
+    "k_changed": false,
+    "low_confidence": false,
+    "n_obs": 890,
+    "n_refits": 3,
+    "oos_loglik_per_obs": -2.559176261980962,
+    "probability_kind": "filtered",
+    "recent_labels": [
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR"
+    ],
+    "refit_ends": [
+     750,
+     813,
+     876
+    ],
+    "state_stats": [
+     {
+      "expected_duration_days": 18.02143403125379,
+      "label": "BEAR",
+      "mean_ln_rv": -4.205591628992564,
+      "mean_return": 0.00013446929785437917,
+      "occupancy": 0.5029537698554684,
+      "return_std": 0.015580069322906093
+     },
+     {
+      "expected_duration_days": 16.879983057968055,
+      "label": "BULL",
+      "mean_ln_rv": -3.8595945973582904,
+      "mean_return": 0.0005363352873046798,
+      "occupancy": 0.49704623014453236,
+      "return_std": 0.021045736841258864
+     }
+    ],
+    "status": "ok",
+    "transition_matrix": [
+     [
+      0.9445105201802618,
+      0.055489479819738244
+     ],
+     [
+      0.05924176562060927,
+      0.9407582343793907
+     ]
+    ]
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 346.7733578056211,
+    "atr_pct": 0.0197030316935012,
+    "board_lot": 100,
+    "ceiling_price": 19300.0,
+    "entry": 17600.0,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 15900.0,
+    "reward_risk": 1.4285714285714286,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 3679200.0,
+     "risk_per_share": 876.0,
+     "shares": 4200,
+     "shares_by_cap": {
+      "adv": 57147.62572540944,
+      "position": 4261.363636363636,
+      "risk": 11415.52511415525
+     },
+     "shares_without_adv_cap": 4200,
+     "value_vnd": 73920000.0
+    },
+    "stop": 16900.0,
+    "target": 18600.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": -0.2247344802987066,
+     "data_quality": 1.0,
+     "hmm_regime": 0.0005452822872491633,
+     "liquidity": 0.75,
+     "momentum": -0.5263929204551473,
+     "relative_strength": -0.006299391981417268,
+     "trend_quality": -0.5280644206381795,
+     "vol_calm": 0.9668874172185431
+    },
+    "factors_unit": {
+     "cmf": 0.2752655197012934,
+     "data_quality": 1.0,
+     "hmm_regime": 0.0005452822872491633,
+     "liquidity": 0.75,
+     "momentum": 0.4122678465908088,
+     "relative_strength": 0.48950101336430457,
+     "trend_quality": 0.23596778968091026,
+     "vol_calm": 0.9668874172185431
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": "low",
+      "n": 756,
+      "percentile": 13.822751322751323,
+      "value": -0.2247344802987066,
+      "window_days": 756
+     },
+     "momentum": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 34.72222222222222,
+      "value": -0.5263929204551473,
+      "window_days": 756
+     },
+     "relative_strength": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 48.08201058201058,
+      "value": -0.006299391981417268,
+      "window_days": 756
+     },
+     "rv20": {
+      "band": "low",
+      "n": 756,
+      "percentile": 3.373015873015873,
+      "value": 0.012968775722323808,
+      "window_days": 756
+     },
+     "trend_quality": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 22.15608465608466,
+      "value": -0.5280644206381795,
+      "window_days": 756
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": 36.44179894179894,
+    "percentile_window_days": 756,
+    "raw_score": 52.164454005171315,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 44.33978590439562,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [
+      -0.2778897849462366,
+      -0.40005760368663595,
+      -0.6178475422427036,
+      -0.41148233486943164,
+      -0.4444124423963134,
+      -0.5520833333333334,
+      -0.15711405529953917,
+      -0.1630184331797235,
+      -0.8267569124423965,
+      -0.6807795698924732,
+      -0.3424539170506913,
+      -0.5675883256528418,
+      0.33880568356374813
+     ],
+     "horizon": 10,
+     "mean_ic": 0.1076743671502233,
+     "n": 830,
+     "n_folds": 13,
+     "nw_t": 1.1954173721200334,
+     "passed": false,
+     "positive_fold_share": 0.07692307692307693,
+     "reasons": [
+      "NW_T_BELOW_MIN",
+      "UNSTABLE_ACROSS_FOLDS"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "OK",
+   "structure": {
+    "cmf20": -0.2247344802987066,
+    "efficiency_ratio": 0.4732265925134405,
+    "hurst": 0.668673947091395,
+    "hurst_regime": "PERSISTENT",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 15104.631831196175,
+       "touches": 1
+      },
+      {
+       "price": 17250.335177297766,
+       "touches": 3
+      },
+      {
+       "price": 17617.661099249784,
+       "touches": 1
+      },
+      {
+       "price": 18131.749093819028,
+       "touches": 5
+      },
+      {
+       "price": 18755.088326538294,
+       "touches": 2
+      },
+      {
+       "price": 19108.35947708709,
+       "touches": 3
+      },
+      {
+       "price": 19511.830791474247,
+       "touches": 1
+      },
+      {
+       "price": 19932.04483939943,
+       "touches": 3
+      },
+      {
+       "price": 20306.438819901665,
+       "touches": 1
+      },
+      {
+       "price": 20714.47685899384,
+       "touches": 1
+      }
+     ],
+     "lookback": 120,
+     "resistance": {
+      "price": 17617.661099249784,
+      "touches": 1
+     },
+     "support": {
+      "price": 17250.335177297766,
+      "touches": 3
+     }
+    },
+    "trend_quality": -0.5280644206381795
+   },
+   "symbol": "SHS",
+   "volatility": {
+    "fallback_events": [
+     "t=271:UNSTABLE_OR_NOT_CONVERGED",
+     "t=313:UNSTABLE_OR_NOT_CONVERGED",
+     "t=334:UNSTABLE_OR_NOT_CONVERGED",
+     "t=376:UNSTABLE_OR_NOT_CONVERGED",
+     "t=397:UNSTABLE_OR_NOT_CONVERGED",
+     "t=418:UNSTABLE_OR_NOT_CONVERGED",
+     "t=481:UNSTABLE_OR_NOT_CONVERGED",
+     "t=586:UNSTABLE_OR_NOT_CONVERGED",
+     "t=796:UNSTABLE_OR_NOT_CONVERGED"
+    ],
+    "model": {
+     "alpha": 0.0,
+     "beta": 6.105257400628064e-14,
+     "fallback_reason": null,
+     "gamma": 2.2557991823663317e-13,
+     "kind": "gjr_garch_t",
+     "mu": 0.00027215746801041523,
+     "nu": 200.40057854572916,
+     "omega": 0.0003442848254439325,
+     "persistence": 1.7384253312459722e-13
+    },
+    "n_fallback_ewma": 9,
+    "n_lock_days_excluded_from_fit": 0,
+    "n_oos": 649,
+    "n_refits": 31,
+    "next_day_sigma": 0.01855491378163976,
+    "next_day_sigma_annualized": 0.294550124786783,
+    "sigma_percentile_vs_oos_history": 27.11864406779661,
+    "std_resid_excess_kurtosis": -0.11080650691263827,
+    "std_resid_skew": 0.11850384302401348,
+    "warning": "Biên độ ngày kiểm duyệt lợi suất; biến động có thể bị đánh giá thấp gần trần/sàn."
+   }
+  },
+  "SSI": {
+   "action": {
+    "label": "THEO_DOI",
+    "reasons": [
+     {
+      "code": "SCORE_MID",
+      "text": "Điểm mô tả trung bình hoặc bối cảnh chưa thuận (76/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {
+    "conformal_coverage": [
+     {
+      "ci": [
+       0.8622342812328346,
+       0.9423125511378069
+      ],
+      "coverage": 0.91,
+      "horizon": 5,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.9093070125446197,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.8622342812328346,
+       0.9423125511378069
+      ],
+      "coverage": 0.91,
+      "horizon": 10,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.1026890585881994,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.6962665902079583,
+       0.8139338400758631
+      ],
+      "coverage": 0.76,
+      "horizon": 21,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.0801918256769656,
+      "within_tolerance": false
+     }
+    ],
+    "var": [
+     {
+      "basel_zone": "green",
+      "cc_lr": 3.618106015436666,
+      "cc_p": 0.16380918941234376,
+      "exceedances": 26,
+      "expected": 32.45000000000003,
+      "independence_lr": 2.174266879366371,
+      "independence_p": 0.1403363776476362,
+      "kupiec_lr": 1.4438391360702951,
+      "kupiec_p": 0.22951909375729174,
+      "level": 0.95,
+      "n": 649,
+      "rate": 0.040061633281972264,
+      "status": "pass"
+     },
+     {
+      "basel_zone": "green",
+      "cc_lr": 0.5304209059249416,
+      "cc_p": 0.7670445061996144,
+      "exceedances": 8,
+      "expected": 6.4900000000000055,
+      "independence_lr": 0.2000052086590216,
+      "independence_p": 0.6547166417722394,
+      "kupiec_lr": 0.33041569726592,
+      "kupiec_p": 0.5654144129360894,
+      "level": 0.99,
+      "n": 649,
+      "rate": 0.012326656394453005,
+      "status": "pass"
+     }
+    ]
+   },
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "CONFORMAL_H21_COVERAGE_OFF"
+    ],
+    "status": "not_calibrated"
+   },
+   "component_errors": {},
+   "config_fingerprint": "847845abeda1bcfb",
+   "costs": {
+    "breakeven_gross_return": 0.01,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 100.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 30.0,
+    "tier": "B",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 900,
+    "score": 100.0,
+    "status": "PASS"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {
+    "arima_test": {
+     "beats_random_walk": true,
+     "dm_stat": 1.7271902233855052,
+     "n_eval": 250,
+     "order": [
+      3,
+      0,
+      0
+     ],
+     "p_value": 0.04268678816359683
+    },
+    "cone": {
+     "horizons": {
+      "10": {
+       "p5": 30238.039713318638,
+       "p50": 31598.326574652772,
+       "p95": 32973.46765370202
+      },
+      "21": {
+       "p5": 30098.50654704098,
+       "p50": 32035.724699415492,
+       "p95": 34091.5141451183
+      },
+      "5": {
+       "p5": 30487.518536865933,
+       "p50": 31423.395262039987,
+       "p95": 32378.323570513658
+      }
+     },
+     "method": "filtered_historical_simulation",
+     "path": {
+      "p5": [
+       30831.63828242876,
+       30680.640806461488,
+       30584.53913848561,
+       30534.043141234008,
+       30487.518536865933,
+       30454.682213602293,
+       30367.78852174917,
+       30355.417848329962,
+       30298.17489482517,
+       30238.039713318638,
+       30266.359091936927,
+       30267.484291836947,
+       30241.256417364566,
+       30203.24739309607,
+       30151.697344323446,
+       30113.801867989452,
+       30148.36336944838,
+       30171.838286014863,
+       30143.37600604622,
+       30105.856934357005,
+       30098.50654704098
+      ],
+      "p50": [
+       31226.426333720454,
+       31281.587809960296,
+       31336.670344730115,
+       31392.540876425694,
+       31423.395262039987,
+       31463.984446306466,
+       31508.05420240058,
+       31543.09026297227,
+       31583.430417521096,
+       31598.326574652772,
+       31634.070457362508,
+       31672.204981617448,
+       31731.69019286573,
+       31764.059240068258,
+       31778.689620085286,
+       31835.515302864675,
+       31852.88672489595,
+       31937.80380338006,
+       31955.15405169924,
+       31994.998717731833,
+       32035.724699415492
+      ],
+      "p95": [
+       31664.018779663857,
+       31846.63768452565,
+       32066.65461015233,
+       32251.21163656933,
+       32378.323570513658,
+       32469.504233811196,
+       32611.712369979963,
+       32757.52760476034,
+       32872.63758184904,
+       32973.46765370202,
+       33073.48222248781,
+       33171.140263362235,
+       33281.74301537812,
+       33395.718555392115,
+       33501.639238449905,
+       33563.84773237661,
+       33667.074033758225,
+       33732.88184985078,
+       33856.55546529964,
+       33960.64224371595,
+       34091.5141451183
+      ]
+     }
+    },
+    "conformal": [
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8622342812328346,
+        0.9423125511378069
+       ],
+       "coverage": 0.91,
+       "horizon": 5,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.9093070125446197,
+       "within_tolerance": true
+      },
+      "horizon": 5,
+      "lower": 30345.508570882415,
+      "n_cal": 500,
+      "q": 1.8971218756783796,
+      "status": "ok",
+      "upper": 32500.697559100958
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8622342812328346,
+        0.9423125511378069
+       ],
+       "coverage": 0.91,
+       "horizon": 10,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.1026890585881994,
+       "within_tolerance": true
+      },
+      "horizon": 10,
+      "lower": 29952.021149854045,
+      "n_cal": 500,
+      "q": 2.0872436163292907,
+      "status": "ok",
+      "upper": 33345.937319559
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.6962665902079583,
+        0.8139338400758631
+       ],
+       "coverage": 0.76,
+       "horizon": 21,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.0801918256769656,
+       "within_tolerance": false
+      },
+      "horizon": 21,
+      "lower": 29208.94405954678,
+      "n_cal": 500,
+      "q": 2.4585097483957234,
+      "status": "ok",
+      "upper": 35155.343470256434
+     }
+    ],
+    "drift_kind": "arima",
+    "last_close": 31200.0,
+    "price_limit_pct": 0.07
+   },
+   "liquidity": {
+    "adv20_vnd": 41381938722.77733,
+    "avg_volume20": 1371733.9438876924,
+    "reasons": [],
+    "tier": "B",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": true,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.5078245886506263,
+        0.7053008278906345
+       ],
+       "k": 55,
+       "n": 90,
+       "n_raw": 399,
+       "p": 0.6111111111111112,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5077671317712689,
+        0.6508402223104945
+       ],
+       "k": 104,
+       "n": 179,
+       "n_raw": 895,
+       "p": 0.5810055865921788
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.49267067560792427,
+        0.7533482703131686
+       ],
+       "k": 31,
+       "n": 49,
+       "n_raw": 399,
+       "p": 0.6326530612244898,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5713422761622178,
+        0.7625602754970651
+       ],
+       "k": 60,
+       "n": 89,
+       "n_raw": 890,
+       "p": 0.6741573033707865
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": [
+        0.5391695962082381,
+        0.8629555167798162
+       ],
+       "k": 19,
+       "n": 26,
+       "n_raw": 390,
+       "p": 0.7307692307692307,
+       "status": "ok"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5397400606391092,
+        0.8092889714120513
+       ],
+       "k": 29,
+       "n": 42,
+       "n_raw": 879,
+       "p": 0.6904761904761905
+      }
+     }
+    ],
+    "calibration": {
+     "brier": 0.21799982206176374,
+     "brier_skill": -0.0038511302943693426,
+     "ece": 0.11852233588045373,
+     "n": 640,
+     "passes_gate": false,
+     "reliability": [
+      {
+       "freq": 0.59375,
+       "mean_pred": 0.3898976940663771,
+       "n": 64
+      },
+      {
+       "freq": 0.578125,
+       "mean_pred": 0.4953568845184368,
+       "n": 64
+      },
+      {
+       "freq": 0.671875,
+       "mean_pred": 0.5648393405159681,
+       "n": 64
+      },
+      {
+       "freq": 0.671875,
+       "mean_pred": 0.589429981281953,
+       "n": 64
+      },
+      {
+       "freq": 0.875,
+       "mean_pred": 0.6739502920493365,
+       "n": 64
+      },
+      {
+       "freq": 0.84375,
+       "mean_pred": 0.7200451635485625,
+       "n": 64
+      },
+      {
+       "freq": 0.7903225806451613,
+       "mean_pred": 0.7330007989090986,
+       "n": 62
+      },
+      {
+       "freq": 0.7258064516129032,
+       "mean_pred": 0.7461596497903211,
+       "n": 62
+      },
+      {
+       "freq": 0.7619047619047619,
+       "mean_pred": 0.7584408836765515,
+       "n": 63
+      },
+      {
+       "freq": 0.5072463768115942,
+       "mean_pred": 0.7908037777280857,
+       "n": 69
+      }
+     ],
+     "reliability_slope": 0.3314904800715698,
+     "slope_in_range": false,
+     "status": "ok"
+    }
+   },
+   "regime": {
+    "bic_by_k": {
+     "2": 3909.850949472768,
+     "3": 3510.072997356967
+    },
+    "constraints_ok": true,
+    "current_state": "BULL",
+    "fallback": false,
+    "filtered_probabilities": {
+     "BEAR": 1.5762192468742012e-09,
+     "BULL": 0.9976893285797835,
+     "SIDEWAYS": 0.002310669843997158
+    },
+    "fit_end_index": 876,
+    "forward_vol_test": {
+     "by_state": {
+      "BULL": {
+       "mean_forward_vol": 0.007772616473615934,
+       "n": 20
+      }
+     },
+     "horizon": 5,
+     "kruskal_p": null,
+     "significant": false,
+     "status": "insufficient_oos"
+    },
+    "hungarian_aligned": [
+     true,
+     true
+    ],
+    "k": 3,
+    "k_changed": false,
+    "low_confidence": false,
+    "n_obs": 890,
+    "n_refits": 3,
+    "oos_loglik_per_obs": -1.8758811158291377,
+    "probability_kind": "filtered",
+    "recent_labels": [
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL"
+    ],
+    "refit_ends": [
+     750,
+     813,
+     876
+    ],
+    "state_stats": [
+     {
+      "expected_duration_days": 23.61904871501481,
+      "label": "BEAR",
+      "mean_ln_rv": -4.075419008427552,
+      "mean_return": 0.0005675733922117665,
+      "occupancy": 0.367477684017841,
+      "return_std": 0.017088205918627395
+     },
+     {
+      "expected_duration_days": 10.58653032716546,
+      "label": "SIDEWAYS",
+      "mean_ln_rv": -4.4751539877896676,
+      "mean_return": 0.0012537612916695036,
+      "occupancy": 0.27674252143005856,
+      "return_std": 0.011664231087305466
+     },
+     {
+      "expected_duration_days": 33.31971681948399,
+      "label": "BULL",
+      "mean_ln_rv": -4.90566404172357,
+      "mean_return": 0.0018278940925399085,
+      "occupancy": 0.3557797945521003,
+      "return_std": 0.007489014236928987
+     }
+    ],
+    "status": "ok",
+    "transition_matrix": [
+     [
+      0.9576612922871744,
+      0.04233870771282556,
+      3.3029402985606757e-59
+     ],
+     [
+      0.051273340180970337,
+      0.9055403452220828,
+      0.043186314596946836
+     ],
+     [
+      1.430406174480539e-35,
+      0.03001225987056522,
+      0.9699877401294347
+     ]
+    ]
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 344.511627165479,
+    "atr_pct": 0.011042039332226892,
+    "board_lot": 100,
+    "ceiling_price": 33350.0,
+    "entry": 31200.0,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 29050.0,
+    "reward_risk": 1.4285714285714286,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 2428800.0,
+     "risk_per_share": 1012.0,
+     "shares": 2400,
+     "shares_by_cap": {
+      "adv": 68586.69719438463,
+      "position": 2403.846153846154,
+      "risk": 9881.422924901186
+     },
+     "shares_without_adv_cap": 2400,
+     "value_vnd": 74880000.0
+    },
+    "stop": 30500.0,
+    "target": 32200.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": 0.17408448037647714,
+     "data_quality": 1.0,
+     "hmm_regime": 0.9988446635017821,
+     "liquidity": 0.75,
+     "momentum": 3.0897499018209915,
+     "relative_strength": 0.22298714843147316,
+     "trend_quality": 0.8668486696561484,
+     "vol_calm": 0.8503311258278146
+    },
+    "factors_unit": {
+     "cmf": 0.6740844803764772,
+     "data_quality": 1.0,
+     "hmm_regime": 0.9988446635017821,
+     "liquidity": 0.75,
+     "momentum": 1.0,
+     "relative_strength": 0.8716452473857887,
+     "trend_quality": 0.9334243348280742,
+     "vol_calm": 0.8503311258278146
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 76.91798941798942,
+      "value": 0.17408448037647714,
+      "window_days": 756
+     },
+     "momentum": {
+      "band": "high",
+      "n": 756,
+      "percentile": 87.89682539682539,
+      "value": 3.0897499018209915,
+      "window_days": 756
+     },
+     "relative_strength": {
+      "band": "high",
+      "n": 756,
+      "percentile": 88.82275132275133,
+      "value": 0.22298714843147316,
+      "window_days": 756
+     },
+     "rv20": {
+      "band": "low",
+      "n": 756,
+      "percentile": 15.013227513227514,
+      "value": 0.0073708533314181335,
+      "window_days": 756
+     },
+     "trend_quality": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 72.55291005291006,
+      "value": 0.8668486696561484,
+      "window_days": 756
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": 89.61640211640211,
+    "percentile_window_days": 756,
+    "raw_score": 89.17647277128377,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 75.8000018555912,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [
+      -0.5834773425499232,
+      -0.8808083717357912,
+      -0.09778225806451613,
+      -0.33544546850998463,
+      -0.7666570660522273,
+      -0.423339093701997,
+      -0.004560291858678956,
+      -0.2827860983102919,
+      -0.595142089093702,
+      -0.5469470046082949,
+      0.405241935483871,
+      -0.32334869431643626,
+      -0.5113287250384025
+     ],
+     "horizon": 10,
+     "mean_ic": 0.003969634312771156,
+     "n": 830,
+     "n_folds": 13,
+     "nw_t": 0.051714971144580776,
+     "passed": false,
+     "positive_fold_share": 0.07692307692307693,
+     "reasons": [
+      "MEAN_IC_BELOW_MIN",
+      "NW_T_BELOW_MIN",
+      "UNSTABLE_ACROSS_FOLDS"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "OK",
+   "structure": {
+    "cmf20": 0.17408448037647714,
+    "efficiency_ratio": 0.414223950470406,
+    "hurst": 0.5915879322672681,
+    "hurst_regime": "PERSISTENT",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 26134.013630434558,
+       "touches": 2
+      },
+      {
+       "price": 26656.191551567277,
+       "touches": 3
+      },
+      {
+       "price": 27382.921913855374,
+       "touches": 2
+      },
+      {
+       "price": 28369.788894953635,
+       "touches": 1
+      },
+      {
+       "price": 29042.336457824855,
+       "touches": 4
+      },
+      {
+       "price": 29661.337702596757,
+       "touches": 2
+      },
+      {
+       "price": 30463.002859409415,
+       "touches": 1
+      }
+     ],
+     "lookback": 120,
+     "resistance": null,
+     "support": {
+      "price": 30463.002859409415,
+      "touches": 1
+     }
+    },
+    "trend_quality": 0.8668486696561484
+   },
+   "symbol": "SSI",
+   "volatility": {
+    "fallback_events": [
+     "t=355:UNSTABLE_OR_NOT_CONVERGED",
+     "t=376:UNSTABLE_OR_NOT_CONVERGED",
+     "t=397:UNSTABLE_OR_NOT_CONVERGED",
+     "t=418:UNSTABLE_OR_NOT_CONVERGED",
+     "t=439:UNSTABLE_OR_NOT_CONVERGED"
+    ],
+    "model": {
+     "alpha": 0.01845365284519888,
+     "beta": 0.9623642257924522,
+     "fallback_reason": null,
+     "gamma": 0.024058035423615245,
+     "kind": "gjr_garch_t",
+     "mu": 0.0016023043719197343,
+     "nu": 47.444147477818056,
+     "omega": 7.576452729872267e-07,
+     "persistence": 0.9928468963494587
+    },
+    "n_fallback_ewma": 5,
+    "n_lock_days_excluded_from_fit": 0,
+    "n_oos": 649,
+    "n_refits": 31,
+    "next_day_sigma": 0.008050991933136204,
+    "next_day_sigma_annualized": 0.12780553477479334,
+    "sigma_percentile_vs_oos_history": 20.647149460708782,
+    "std_resid_excess_kurtosis": 0.3710401631766316,
+    "std_resid_skew": 0.03467730407838962,
+    "warning": "Biên độ ngày kiểm duyệt lợi suất; biến động có thể bị đánh giá thấp gần trần/sàn."
+   }
+  },
+  "VCB": {
+   "action": {
+    "label": "THEO_DOI",
+    "reasons": [
+     {
+      "code": "SCORE_MID",
+      "text": "Điểm mô tả trung bình hoặc bối cảnh chưa thuận (74/100)."
+     }
+    ]
+   },
+   "as_of": "2026-12-04",
+   "backtests": {
+    "conformal_coverage": [
+     {
+      "ci": [
+       0.8333528310151243,
+       0.9221362676743804
+      ],
+      "coverage": 0.885,
+      "horizon": 5,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 1.7439334128007837,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.8163364812775159,
+       0.9097179772033067
+      ],
+      "coverage": 0.87,
+      "horizon": 10,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.001349688218101,
+      "within_tolerance": true
+     },
+     {
+      "ci": [
+       0.7828592983793289,
+       0.8843258796841297
+      ],
+      "coverage": 0.84,
+      "horizon": 21,
+      "n_test": 200,
+      "nominal": 0.9,
+      "q": 2.0490773414378998,
+      "within_tolerance": false
+     }
+    ],
+    "var": [
+     {
+      "basel_zone": "green",
+      "cc_lr": 0.5259306632299854,
+      "cc_p": 0.7687685488132071,
+      "exceedances": 34,
+      "expected": 32.45000000000003,
+      "independence_lr": 0.44914517086436945,
+      "independence_p": 0.5027411788412277,
+      "kupiec_lr": 0.07678549236561594,
+      "kupiec_p": 0.7817018222336707,
+      "level": 0.95,
+      "n": 649,
+      "rate": 0.05238828967642527,
+      "status": "pass"
+     },
+     {
+      "basel_zone": "green",
+      "cc_lr": 1.1286645925668495,
+      "cc_p": 0.5687397696635925,
+      "exceedances": 9,
+      "expected": 6.4900000000000055,
+      "independence_lr": 0.253529509397751,
+      "independence_p": 0.6146007333721475,
+      "kupiec_lr": 0.8751350831690985,
+      "kupiec_p": 0.3495376121977537,
+      "level": 0.99,
+      "n": 649,
+      "rate": 0.01386748844375963,
+      "status": "pass"
+     }
+    ]
+   },
+   "calibration": {
+    "label": "model not calibrated",
+    "reasons": [
+     "CONFORMAL_H21_COVERAGE_OFF"
+    ],
+    "status": "not_calibrated"
+   },
+   "component_errors": {},
+   "config_fingerprint": "847845abeda1bcfb",
+   "costs": {
+    "breakeven_gross_return": 0.006,
+    "commission_bps_per_side": 15.0,
+    "roundtrip_bps": 60.0,
+    "sell_tax_bps": 10.0,
+    "slippage_bps_per_side": 10.0,
+    "tier": "A",
+    "verified": false
+   },
+   "data_quality": {
+    "details": {
+     "bad_ohlc_rows": 0,
+     "duplicate_dates": 0,
+     "stale_bdays": 0
+    },
+    "fail_reasons": [],
+    "flags": [],
+    "issues": [],
+    "last_day_lock": 0,
+    "n_lock_ceiling": 0,
+    "n_lock_floor": 0,
+    "n_rows": 900,
+    "score": 100.0,
+    "status": "PASS"
+   },
+   "disclaimer_key": "analysis.disclaimer.not_investment_advice",
+   "engine_version": "1.0.0",
+   "forecast": {
+    "arima_test": {
+     "beats_random_walk": false,
+     "dm_stat": 1.4104937666156023,
+     "n_eval": 250,
+     "order": [
+      3,
+      0,
+      0
+     ],
+     "p_value": 0.07982097803262836
+    },
+    "cone": {
+     "horizons": {
+      "10": {
+       "p5": 87862.15044441287,
+       "p50": 92341.88251713768,
+       "p95": 96616.34216906643
+      },
+      "21": {
+       "p5": 86209.37266395676,
+       "p50": 92179.21095934646,
+       "p95": 98488.59016034847
+      },
+      "5": {
+       "p5": 89230.52414916409,
+       "p50": 92314.69172638358,
+       "p95": 95337.86812383737
+      }
+     },
+     "method": "filtered_historical_simulation",
+     "path": {
+      "p5": [
+       90988.61032565757,
+       90348.61294138085,
+       89983.47258187695,
+       89628.64057939588,
+       89230.52414916409,
+       89047.17695739384,
+       88812.4561572403,
+       88561.64301859465,
+       88145.791578196,
+       87862.15044441287,
+       87786.93792429923,
+       87613.26089422975,
+       87420.65087712229,
+       87238.79664846667,
+       87075.26698517421,
+       86976.13204779451,
+       86803.47868357116,
+       86666.24576451171,
+       86329.54713902232,
+       86409.03651384028,
+       86209.37266395676
+      ],
+      "p50": [
+       92373.90628273229,
+       92326.57023473908,
+       92382.49322595465,
+       92350.85971936054,
+       92314.69172638358,
+       92336.63084626693,
+       92366.02203533024,
+       92378.95029978044,
+       92328.91823074271,
+       92341.88251713768,
+       92288.2927836967,
+       92336.66962349846,
+       92373.66160429547,
+       92335.3323181851,
+       92339.5666556411,
+       92268.1236433613,
+       92202.87409338789,
+       92186.68350294516,
+       92170.9636994228,
+       92133.33086224369,
+       92179.21095934646
+      ],
+      "p95": [
+       93597.47592235288,
+       94282.8259369703,
+       94719.84557268018,
+       95071.27942682386,
+       95337.86812383737,
+       95700.44470161463,
+       96008.44150645297,
+       96270.66628342577,
+       96570.32398123725,
+       96616.34216906643,
+       96935.23763980721,
+       97097.69865071333,
+       97159.35305415528,
+       97355.78695121552,
+       97661.33268799222,
+       97759.5602720155,
+       97980.36204010344,
+       98155.47296782934,
+       98161.64842709205,
+       98372.26450612492,
+       98488.59016034847
+      ]
+     }
+    },
+    "conformal": [
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8333528310151243,
+        0.9221362676743804
+       ],
+       "coverage": 0.885,
+       "horizon": 5,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 1.7439334128007837,
+       "within_tolerance": true
+      },
+      "horizon": 5,
+      "lower": 89048.88977171066,
+      "n_cal": 500,
+      "q": 1.7699283685988971,
+      "status": "ok",
+      "upper": 95669.8058992133
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.8163364812775159,
+        0.9097179772033067
+       ],
+       "coverage": 0.87,
+       "horizon": 10,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.001349688218101,
+       "within_tolerance": true
+      },
+      "horizon": 10,
+      "lower": 86959.52164278414,
+      "n_cal": 500,
+      "q": 2.0722864650209973,
+      "status": "ok",
+      "upper": 97968.45519684305
+     },
+     {
+      "alpha": 0.1,
+      "coverage_check": {
+       "ci": [
+        0.7828592983793289,
+        0.8843258796841297
+       ],
+       "coverage": 0.84,
+       "horizon": 21,
+       "n_test": 200,
+       "nominal": 0.9,
+       "q": 2.0490773414378998,
+       "within_tolerance": false
+      },
+      "horizon": 21,
+      "lower": 84293.76650107464,
+      "n_cal": 500,
+      "q": 2.15945547680031,
+      "status": "ok",
+      "upper": 101066.66665430581
+     }
+    ],
+    "drift_kind": "zero",
+    "last_close": 92300.0,
+    "price_limit_pct": 0.07
+   },
+   "liquidity": {
+    "adv20_vnd": 158448130966.68732,
+    "avg_volume20": 1734134.404853798,
+    "reasons": [],
+    "tier": "A",
+    "tradable": true,
+    "traded_days_20": 20
+   },
+   "market_regime": {
+    "label": "BEAR",
+    "ma20": 1088.076823957009,
+    "ma50": 1092.4420066523712,
+    "ret_1d": -0.004438309913996408,
+    "ret_20d": -0.04279465656078629,
+    "ret_5d": -0.01606391367990123
+   },
+   "probability": {
+    "by_horizon": [
+     {
+      "current_setup_known": true,
+      "horizon": 5,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": null,
+       "k": 5,
+       "n": 5,
+       "n_raw": 7,
+       "p": null,
+       "status": "insufficient_samples"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5415309607634299,
+        0.682707022593546
+       ],
+       "k": 110,
+       "n": 179,
+       "n_raw": 895,
+       "p": 0.6145251396648045
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 10,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": null,
+       "k": 4,
+       "n": 4,
+       "n_raw": 7,
+       "p": null,
+       "status": "insufficient_samples"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5254704677308789,
+        0.722263683500202
+       ],
+       "k": 56,
+       "n": 89,
+       "n_raw": 890,
+       "p": 0.6292134831460674
+      }
+     },
+     {
+      "current_setup_known": true,
+      "horizon": 21,
+      "kind": "empirical_frequency",
+      "note": "Tần suất thực nghiệm của setup tương tự trong lịch sử mã, không phải dự báo.",
+      "similar": {
+       "ci95": null,
+       "k": 4,
+       "n": 4,
+       "n_raw": 7,
+       "p": null,
+       "status": "insufficient_samples"
+      },
+      "unconditional": {
+       "ci95": [
+        0.5643279073180463,
+        0.8283297537395091
+       ],
+       "k": 30,
+       "n": 42,
+       "n_raw": 879,
+       "p": 0.7142857142857143
+      }
+     }
+    ],
+    "calibration": {
+     "brier": 0.2065975725274461,
+     "brier_skill": 0.1217209723159306,
+     "ece": 0.1113597255231587,
+     "n": 640,
+     "passes_gate": false,
+     "reliability": [
+      {
+       "freq": 0.359375,
+       "mean_pred": 0.28704046293148483,
+       "n": 64
+      },
+      {
+       "freq": 0.5238095238095238,
+       "mean_pred": 0.4816111901359264,
+       "n": 63
+      },
+      {
+       "freq": 0.5692307692307692,
+       "mean_pred": 0.5312255720247454,
+       "n": 65
+      },
+      {
+       "freq": 0.3125,
+       "mean_pred": 0.583880389261116,
+       "n": 64
+      },
+      {
+       "freq": 0.515625,
+       "mean_pred": 0.6453952157714425,
+       "n": 64
+      },
+      {
+       "freq": 0.859375,
+       "mean_pred": 0.7117415718974971,
+       "n": 64
+      },
+      {
+       "freq": 0.8125,
+       "mean_pred": 0.7568721268355947,
+       "n": 64
+      },
+      {
+       "freq": 0.8125,
+       "mean_pred": 0.7810176287649132,
+       "n": 64
+      },
+      {
+       "freq": 0.96875,
+       "mean_pred": 0.7935901932301109,
+       "n": 64
+      },
+      {
+       "freq": 0.65625,
+       "mean_pred": 0.8063206207363138,
+       "n": 64
+      }
+     ],
+     "reliability_slope": 1.0067570965789683,
+     "slope_in_range": true,
+     "status": "ok"
+    }
+   },
+   "regime": {
+    "bic_by_k": {
+     "2": 3387.542842842877,
+     "3": 3130.005039461792
+    },
+    "constraints_ok": true,
+    "current_state": "BULL",
+    "fallback": false,
+    "filtered_probabilities": {
+     "BEAR": 5.180958793593743e-07,
+     "BULL": 0.9999994819041206
+    },
+    "fit_end_index": 876,
+    "forward_vol_test": {
+     "by_state": {
+      "BULL": {
+       "mean_forward_vol": 0.007934681377551475,
+       "n": 25
+      }
+     },
+     "horizon": 5,
+     "kruskal_p": null,
+     "significant": false,
+     "status": "insufficient_oos"
+    },
+    "hungarian_aligned": [
+     true,
+     false
+    ],
+    "k": 2,
+    "k_changed": true,
+    "low_confidence": false,
+    "n_obs": 890,
+    "n_refits": 3,
+    "oos_loglik_per_obs": -1.4731244131703283,
+    "probability_kind": "filtered",
+    "recent_labels": [
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BEAR",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL",
+     "BULL"
+    ],
+    "refit_ends": [
+     750,
+     813,
+     876
+    ],
+    "state_stats": [
+     {
+      "expected_duration_days": 235.38859576617995,
+      "label": "BEAR",
+      "mean_ln_rv": -3.9896301145489192,
+      "mean_return": -0.00017373168325930644,
+      "occupancy": 0.5481632827555448,
+      "return_std": 0.01928921118365595
+     },
+     {
+      "expected_duration_days": 196.59718842588933,
+      "label": "BULL",
+      "mean_ln_rv": -4.881010850734797,
+      "mean_return": 0.0024779824301960863,
+      "occupancy": 0.45183671724445446,
+      "return_std": 0.00762880827317322
+     }
+    ],
+    "status": "ok",
+    "transition_matrix": [
+     [
+      0.9957517058260829,
+      0.0042482941739172015
+     ],
+     [
+      0.005086542732410185,
+      0.9949134572675897
+     ]
+    ]
+   },
+   "risk_plan": {
+    "account_size_vnd": 500000000.0,
+    "atr": 1266.4316342342859,
+    "atr_pct": 0.013720819439158026,
+    "board_lot": 100,
+    "ceiling_price": 98700.0,
+    "entry": 92300.0,
+    "exit_days": 1,
+    "exit_days_without_adv_cap": 1,
+    "flags": [],
+    "floor_price": 85900.0,
+    "reward_risk": 1.4230769230769231,
+    "settlement": "T+2",
+    "sizing": {
+     "binding_cap": "position",
+     "risk_amount_vnd": 2523040.0,
+     "risk_per_share": 3153.8,
+     "shares": 800,
+     "shares_by_cap": {
+      "adv": 86706.7202426899,
+      "position": 812.5677139761647,
+      "risk": 3170.778108947936
+     },
+     "shares_without_adv_cap": 800,
+     "value_vnd": 73840000.0
+    },
+    "stop": 89700.0,
+    "target": 96000.0
+   },
+   "schema_version": 1,
+   "scoring": {
+    "factors": {
+     "cmf": 0.09924891526787558,
+     "data_quality": 1.0,
+     "hmm_regime": 0.9999994819041206,
+     "liquidity": 1.0,
+     "momentum": 1.961885146063928,
+     "relative_strength": 0.19333363948130877,
+     "trend_quality": 0.8976827548189533,
+     "vol_calm": 0.5152317880794701
+    },
+    "factors_unit": {
+     "cmf": 0.5992489152678756,
+     "data_quality": 1.0,
+     "hmm_regime": 0.9999994819041206,
+     "liquidity": 1.0,
+     "momentum": 0.8269808576773213,
+     "relative_strength": 0.8222227324688479,
+     "trend_quality": 0.9488413774094766,
+     "vol_calm": 0.5152317880794701
+    },
+    "metric_percentiles": {
+     "cmf": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 55.224867724867735,
+      "value": 0.09924891526787558,
+      "window_days": 756
+     },
+     "momentum": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 67.65873015873017,
+      "value": 1.961885146063928,
+      "window_days": 756
+     },
+     "relative_strength": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 74.8015873015873,
+      "value": 0.19333363948130877,
+      "window_days": 756
+     },
+     "rv20": {
+      "band": "mid",
+      "n": 756,
+      "percentile": 48.478835978835974,
+      "value": 0.009656957672102576,
+      "window_days": 756
+     },
+     "trend_quality": {
+      "band": "high",
+      "n": 756,
+      "percentile": 81.54761904761905,
+      "value": 0.8976827548189533,
+      "window_days": 756
+     }
+    },
+    "percentile_basis": "technical_core_score",
+    "percentile_vs_own_history": 66.86507936507937,
+    "percentile_window_days": 756,
+    "raw_score": 86.74020511201603,
+    "regime": "BEAR",
+    "regime_multiplier": 0.85,
+    "score": 73.72917434521362,
+    "score_kind": "descriptive",
+    "score_note": "Điểm mô tả, chưa qua kiểm định dự báo; không phải điểm lợi suất kỳ vọng.",
+    "validation": {
+     "brier_skill": null,
+     "ece": null,
+     "fold_ics": [
+      -0.5868855606758833,
+      0.09975038402457759,
+      -0.4672139016897081,
+      0.26560099846390167,
+      0.10099846390168972,
+      -0.2763056835637481,
+      -0.02630568356374808,
+      0.15240975422427036,
+      -0.7884984639016899,
+      0.1910042242703533,
+      -0.5208333333333334,
+      0.12072772657450077,
+      -0.2330069124423963
+     ],
+     "horizon": 10,
+     "mean_ic": 0.25265472580422854,
+     "n": 830,
+     "n_folds": 13,
+     "nw_t": 2.907541940900157,
+     "passed": false,
+     "positive_fold_share": 0.46153846153846156,
+     "reasons": [
+      "UNSTABLE_ACROSS_FOLDS"
+     ],
+     "reliability_slope": null
+    },
+    "validation_basis": "technical_core_score",
+    "weights": {
+     "cmf": 0.1,
+     "data_quality": 0.15,
+     "hmm_regime": 0.1,
+     "liquidity": 0.15,
+     "momentum": 0.14,
+     "relative_strength": 0.12,
+     "trend_quality": 0.16,
+     "vol_calm": 0.08
+    }
+   },
+   "status": "OK",
+   "structure": {
+    "cmf20": 0.09924891526787558,
+    "efficiency_ratio": 0.03542544485413315,
+    "hurst": 0.46688883196261016,
+    "hurst_regime": "RANDOM_WALK",
+    "support_resistance": {
+     "levels": [
+      {
+       "price": 74923.12659762622,
+       "touches": 2
+      },
+      {
+       "price": 77022.72466277675,
+       "touches": 3
+      },
+      {
+       "price": 78183.38882103797,
+       "touches": 2
+      },
+      {
+       "price": 79366.06296605628,
+       "touches": 2
+      },
+      {
+       "price": 81508.7025582587,
+       "touches": 1
+      },
+      {
+       "price": 82921.52929201044,
+       "touches": 1
+      },
+      {
+       "price": 85674.48782072536,
+       "touches": 2
+      },
+      {
+       "price": 87041.44564007387,
+       "touches": 2
+      },
+      {
+       "price": 89244.30637012975,
+       "touches": 2
+      },
+      {
+       "price": 90230.55578978531,
+       "touches": 1
+      },
+      {
+       "price": 92954.78102801263,
+       "touches": 3
+      }
+     ],
+     "lookback": 120,
+     "resistance": {
+      "price": 92954.78102801263,
+      "touches": 3
+     },
+     "support": {
+      "price": 90230.55578978531,
+      "touches": 1
+     }
+    },
+    "trend_quality": 0.8976827548189533
+   },
+   "symbol": "VCB",
+   "volatility": {
+    "fallback_events": [
+     "t=250:UNSTABLE_OR_NOT_CONVERGED",
+     "t=292:UNSTABLE_OR_NOT_CONVERGED",
+     "t=439:UNSTABLE_OR_NOT_CONVERGED",
+     "t=460:UNSTABLE_OR_NOT_CONVERGED"
+    ],
+    "model": {
+     "alpha": 0.04809418408877116,
+     "beta": 0.9434980636286423,
+     "fallback_reason": null,
+     "gamma": 0.008817398994261046,
+     "kind": "gjr_garch_t",
+     "mu": 0.0019915588528693663,
+     "nu": 29.360654509112262,
+     "omega": 5.813895415648419e-07,
+     "persistence": 0.996000947214544
+    },
+    "n_fallback_ewma": 4,
+    "n_lock_days_excluded_from_fit": 0,
+    "n_oos": 649,
+    "n_refits": 31,
+    "next_day_sigma": 0.009032420250079824,
+    "next_day_sigma_annualized": 0.14338522631241032,
+    "sigma_percentile_vs_oos_history": 50.53929121725732,
+    "std_resid_excess_kurtosis": 0.5120805251739671,
+    "std_resid_skew": -0.10660407533774045,
+    "warning": "Biên độ ngày kiểm duyệt lợi suất; biến động có thể bị đánh giá thấp gần trần/sàn."
+   }
+  }
+ }
+}
