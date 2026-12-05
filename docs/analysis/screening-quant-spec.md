@@ -1,0 +1,61 @@
+# Đặc tả kỹ thuật Quant Screening toàn sàn
+
+## Mục tiêu
+
+Screening xếp hạng cổ phiếu HOSE, HNX và UPCoM theo cơ hội và rủi ro. Board có tối đa năm mã mỗi nhóm cùng mốc dữ liệu, lý do chọn và thao tác mở Quant. Đơn vị nghiên cứu là một mã tại một mốc ra quyết định. Hiệu quả được đo trên quyết định có thể thực thi sau phí và rủi ro.
+
+Screening sở hữu pipeline, lịch, adapter, kho đánh giá và phiên bản mô hình. Web chuyển symbol qua đường dẫn Analysis hiện hành khi người dùng bấm mã. Analysis lấy dữ liệu riêng, xác thực quota qua Identity và tạo báo cáo bằng engine riêng. Các kết nối nguồn được cấp trong từng container. Quyền dùng chung một key vnstock cần được xác minh trên hai SDK home độc lập.
+
+## Dữ liệu và mốc quyết định
+
+Mỗi lần quan sát mang định danh mã ổn định, sàn, thời điểm hiệu lực, thời điểm thông tin khả dụng, nguồn, phiên bản và đơn vị. Mỗi lượt có scheduled cutoff, watermark dữ liệu và thời điểm công bố. Dùng lịch thực tế từng sàn gồm nghỉ lễ, các giai đoạn khớp lệnh và đóng cửa bất thường.
+
+| Cutoff giờ Việt Nam | Thông tin đủ điều kiện | Khớp mô phỏng sớm nhất |
+| --- | --- | --- |
+| 09:00 | Phiên hoàn tất trước đó và thông tin đã công bố trước cutoff | Sau khi board được công bố và qua độ trễ phản ứng |
+| 12:00 | Dữ liệu buổi sáng đã sẵn sàng trước cutoff | Sau khi phiên chiều mở lại và board được công bố |
+| 16:00 | Dữ liệu cuối ngày hoàn tất đã sẵn sàng trước cutoff | Cơ hội giao dịch hợp lệ ở phiên sau |
+
+Universe được dựng theo thời điểm, gồm các mã chuyển sàn và hủy niêm yết trong lịch sử. Kiểm tra OHLCV, dữ liệu trùng, giá và khối lượng, đồng tiền và đơn vị, sự kiện quyền, chênh thời gian giữa mã và benchmark. Phân biệt không có giao dịch, tạm ngừng và thiếu nguồn. Tín hiệu giá dùng dữ liệu điều chỉnh đúng vintage. Định giá khớp dùng giá giao dịch thực và tham chiếu theo sàn. Thanh khoản dùng giá trị khớp thực nếu khả dụng. Spike khối lượng tại 12:00 dùng cửa sổ phiên sáng tương đương.
+
+Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ nhớ. Metadata lineage, thống kê tổng hợp và điểm đã công bố được lưu theo phạm vi ADR. Digest manifest chỉ giúp xác minh input khi có thể tải lại đúng vintage. Nguồn chỉ cấp lịch sử mới nhất được dùng cho khảo sát tái dựng, với trạng thái riêng so với backtest đúng vintage.
+
+## Mô hình và quy tắc chọn
+
+Ký hiệu F(t) là thông tin khả dụng tại cutoff, X(i,t) là vector factor. Mỗi họ factor có định nghĩa, đơn vị, độ phủ, kiểm soát thiếu và giả thuyết kinh tế. Bắt đầu với sức mạnh tương đối, reversal, biến động, liquidity và bối cảnh thị trường. Factor doanh nghiệp và vi cấu trúc có cổng riêng theo độ phủ và thời điểm công bố.
+
+Ví dụ sức mạnh tương đối là **RS(20) = return(20) − beta × benchmark_return(20)**. Beta được tính trên dữ liệu quá khứ. Dự báo kỳ chính 10 phiên tính từ lần mua khả thi, kỳ 5 và 20 để kiểm độ nhạy. Dùng nhãn lợi suất ròng sau phí, thuế, trượt giá và impact khi có mô hình chi phí được duyệt. Timestamp khả dụng của nhãn phải muộn hơn thời điểm tạo tín hiệu và đến trước hoặc đúng cutoff huấn luyện. Tình huống kẹt bán giữ nguyên vị thế trong sổ mô phỏng và định giá lại theo chính sách đã khóa.
+
+Mô hình khởi điểm là ridge với intercept độc lập khỏi hệ số phạt. Fit scaling và hệ số bằng tập train. Tập hiệu chuẩn theo sau train dùng để ước lượng phân vị từ phần dư. Gradient-boosted trees là ứng viên so sánh sau khi có benchmark ngoài mẫu. Mô hình xác suất khớp cần dữ liệu thực thi phù hợp. Với dữ liệu OHLCV, dùng các kịch bản khớp bảo thủ.
+
+Gọi F là biến nhị phân khớp lệnh, R là lợi suất ròng khi khớp và Rc là lợi suất tiền mặt. Kết quả chính sách là **X = F × R + (1 − F) × Rc**. Nhóm Tốt yêu cầu kỳ vọng ròng khi khớp dương, khả năng mua và rủi ro trong giới hạn. Xếp theo lợi ích ròng điều chỉnh khả năng khớp và tổn thất đuôi. So chính sách xếp lợi suất tuyệt đối với chính sách xếp lợi suất vượt chuẩn đã co ước lượng khi dữ liệu theo ngành mỏng. Giữ tối đa năm mã sau giới hạn tập trung đã đăng ký.
+
+Nhóm Tránh đánh giá vị thế đang nắm giữ. Đo phần lỗ kỳ vọng vượt ngưỡng, và xác suất chưa thoát được sau một cửa sổ hợp lệ. Chỉ gộp hai thành phần khi cách quy đổi chi phí còn thiếu vào đơn vị lợi suất được chốt. So giá trị cảnh báo với đối chứng rủi ro và nhóm cuối của chính sách chọn Tốt. Mã thiếu dữ liệu nhận mã lý do và trạng thái chưa đánh giá. Hai nhóm tối đa năm mã, mỗi mã xuất hiện một lần. Một lượt đủ dữ liệu nhưng ít tín hiệu có thể công bố ít hơn năm mã mỗi bên.
+
+## Walk-forward và mô phỏng thực thi
+
+- Các fold theo ngày giao dịch và giữ ba slot cùng ngày trong một fold. Fit trên phần quá khứ. Purge nhãn chồng lấn theo horizon. Hiệu chuẩn trên phần dữ liệu sau train và trước kỳ dự báo. Holdout cuối được khóa trước khi so mô hình.
+- Đối chứng gồm tiền mặt, danh mục đồng trọng số khả giao dịch, momentum đơn giản và hồi quy điều chuẩn. Ablation dùng tập overlap và đo lại toàn bộ universe phục vụ để phát hiện tác động của dữ liệu thiếu. Mỗi lần thử ghi giả thuyết, horizon, chi phí, tiêu chí chấp nhận, phiên bản và seed nếu có.
+- Đo rank IC, sai số dự báo, độ bao phủ phân vị và hiệu chuẩn trên toàn universe lẫn top được chọn. Đo utility ròng, drawdown, turnover, concentration, khả năng khớp và tỷ lệ abstain. So baseline trên cùng ngày, cơ hội, giả định vốn và thực thi. Dùng khoảng tin cậy paired theo khối ngày và kiểm soát thử nhiều mô hình. Ngưỡng hiệu quả kinh tế tối thiểu và chi phí stress được đăng ký trước.
+- Sổ mô phỏng dùng chung tiền và vị thế cho các lượt 09:00, 12:00 và 16:00. Khớp từ thời điểm công bố cộng độ trễ. Tính lô, bước giá, trần sàn, sức mua, settlement, partial fill và no-fill. Lệnh trùng chỉ được tính trên phần chênh vị thế còn cần giao dịch. Board là danh sách theo dõi. Sổ là công cụ kiểm định chính sách.
+- Lát cắt nghiên cứu nhận feature, outcome và sự kiện khớp từ dữ liệu trong bộ nhớ. Fixture tổng hợp kiểm tính tất định, cách ly thời gian, giới hạn hai nhóm và tính nhất quán dòng tiền. Kiểm định alpha và kiểm định chất lượng fill yêu cầu dữ liệu lịch sử phù hợp.
+
+## Công bố và nghiệm thu
+
+Một codebase Screening cho nghiên cứu, worker quét và API đọc. Tính forecast và ranking bằng cùng code thuần. Phiên bản gắn với schema factor, model, hiệu chuẩn, quy tắc chi phí và chọn mã. Promotion sau walk-forward, đánh giá holdout và shadow có đủ nhãn đã đáo hạn. Một lần retry giữ nguyên định danh lượt, cutoff và phiên bản.
+
+Khi tích hợp live, kết quả, membership và con trỏ board cập nhật trong cùng giao dịch có fencing token. Con trỏ chỉ tiến theo thứ tự cutoff. Slot thiếu độ phủ giữ board hợp lệ gần nhất cùng timestamp và trạng thái. Smoke, backtest và shadow không cập nhật con trỏ public. Thay đổi API board cần PR hợp đồng riêng được duyệt trước khi tích hợp.
+
+| Gate | Điều kiện nghiệm thu |
+| --- | --- |
+| Nguồn | Hai adapter độc lập được cấp quyền hợp lệ. Có quota còn dư khi quét và Analysis chạy đồng thời. Kiểm chứng PIT và độ phủ mỗi sàn, riêng cho từng slot. |
+| Dự báo | Hiệu chuẩn và sai số ngoài mẫu đạt tiêu chí đăng ký trước. Mẫu thiếu và trường hợp chưa đủ số sự kiện có trạng thái rõ. |
+| Chính sách | Cận dưới khoảng tin cậy của hiệu quả tăng thêm sau chi phí vượt ngưỡng đã khóa. Nhóm Tránh cải thiện giá trị cảnh báo so với đối chứng. Có đo stress chi phí và lệnh mắc kẹt. |
+| Vận hành | Qua replay, retry, duplicate trigger, worker hết lease, dữ liệu đến muộn và rollback. Qua đường domain, proxy, xác thực và mở Analysis bằng mã đã chọn. |
+
+## Tài liệu nghiên cứu
+
+- Dự báo cross-sectional và kiểm thử mô hình. [Gu–Kelly–Xiu](https://academic.oup.com/rfs/article/33/5/2223/5758276) · [Jane Street Real-Time Market Data Forecasting](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/abstract/abstract)
+- Kiểm soát factor dư thừa và thử nghiệm nhiều giả thuyết. [Feng–Giglio–Xiu](https://doi.org/10.1111/jofi.12883) · [Harvey–Liu](https://arxiv.org/abs/2006.04269)
+- Tính chi phí và xây danh mục qua nhiều mốc. [AQR Trading Costs](https://www.aqr.com/insights/research/working-paper/trading-costs) · [Boyd và cộng sự](https://arxiv.org/abs/1705.00109) · [Citadel Equity Quantitative Research](https://www.citadel.com/careers/career-perspectives/inside-eqr-alpha-research/)
+- Điều kiện dữ liệu và kiểm thử hệ thống. [Kết nối Vnstock](https://www.vnstocks.com/docs/vnstock/v6/cai-dat) · [Jane Street Engineering](https://blog.janestreet.com/getting-from-tested-to-battle-tested/)
