@@ -1,6 +1,0 @@
-.band { display: grid; gap: 4px; margin-top: 4px; }
-.bandTrack { position: relative; height: 6px; background: var(--raised); }
-.bandTrack > i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--info) 30%, transparent); border: 1px solid var(--info); box-sizing: border-box; }
-.bandTrack > b { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; }
-.bandScale { display: flex; justify-content: space-between; font: 400 11px var(--font-sans); color: var(--muted); }
-.cell { display: grid; grid-template-columns: 64px auto; gap: 8px; align-items: center; justify-content: end; }

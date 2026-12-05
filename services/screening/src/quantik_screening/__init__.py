@@ -1,1 +1,0 @@
-"""Quantik screening engine."""
