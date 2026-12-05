@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowUpRight, Ban, FlaskConical, Layers, RefreshCw, ShieldAlert, TrendingUp, ListOrdered } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api/client";
 import { formatDate, formatDateTime } from "@/lib/api/format";
 import type { BoardRow, ScreeningBoard, SlotFilter } from "@/lib/api/types";
@@ -13,6 +13,7 @@ import { ModelDisclaimer } from "../model-disclaimer";
 import { Arrow, Badge, Card, Collapsible, Meter, Notice, Segmented, StatCard, TableWrap, Tip, bandTone, kit } from "../kit/kit";
 import styles from "../screener.module.css";
 import { StockDetail } from "./stock-detail";
+import { getShown, saveAnchor, setShown, slotFromUrl, slotToUrl, takeAnchor } from "./view-state";
 import { assessmentTone, formatNumber, formatPrice, formatVndCompact, price, tierTone, volume } from "./format";
 
 const slotButtons: { value: SlotFilter; label: string }[] = [{ value: "ALL", label: "Mới nhất" }, { value: "AM", label: "Ca sáng" }, { value: "PM", label: "Ca chiều" }];
@@ -28,7 +29,7 @@ function Heat({ value, tone }: { value: number | null | undefined; tone: "positi
   return <span className={styles.heat} data-tone={tone} style={{ ["--v" as string]: value ?? 0 }}>{value == null ? "—" : `${formatNumber(value, 0)}%`}</span>;
 }
 function ScreeningExperience() {
-  const [slot, setSlot] = useState<SlotFilter>("ALL");
+  const [slot, setSlot] = useState<SlotFilter>(slotFromUrl);
   const [version, setVersion] = useState(0);
   const [board, setBoard] = useState<ScreeningBoard>();
   const [error, setError] = useState<Error>(), [loading, setLoading] = useState(true);
@@ -60,10 +61,27 @@ function ScreeningExperience() {
   const notReady = error instanceof ApiError && (error.status === 404 || error.code.includes("NOT_READY"));
   const run = board?.run;
   const stale = !!run && !!run.data_session && run.data_session < run.session;
+  // Quay lại từ trang khác (Back): đưa dòng đã bấm về đúng vị trí trên màn hình sau khi bảng đã render.
+  useLayoutEffect(() => {
+    if (!board) return;
+    const anchor = takeAnchor();
+    if (!anchor) return;
+    const restore = () => {
+      const row = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(`${anchor.group}:${anchor.symbol}`)}"]`);
+      if (!row) return;
+      const scroller = row.closest<HTMLElement>("[role=\"region\"]");
+      if (scroller) { scroller.scrollLeft = anchor.scrollLeft; scroller.scrollTop = anchor.scrollTop; }
+      window.scrollTo({ top: row.getBoundingClientRect().top + window.scrollY - anchor.top, behavior: "instant" });
+    };
+    restore();
+    // Router có thể đặt lại vị trí cuộn sau lần render đầu: áp lại ở khung hình kế tiếp.
+    const id = requestAnimationFrame(() => requestAnimationFrame(restore));
+    return () => cancelAnimationFrame(id);
+  }, [board]);
   const open = useCallback((row: BoardRow) => board && setSelected({ runId: board.run.run_id, symbol: row.symbol }), [board]);
   return <div className={styles.board} tabIndex={-1} aria-label="Kết quả quét toàn sàn">
     <div className={styles.toolbar}>
-      <Segmented label="Chọn ca quét" options={slotButtons} value={slot} onChange={v => { shown.current = undefined; setSlot(v); }}/>
+      <Segmented label="Chọn ca quét" options={slotButtons} value={slot} onChange={v => { shown.current = undefined; slotToUrl(v); setSlot(v); }}/>
       <button className={kit.btn} onClick={() => { shown.current = undefined; setVersion(v => v + 1); }} disabled={loading}><RefreshCw size={16}/>{loading ? "Đang cập nhật…" : "Kiểm tra bản mới"}</button>
     </div>
     {quotaOut && !board && <Card tone="warn"><div className={styles.empty} role="status"><h2>Đã dùng hết lượt xem quét hôm nay</h2><p>Hạn mức đặt lại lúc 00:00 giờ Việt Nam. Nâng gói để có thêm lượt xem.</p><Link className={kit.btnPrimary} href="/plans">Xem các gói phân tích</Link></div></Card>}
@@ -86,8 +104,8 @@ function ScreeningExperience() {
         <p className={styles.meta}>Điểm tổng hợp so chéo toàn sàn, chỉ dùng các yếu tố có bằng chứng ngoài mẫu. Dấu (+) nghĩa là càng cao càng tốt, (−) nghĩa là càng thấp càng tốt.</p>
         <div className={styles.chips}>{Object.entries(run.composite_factors).map(([name, sign]) => <Badge key={name} tone={(sign ?? 0) > 0 ? "positive" : "info"}>{factorNames[name] ?? name} ({(sign ?? 0) > 0 ? "+" : "−"})</Badge>)}</div>
       </Collapsible>
-      <BoardTable tone="positive" icon={TrendingUp} title="Xếp hạng cao nhất" description="Thứ tự theo điểm tổng hợp so chéo toàn sàn. Thứ hạng cao không phải cam kết tăng giá." rows={board.groups.OVERALL} loading={loading} onSelect={open} session={run.session} runTier={run.composite_tier}/>
-      <BoardTable tone="negative" icon={ShieldAlert} title="Cần thận trọng" description="Mã có điểm nhóm phân phối cao nhất: dấu hiệu áp lực bán, không phải danh sách mã kém chất lượng nhất." rows={board.groups.DISTRIBUTION} loading={loading} onSelect={open} session={run.session} runTier={run.composite_tier}/>
+      <BoardTable tone="positive" icon={TrendingUp} title="Xếp hạng cao nhất" description="Thứ tự theo điểm tổng hợp so chéo toàn sàn. Thứ hạng cao không phải cam kết tăng giá." group="OVERALL" runId={run.run_id} rows={board.groups.OVERALL} loading={loading} onSelect={open} session={run.session} runTier={run.composite_tier}/>
+      <BoardTable tone="negative" icon={ShieldAlert} title="Cần thận trọng" description="Mã có điểm nhóm phân phối cao nhất: dấu hiệu áp lực bán, không phải danh sách mã kém chất lượng nhất." group="DISTRIBUTION" runId={run.run_id} rows={board.groups.DISTRIBUTION} loading={loading} onSelect={open} session={run.session} runTier={run.composite_tier}/>
       {board.excluded.length > 0 && <Collapsible title={`${board.excluded.length} mã bị loại hoặc chưa đủ điều kiện xếp hạng`}>
         {Object.keys(run.rejection_summary).length > 0 && <div className={styles.chips}>{Object.entries(run.rejection_summary).map(([k, v]) => <Badge key={k} tone="neutral">{rejectionLabels[k] ?? k}: {v}</Badge>)}</div>}
         <TableWrap label="Mã bị loại"><table className={kit.table}><thead><tr><th>Mã</th><th>Sàn</th><th className={kit.table}>Ngành</th><th style={{ textAlign: "left" }}>Lý do loại</th></tr></thead><tbody>{board.excluded.map(row => <tr key={row.symbol}><td className="mono">{row.symbol}</td><td style={{ textAlign: "left" }}>{row.exchange}</td><td style={{ textAlign: "left" }}>{row.sector ?? "—"}</td><td style={{ textAlign: "left" }}>{row.rejection_reasons.map(r => rejectionLabels[r] ?? r).join(" · ") || "—"}</td></tr>)}</tbody></table></TableWrap>
@@ -97,8 +115,13 @@ function ScreeningExperience() {
     {selected && <StockDetail key={`${selected.runId}:${selected.symbol}`} runId={selected.runId} symbol={selected.symbol} session={board?.run.session} onClose={() => setSelected(undefined)}/>}
   </div>;
 }
-function BoardTable({ tone, icon, title, description, rows, loading, onSelect, session, runTier }: { tone: "positive" | "negative"; icon: typeof TrendingUp; title: string; description: string; rows: BoardRow[]; loading: boolean; onSelect: (row: BoardRow) => void; session: string; runTier: string }) {
-  const [shownCount, setShownCount] = useState(PAGE);
+function BoardTable({ group, runId, tone, icon, title, description, rows, loading, onSelect, session, runTier }: { group: string; runId: string; tone: "positive" | "negative"; icon: typeof TrendingUp; title: string; description: string; rows: BoardRow[]; loading: boolean; onSelect: (row: BoardRow) => void; session: string; runTier: string }) {
+  const [shownCount, setShownCount] = useState(() => getShown(runId, group, PAGE));
+  const remember = (e: React.MouseEvent<HTMLElement>, symbol: string) => {
+    const row = e.currentTarget.closest("tr");
+    const scroller = e.currentTarget.closest<HTMLElement>("[role=\"region\"]");
+    if (row) saveAnchor({ group, symbol, top: row.getBoundingClientRect().top, scrollLeft: scroller?.scrollLeft ?? 0, scrollTop: scroller?.scrollTop ?? 0 });
+  };
   const visible = rows.slice(0, shownCount);
   return <Card tone={tone} icon={icon} title={title} action={<Badge tone={tone}>{rows.length} mã</Badge>}>
     <p className={styles.meta}>{description}</p>
@@ -109,8 +132,8 @@ function BoardTable({ tone, icon, title, description, rows, loading, onSelect, s
           <th scope="col" className={kit.stickyCol}>Mã</th><th scope="col">Điểm tiêu chí</th><th scope="col">Tổng hợp (z)</th><th scope="col" className={kit.table}>Đánh giá</th><th scope="col">Nhãn</th>
           <th scope="col">{groupLabels.strong}</th><th scope="col">{groupLabels.accumulation}</th><th scope="col">{groupLabels.distribution}</th><th scope="col">Giá (₫)</th><th scope="col">% 1 phiên</th><th scope="col">GTGD 20 phiên</th>
         </tr></thead>
-        <tbody>{visible.map(row => { const p = price(row), v = volume(row); return <tr key={row.symbol}>
-          <th scope="row" className={kit.stickyCol}><div className={styles.sym}><span className={styles.rank}>{String(row.rank).padStart(2, "0")}</span><div><button className={styles.symBtn} onClick={() => onSelect(row)}>{row.symbol}</button><span className={styles.sub}>{row.exchange}{row.sector ? ` · ${row.sector}` : ""}</span></div><Link className={styles.go} href={`/analysis?symbol=${encodeURIComponent(row.symbol)}&target_session=${encodeURIComponent(session)}`} aria-label={`Phân tích Quant ${row.symbol}`} title="Phân tích Quant chi tiết"><ArrowUpRight size={15}/></Link></div></th>
+        <tbody>{visible.map(row => { const p = price(row), v = volume(row); return <tr key={row.symbol} data-row={`${group}:${row.symbol}`}>
+          <th scope="row" className={kit.stickyCol}><div className={styles.sym}><span className={styles.rank}>{String(row.rank).padStart(2, "0")}</span><div><button className={styles.symBtn} onClick={() => onSelect(row)}>{row.symbol}</button><span className={styles.sub}>{row.exchange}{row.sector ? ` · ${row.sector}` : ""}</span></div><Link className={styles.go} href={`/analysis?symbol=${encodeURIComponent(row.symbol)}&target_session=${encodeURIComponent(session)}`} onClick={e => remember(e, row.symbol)} aria-label={`Phân tích Quant ${row.symbol}`} title="Phân tích Quant chi tiết"><ArrowUpRight size={15}/></Link></div></th>
           <td><div className={styles.scoreCell}><Meter size="sm" value={row.overall_score}/><span className="mono" style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>{formatNumber(row.overall_score, 1)}</span></div></td>
           <td style={{ fontFamily: "var(--font-mono)" }}>{formatNumber(row.composite, 2)}</td>
           <td style={{ textAlign: "left" }}>{row.assessment ? <Badge tone={assessmentTone[row.assessment] ?? "neutral"}>{assessmentAll[row.assessment] ?? row.assessment}</Badge> : "—"}{row.tier !== runTier && <> <TierBadge tier={row.tier}/></>}</td>
@@ -121,6 +144,6 @@ function BoardTable({ tone, icon, title, description, rows, loading, onSelect, s
       </table>
       {!rows.length && <p role="status" className={styles.empty}>Chưa có mã phù hợp trong nhóm này.</p>}
     </div></TableWrap></div>
-    {rows.length > shownCount && <button className={`${kit.btn} ${styles.more}`} onClick={() => setShownCount(c => c + PAGE * 4)}>Hiện thêm ({rows.length - shownCount} mã)</button>}
+    {rows.length > shownCount && <button className={`${kit.btn} ${styles.more}`} onClick={() => setShownCount(c => { const n = c + PAGE * 4; setShown(runId, group, n); return n; })}>Hiện thêm ({rows.length - shownCount} mã)</button>}
   </Card>;
 }
