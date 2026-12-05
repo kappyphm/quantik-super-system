@@ -32,7 +32,7 @@
 .cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
 .cardTitle { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 12px/1.4 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .cardTitle svg { color: var(--muted); flex-shrink: 0; }
-.cardBody { padding: 16px; display: grid; gap: 16px; min-width: 0; }
+.cardBody { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 
 /* StatCard */
 .stat { display: grid; gap: 4px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; min-width: 0; align-content: start; }
