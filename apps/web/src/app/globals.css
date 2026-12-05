@@ -1,26 +1,129 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Base resets, design tokens and third-party typography only. UI uses Tailwind utilities. */
+
+
+@theme {
+  --color-background: #080d0b;
+  --color-surface: #0d1913;
+  --color-accent: #ff914d;
+  --color-positive: #67d6a5;
+  --color-negative: #f08088;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Marketing (home) tokens. Contrast checked against --color-page (AA for body text). */
+  --color-page: #080e0b;
+  --color-panel: #101a14;
+  --color-panel-raised: #152319;
+  --color-line: #263b2e;
+  --color-line-strong: #35503b;
+  --color-ink: #f0f2e9;
+  --color-ink-muted: #b4c3b6;
+  --color-ink-subtle: #93a897;
+  --color-brand: #ff914d;
+  --color-brand-hover: #ffa76e;
+  --color-brand-ink: #10170f;
+  --color-signal: #79dba4;
+  --color-caution: #e3c16c;
+
+  /* Type scale: nothing below 12px on marketing pages. */
+  --text-eyebrow: 12px;
+  --text-eyebrow--line-height: 1.5;
+  --text-eyebrow--letter-spacing: 0.12em;
+  --text-display: clamp(40px, 5.2vw, 68px);
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.035em;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base{
+.term-popover,
+.legacy-term-content {
+  --term-panel: #0d1913;
+  --term-text: #edf4ef;
+  --term-dim: #a6b9ad;
+  --term-accent: #ff914d;
+}
+.term-popover[data-theme="light"],
+.legacy-term-content[data-theme="light"] { --term-panel: #fff; --term-text: #18292f; --term-dim: #526b74; --term-accent: #b94b0a;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: #080e0b;
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  touch-action: manipulation;
+}
+a {
+  touch-action: manipulation;
+}
+input {
+  touch-action: manipulation;
+}
+select {
+  touch-action: manipulation;
+}
+summary {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.terminal {
+  --background: #080d0b;
+  --surface: #0d1913;
+  --raised: #17271f;
+  --border: #294337;
+  --text: #edf4ef;
+  --muted: #a6b9ad;
+  --accent: #ff914d;
+  --accent-soft: #ff914d12;
+  --positive: #67d6a5;
+  --negative: #f08088;
+  --neutral: #e3c16c;
+}
+.terminal[data-theme="light"] {
+  --background: #f2f5f6;
+  --surface: #ffffff;
+  --raised: #edf4ef;
+  --border: #d7e0e3;
+  --text: #18292f;
+  --muted: #526b74;
+  --accent: #b94b0a;
+  --accent-soft: #fff3e9;
+  --positive: #167554;
+  --negative: #ba354b;
+  --neutral: #896307;
+}
+.info-dialog {
+  --border: #34484f;
+  --muted: #a6b9ad;
+  --text: #edf4ef;
+  --raised: #17271f;
+  --accent: #ff914d;
+}
+.terminal .info-dialog { --border: inherit; --muted: inherit; --text: inherit; --raised: inherit; --accent: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.terminal :where(td, th, .number, dd) {
+  font-variant-numeric: tabular-nums;
+}
+.quantik-home {--h-bg:#080e0b;--h-panel:#101a14;--h-line:#263b2e;--h-text:#f0f2e9;--h-muted:#a5b5a9;--h-orange:#ff914d;--h-green:#79dba4;
+}
+.home-explanation {--h-green:#79dba4;
+}
 }
