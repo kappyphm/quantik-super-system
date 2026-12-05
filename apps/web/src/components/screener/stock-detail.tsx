@@ -4,30 +4,31 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
 import { formatDate, formatNumber, formatPrice, formatVndCompact } from "@/lib/api/format";
 import type { CriterionGroup, ScreeningDetail } from "@/lib/api/types";
-import { assessmentAll, criterionNames, criterionReasons, factorNames, groupLabels, labelDetailReasons, labelExplain, labelNames, rejectionLabels, stateLabels, tierLabels } from "@/content/engine-labels";
+import { assessmentAll, criterionNames, criterionReasons, factorNames, groupLabels, labelDetailReasons, labelExplain, labelNames, rejectionLabels, stateLabels } from "@/content/engine-labels";
 import { ErrorNotice } from "../account/common";
 import { Modal } from "../ui";
+import { Arrow, Badge, Meter, Notice, Tip, bandTone, kit } from "../kit/kit";
 import styles from "../screener.module.css";
 import { TierBadge } from "./screener";
-import { change, price, volume } from "./format";
+import { assessmentTone, price, volume } from "./format";
 
 const groups: CriterionGroup[] = ["strong", "accumulation", "distribution"];
+const groupTone = { strong: "positive", accumulation: "info", distribution: "negative" } as const;
 const detailCache = new Map<string, ScreeningDetail>();
 
 function FactorBars({ z, used }: { z: Partial<Record<string, number | null>>; used: Record<string, number | undefined> }) {
-  const names = Object.keys(factorNames);
   const span = 3;
-  return <div>{names.map(name => {
+  return <div>{Object.keys(factorNames).map(name => {
     const value = z[name];
     const clamped = value == null ? 0 : Math.max(-span, Math.min(span, value));
     const w = (Math.abs(clamped) / span) * 50;
-    return <div key={name} className={styles.zRow}>
-      <span>{factorNames[name]}{used[name] ? <small style={{ color: "var(--accent)" }}> · trong điểm tổng hợp ({used[name]! > 0 ? "+" : "−"})</small> : null}</span>
-      <svg viewBox="0 0 100 14" preserveAspectRatio="none" role="img" aria-label={`${factorNames[name]}: ${value == null ? "thiếu dữ liệu" : formatNumber(value, 2)}`}>
-        <line x1="50" x2="50" y1="0" y2="14" stroke="var(--border)"/>
-        {value != null && <rect x={clamped >= 0 ? 50 : 50 - w} y="3" width={w} height="8" fill={clamped >= 0 ? "var(--positive)" : "var(--negative)"}/>}
+    return <div key={name} className={styles.z}>
+      <span>{factorNames[name]}{used[name] ? <span className={styles.used}> · trong điểm tổng hợp ({used[name]! > 0 ? "+" : "−"})</span> : null}</span>
+      <svg viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={`${factorNames[name]}: ${value == null ? "thiếu dữ liệu" : formatNumber(value, 2)}`}>
+        <rect x="0" y="5" width="100" height="6" rx="3" fill="var(--overlay)"/><line x1="50" x2="50" y1="0" y2="16" stroke="var(--border-strong)"/>
+        {value != null && <rect x={clamped >= 0 ? 50 : 50 - w} y="4" width={w} height="8" rx="2" fill={clamped >= 0 ? "var(--positive)" : "var(--negative)"}/>}
       </svg>
-      <span>{value == null ? "—" : formatNumber(value, 2)}</span>
+      <span className={styles.zv + " zv"}>{value == null ? "—" : formatNumber(value, 2)}</span>
     </div>;
   })}</div>;
 }
@@ -47,36 +48,48 @@ export function StockDetail({ runId, symbol, session, onClose }: { runId: string
   const r = data?.result, run = data?.run;
   const p = r && price(r as never), v = r && volume(r as never);
   const detail = r?.label_detail;
-  return <Modal title={`${symbol} · Chi tiết screening`} onClose={onClose} className={styles.dialog}>
-    <div className={styles.detailBody}>
-      {error ? <><ErrorNotice error={error}/><button className={styles.button} onClick={() => setRetry(x => x + 1)}>Thử lại</button></> : !r || !run ? <p role="status">Đang tải đánh giá chi tiết…</p> : <>
-        <div className={styles.heading}><div>
-          <p>{r.exchange}{r.sector ? ` · ${r.sector}` : ""} · Phiên quét {formatDate(run.session)}{p?.bar_date && p.bar_date !== run.session ? ` · Giá ngày ${formatDate(p.bar_date)}` : ""}</p>
-          <h3>{p ? `${formatPrice(p.close)} ₫` : "—"} <span className={(p?.pct_change_1d ?? 0) < 0 ? styles.negative : styles.positive}>{change(p?.pct_change_1d)}</span></h3>
-          <p>{data.ranks.overall ? `Hạng ${data.ranks.overall} xếp hạng` : "Ngoài bảng xếp hạng"}{data.ranks.distribution ? ` · Hạng ${data.ranks.distribution} nhóm cần thận trọng` : ""} · GTGD 20 phiên {formatVndCompact(v?.adv20_value_vnd)}</p>
-        </div><span className={styles.status}>{r.status === "REJECTED" ? "Bị loại" : r.status === "SCORED" ? "Đã chấm điểm, chưa xếp hạng" : "Đã xếp hạng"}</span></div>
-        <section className={styles.detailSection}><h3>Mức bằng chứng</h3>
-          <p><TierBadge tier={r.tier}/> {tierLabels[r.tier]?.note}</p>
-          <dl className={styles.metrics}>
-            <div className={styles.metric}><dt>Điểm tổng hợp (z so chéo)</dt><dd>{formatNumber(r.composite, 2)}</dd></div>
-            <div className={styles.metric}><dt>Điểm tiêu chí (0-100)</dt><dd>{formatNumber(r.overall_score, 1)}</dd></div>
-            <div className={styles.metric}><dt>Đánh giá mô tả</dt><dd>{r.assessment ? assessmentAll[r.assessment] ?? r.assessment : "—"}</dd></div>
-            <div className={styles.metric}><dt>Thanh khoản tối thiểu</dt><dd>{r.hard_pass ? "Đạt" : "Không đạt"}</dd></div>
-          </dl></section>
-        <section className={styles.detailSection}><h3>Nhãn</h3>
-          {r.label ? <p><span className={styles.chip} data-kind={r.label === "HIDDEN_GEM" ? "gem" : undefined}>{labelNames[r.label]}</span> {labelExplain[r.label]}</p> : <p>Chưa đạt nhãn Khỏe hay Hidden gem.</p>}
-          {!r.label && detail && <><p>Chưa đạt Khỏe: {detail.failed_khoe?.length ? detail.failed_khoe.map(c => labelDetailReasons[c] ?? c).join(" · ") : "—"}.</p><p>Chưa đạt Hidden gem: {detail.failed_gem?.length ? detail.failed_gem.map(c => labelDetailReasons[c] ?? c).join(" · ") : "—"}.</p></>}
-          {detail?.unavailable?.length ? <p>Thiếu dữ liệu: {detail.unavailable.map(c => labelDetailReasons[c] ?? c).join(" · ")}.</p> : null}
-          {detail?.strength_score != null && <p>Điểm sức mạnh trong nhóm so sánh: {formatNumber(detail.strength_score, 0)}/100.</p>}</section>
-        {r.rejection_reasons.length > 0 && <section className={styles.detailSection}><h3>Lý do loại</h3><div className={styles.reasons}>{r.rejection_reasons.map(code => <span key={code} className={styles.tier}>{rejectionLabels[code] ?? code}</span>)}</div></section>}
-        <div className={styles.groupCards}>{groups.map(g => { const s = r.groups[g]; return <section key={g}><h3>{groupLabels[g]}</h3>
-          <strong className={g === "distribution" && (s?.score ?? 0) >= 50 ? styles.negative : undefined}>{s?.score == null ? "—" : `${formatNumber(s.score, 0)}%`}</strong>
-          <small className={styles.groupMeta}>{s ? `${s.true_count} đạt · ${s.false_count} không · ${s.unavailable_count} thiếu dữ liệu` : "Chưa có dữ liệu"}</small></section>; })}</div>
-        {groups.map(g => <section key={g} className={styles.detailSection}><h3>Tiêu chí nhóm {groupLabels[g]}</h3>
-          <ul className={styles.criteria}>{Object.entries(r.criteria).filter(([, c]) => c.group === g).map(([id, c]) => <li key={id}><span>{criterionNames[id] ?? id}</span><span className={styles.state} data-state={c.state}>{stateLabels[c.state]}</span>{c.reason && <small>{criterionReasons[c.reason] ?? c.reason}</small>}</li>)}</ul></section>)}
-        <section className={styles.detailSection}><h3>Factor so chéo toàn sàn (z)</h3><FactorBars z={r.factor_z} used={run.composite_factors}/></section>
-      </>}
-      <div className={styles.actions}><Link className={styles.primary} href={`/analysis?symbol=${encodeURIComponent(symbol)}${session ? `&target_session=${encodeURIComponent(session)}` : ""}`}>Phân tích Quant ↗</Link></div>
-    </div>
+  return <Modal title={`Chi tiết screening · ${symbol}`} onClose={onClose}>
+    {error ? <div className={styles.body}><ErrorNotice error={error}/><button className={kit.btn} onClick={() => setRetry(x => x + 1)}>Thử lại</button></div> : !r || !run ? <div className={styles.body}><p role="status">Đang tải đánh giá chi tiết…</p></div> : <>
+      <div className={styles.hero}>
+        <div>
+          <h3>{symbol}</h3>
+          <div className={styles.heroPrice}><span>{p ? `${formatPrice(p.close)} ₫` : "—"}</span><Arrow value={p?.pct_change_1d}/></div>
+          <p className={styles.heroMeta}>{r.exchange}{r.sector ? ` · ${r.sector}` : ""} · Phiên quét {formatDate(run.session)}{p?.bar_date && p.bar_date !== run.session ? ` · Giá ngày ${formatDate(p.bar_date)}` : ""} · GTGD 20 phiên {formatVndCompact(v?.adv20_value_vnd)}</p>
+          <div className={styles.chips} style={{ marginTop: 12 }}>
+            <TierBadge tier={r.tier}/>
+            {r.assessment && <Badge tone={assessmentTone[r.assessment] ?? "neutral"}>{assessmentAll[r.assessment] ?? r.assessment}</Badge>}
+            {r.label && <Tip text={labelExplain[r.label]}><Badge tone={r.label === "HIDDEN_GEM" ? "model" : "positive"}>{labelNames[r.label]}</Badge></Tip>}
+            <Badge tone="neutral">{r.status === "REJECTED" ? "Bị loại" : r.status === "SCORED" ? "Đã chấm điểm, chưa xếp hạng" : "Đã xếp hạng"}</Badge>
+          </div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div className={kit.muted} style={{ fontSize: 13 }}>Điểm tiêu chí</div>
+          <div style={{ font: "600 40px/1.1 var(--font-mono)", color: "var(--accent)" }}>{formatNumber(r.overall_score, 1)}</div>
+          <div className={kit.muted} style={{ fontSize: 13 }}>Tổng hợp z {formatNumber(r.composite, 2)} · {data.ranks.overall ? `hạng ${data.ranks.overall}` : "ngoài bảng xếp hạng"}{data.ranks.distribution ? ` · phân phối hạng ${data.ranks.distribution}` : ""}</div>
+        </div>
+      </div>
+      <div className={styles.body}>
+        <Notice tone="info">Sàng lọc mô tả trạng thái giá và khối lượng; điểm và nhãn không phải dự báo. Thanh khoản tối thiểu: <b>{r.hard_pass ? "đạt" : "không đạt"}</b>.</Notice>
+        {r.rejection_reasons.length > 0 && <Notice tone="warn"><b>Lý do loại:</b> {r.rejection_reasons.map(code => rejectionLabels[code] ?? code).join(" · ")}</Notice>}
+        <div className={styles.cols3}>{groups.map(g => { const s = r.groups[g]; return <div key={g} className={styles.grp}><h4>{groupLabels[g]}</h4>
+          <strong>{s?.score == null ? "—" : `${formatNumber(s.score, 0)}%`}</strong>
+          <Meter value={s?.score} tone={groupTone[g]}/>
+          <small>{s ? `${s.true_count} đạt · ${s.false_count} không · ${s.unavailable_count} thiếu dữ liệu` : "Chưa có dữ liệu"}</small></div>; })}</div>
+        <div>
+          <h3 className={styles.sectionTitle}>Tiêu chí (21)</h3>
+          <div className={styles.legend} style={{ marginBottom: 12 }}><Badge tone="positive">Đạt</Badge><Badge tone="neutral">Không đạt</Badge><Badge tone="warn">Thiếu dữ liệu</Badge></div>
+          {groups.map(g => <div key={g} style={{ marginBottom: 14 }}><h4 className={kit.muted} style={{ margin: "0 0 8px", fontSize: 13 }}>{groupLabels[g]}</h4>
+            <div className={styles.crit}>{Object.entries(r.criteria).filter(([, c]) => c.group === g).map(([id, c]) => <Tip key={id} low text={`${stateLabels[c.state]}${c.reason ? `: ${criterionReasons[c.reason] ?? c.reason}` : ""}`}><span className={styles.chip} data-state={c.state}>{criterionNames[id] ?? id}</span></Tip>)}</div></div>)}
+        </div>
+        <div>
+          <h3 className={styles.sectionTitle}>Nhãn</h3>
+          {r.label ? <Notice tone="positive">{labelExplain[r.label]}</Notice> : <Notice tone="info">Chưa đạt nhãn Khỏe hay Hidden gem.{detail?.failed_khoe?.length ? <> Khỏe còn thiếu: {detail.failed_khoe.map(c => labelDetailReasons[c] ?? c).join(", ")}.</> : null}{detail?.failed_gem?.length ? <> Hidden gem còn thiếu: {detail.failed_gem.map(c => labelDetailReasons[c] ?? c).join(", ")}.</> : null}</Notice>}
+          {detail?.unavailable?.length ? <p className={kit.muted} style={{ fontSize: 13 }}>Thiếu dữ liệu: {detail.unavailable.map(c => labelDetailReasons[c] ?? c).join(" · ")}.</p> : null}
+          {detail?.strength_score != null && <Meter label="Điểm sức mạnh trong nhóm so sánh" valueText={`${formatNumber(detail.strength_score, 0)}/100`} value={detail.strength_score} tone={bandTone(detail.strength_score)}/>}
+        </div>
+        <div><h3 className={styles.sectionTitle}>Yếu tố so chéo toàn sàn (z)</h3><FactorBars z={r.factor_z} used={run.composite_factors}/></div>
+      </div>
+    </>}
+    <div className={styles.body} style={{ paddingTop: 0, justifyItems: "end" }}><Link className={kit.btnPrimary} href={`/analysis?symbol=${encodeURIComponent(symbol)}${session ? `&target_session=${encodeURIComponent(session)}` : ""}`}>Phân tích Quant ↗</Link></div>
   </Modal>;
 }

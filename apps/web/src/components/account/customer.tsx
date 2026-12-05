@@ -3,28 +3,29 @@ import { accountStyles } from "@/components/account/styles";
 import { track } from "@/lib/analytics";
 import { launchOffer } from "@/lib/launch-offer";
 import { rememberPurchase, clearPurchase } from "@/lib/purchase-intent";
-import { tw } from "@/lib/tailwind";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, isTerminalOrder } from "@/lib/api/client";
 import { formatCountdown, formatDateTime, formatVnd } from "@/lib/api/format";
 import type { Order, OrderStatus, Plan } from "@/lib/api/types";
-import { PageHeading, Panel } from "../ui";
+import { CheckCircle2, Clock, Crown, Check, UserRound, Gauge, History, ReceiptText } from "lucide-react";
+import { PageHeading } from "../ui";
+import { Badge, Card, Meter, Notice, kit } from "../kit/kit";
+import c from "./customer.module.css";
 import { useSampleMode } from "../preferences";
-import { Guard, accountCard, loadSession, useSession } from "./session";
+import { Guard, loadSession, useSession } from "./session";
 import { ErrorNotice, PagedTable, ResourceState, useResource, type Column } from "./common";
 import { QrImage } from "./qr-image";
 
 const orderStatusNames: Record<OrderStatus, string> = { PENDING: "Chờ thanh toán", PAID: "Đã thanh toán", EXPIRED: "Hết hạn", CANCELLED: "Đã hủy", MISMATCH: "Cần đối soát" };
 export const orderStatus = (value: string) => orderStatusNames[value as OrderStatus] || value;
-const mutedClass = "muted [.terminal_&]:[color:var(--muted)]";
-const noticeClass = "account-notice [padding:16px] [border-width:1px] [border-style:solid] [border-color:var(--border)] [border-left-width:3px] [border-left-style:solid] [border-left-color:var(--accent)] [border-radius:4px] [line-height:1.7] [margin:16px_0] [overflow-wrap:anywhere]";
-const textLink = "text-link [color:var(--accent)] [text-decoration:underline]";
+const statusTone: Record<string, "positive" | "warn" | "negative" | "neutral" | "info"> = { PENDING: "warn", PAID: "positive", EXPIRED: "neutral", CANCELLED: "neutral", MISMATCH: "negative" };
+const textLink = c.link;
 const orderColumns: Column<Order>[] = [
     { key: "order_code", label: "Mã đơn", render: o => o.order_code },
     { key: "amount", label: "Số tiền", render: o => formatVnd(o.amount) },
-    { key: "status", label: "Trạng thái", render: o => orderStatus(o.status) },
+    { key: "status", label: "Trạng thái", render: o => <Badge tone={statusTone[o.status] ?? "neutral"}>{orderStatus(o.status)}</Badge> },
     { key: "created_at", label: "Tạo lúc", render: o => formatDateTime(o.created_at) },
     { key: "expires_at", label: "Hạn thanh toán", render: o => formatDateTime(o.expires_at) },
     { key: "open", label: "Thao tác", render: o => <Link className={textLink} href={`/orders/${o.order_id}`}>Xem đơn →</Link> },
@@ -32,25 +33,31 @@ const orderColumns: Column<Order>[] = [
 const paymentColumns: Column<Order>[] = [
     { key: "order_code", label: "Mã giao dịch", render: o => o.order_code },
     { key: "amount", label: "Số tiền", render: o => formatVnd(o.amount) },
-    { key: "status", label: "Trạng thái", render: o => o.status === "PAID" ? "Đã xác nhận" : "Cần đối soát" },
+    { key: "status", label: "Trạng thái", render: o => o.status === "PAID" ? <Badge tone="positive">Đã xác nhận</Badge> : <Badge tone="negative">Cần đối soát</Badge> },
     { key: "reason", label: "Lý do", render: o => o.failure_reason || "—" },
     { key: "paid_at", label: "Ghi nhận lúc", render: o => formatDateTime(o.paid_at ?? o.created_at) },
     { key: "open", label: "Thao tác", render: o => <Link className={textLink} href={`/orders/${o.order_id}`}>Xem đơn →</Link> },
 ];
 
 export function AccountPage() { return <Guard><Account /></Guard>; }
+const quotaTone = (remaining: number, limit: number) => (limit <= 0 ? "neutral" : remaining / limit >= 0.4 ? "positive" : remaining / limit >= 0.15 ? "warn" : "negative") as "positive" | "warn" | "negative" | "neutral";
 function Account() {
     const session = useSession();
     const usage = useResource(signal => api.usage(signal));
-    return <><PageHeading title="Tài khoản"><Link className={accountStyles.buttonPrimary} href="/plans">Xem các gói</Link></PageHeading>
-    <div className="account-grid grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))] [gap:20px] [margin:20px_0]"><Panel title="Thông tin tài khoản"><div className={accountStyles.card}><h2>{session.profile?.display_name || "Tài khoản của bạn"}</h2><dl className={accountStyles.facts}><div><dt>Email</dt><dd>{session.profile?.email || "Chưa có email được xác minh"}</dd></div><div><dt>Phương thức đăng nhập</dt><dd>Google</dd></div></dl><details><summary>Mã tài khoản</summary><code className="account-id [overflow-wrap:anywhere] [font-size:12px]">{session.profile?.id}</code></details><p className={mutedClass}>Giao diện đang lưu trên thiết bị này.</p></div></Panel>
-    <Panel title="Quyền sử dụng"><div className={accountStyles.card}><ResourceState {...usage} retry={usage.reload}/>{usage.data && <><h2>{usage.data.active ? usage.data.plan.name : "Chưa có gói hiệu lực"}</h2><dl className={accountStyles.facts}>
-        <div><dt>Yêu cầu phân tích còn lại hôm nay</dt><dd>{usage.data.remaining}/{usage.data.daily_limit}</dd></div>
-        <div><dt>Phân tích chạy cùng lúc</dt><dd>{usage.data.active_jobs}/{usage.data.active_limit}</dd></div>
-        <div><dt>Lượt xem quét hôm nay</dt><dd>{usage.data.screening.limit == null ? "Không giới hạn" : `${usage.data.screening.remaining}/${usage.data.screening.limit}`}</dd></div>
-        <div><dt>Gói có hiệu lực đến</dt><dd>{formatDateTime(usage.data.subscription_valid_until)}</dd></div></dl>
-        <p className={mutedClass}>Hạn mức đặt lại lúc 00:00 giờ Việt Nam ({formatDateTime(usage.data.daily_reset_at)}).</p></>}</div></Panel></div>
-    <div className={accountStyles.actions}><Link className={accountStyles.buttonSecondary} href="/account/orders">Lịch sử đơn hàng</Link><Link className={accountStyles.buttonSecondary} href="/account/payments">Lịch sử giao dịch</Link></div>
+    const name = session.profile?.display_name || "Tài khoản của bạn";
+    const email = session.profile?.email && !/@example\./.test(session.profile.email) ? session.profile.email : null;
+    const u = usage.data;
+    return <><PageHeading title="Tài khoản"><Link className={kit.btnPrimary} href="/plans">Xem các gói</Link></PageHeading>
+    <div className={c.grid}>
+      <Card tone="info" icon={UserRound} title="Thông tin tài khoản"><div className={c.profile}><span className={c.avatar} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span><div><h2>{name}</h2>{email && <p>{email}</p>}<p>Đăng nhập bằng Google</p></div></div></Card>
+      <Card tone="positive" icon={Gauge} title="Quyền sử dụng"><ResourceState {...usage} retry={usage.reload}/>{u && <div className={c.quota}>
+        <div className={c.quotaHead}><Badge tone={u.active ? "positive" : "neutral"} icon={Crown}>{u.active ? u.plan.name : "Chưa có gói hiệu lực"}</Badge>{u.subscription_valid_until && <span className={kit.muted} style={{ fontSize: 14 }}>Hiệu lực đến {formatDateTime(u.subscription_valid_until)}</span>}</div>
+        <Meter label="Yêu cầu phân tích còn lại hôm nay" valueText={`${u.remaining}/${u.daily_limit}`} value={u.remaining} max={Math.max(1, u.daily_limit)} tone={quotaTone(u.remaining, u.daily_limit)}/>
+        {u.screening.limit == null ? <Meter label="Lượt xem quét hôm nay" valueText="Không giới hạn" value={100} tone="info"/> : <Meter label="Lượt xem quét còn lại hôm nay" valueText={`${u.screening.remaining}/${u.screening.limit}`} value={u.screening.remaining ?? 0} max={Math.max(1, u.screening.limit)} tone={quotaTone(u.screening.remaining ?? 0, u.screening.limit)}/>}
+        <Meter label="Phân tích đang chạy" valueText={`${u.active_jobs}/${u.active_limit}`} value={u.active_jobs} max={Math.max(1, u.active_limit)} tone="info"/>
+        <p className={kit.muted} style={{ margin: 0, fontSize: 14 }}>Hạn mức đặt lại lúc 00:00 giờ Việt Nam.</p></div>}</Card>
+    </div>
+    <Card tone="model" icon={History} title="Lịch sử"><div className={c.history}><Link className={kit.btn} href="/account/orders"><ReceiptText size={16}/>Lịch sử đơn hàng</Link><Link className={kit.btn} href="/account/payments"><History size={16}/>Lịch sử giao dịch</Link></div></Card>
   </>;
 }
 export function PlansPage() {
@@ -62,8 +69,8 @@ export function PlansPage() {
         document.addEventListener("visibilitychange", refresh);
         return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
     }, [reload]);
-    const items = result.data?.items ?? [];
-    return <><PageHeading title="Gói phân tích" description="Gói có hiệu lực theo thời hạn, giới hạn số yêu cầu mỗi ngày. Mua tiếp sẽ nối sau các kỳ đã mua."></PageHeading><ResourceState {...result} retry={result.reload}/>{result.data && <><div className="account-grid grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))] [gap:20px] [margin:20px_0]">{items.map(plan => <PlanCard key={plan.plan_id} plan={plan}/>)}</div>{!items.length && <Panel title="Gói dịch vụ đang được cập nhật"><div className="space-y-3 p-6 text-sm leading-7"><p>Hiện chưa có gói được công bố. Danh sách sẽ xuất hiện tại đây khi gói được mở bán.</p><Link className="text-[var(--accent)] underline" href="/account">Xem tài khoản →</Link></div></Panel>}</>}</>;
+    const items = [...(result.data?.items ?? [])].sort((a, b) => a.price_vnd - b.price_vnd);
+    return <><PageHeading title="Gói phân tích" description="Gói có hiệu lực theo thời hạn, giới hạn số yêu cầu mỗi ngày. Mua tiếp sẽ nối sau các kỳ đã mua."></PageHeading><ResourceState {...result} retry={result.reload}/>{result.data && <><div className={c.plans}>{items.map(plan => <PlanCard key={plan.plan_id} plan={plan}/>)}</div>{!items.length && <Card title="Gói dịch vụ đang được cập nhật"><p>Hiện chưa có gói được công bố. Danh sách sẽ xuất hiện tại đây khi gói được mở bán.</p><Link className={c.link} href="/account">Xem tài khoản →</Link></Card>}</>}</>;
 }
 function PlanCard({ plan }: { plan: Plan }) {
     const session = useSession(), router = useRouter();
@@ -94,11 +101,20 @@ function PlanCard({ plan }: { plan: Plan }) {
         finally { setBusy(false); }
     }
     const paid = plan.price_vnd > 0;
-    return <article ref={card} tabIndex={-1} data-recommended={paid || undefined} className="panel account-card plan-card relative [padding:24px] data-[recommended]:[border-color:var(--accent)]! data-[recommended]:[border-width:2px]! data-[recommended]:[box-shadow:0_0_60px_color-mix(in_srgb,var(--accent)_10%,transparent)] min-w-0 [&_>_p]:[line-height:1.7] [&_>_p]:[margin:12px_0] [&_h2]:[font-size:19px] [&_h2]:[margin:10px_0] max-[640px]:[padding:18px] [background:var(--surface)] [border-width:1px] [border-style:solid] [border-color:var(--border)] [border-radius:4px] overflow-hidden">{paid && <span className="absolute -top-px right-6 rounded-b-md bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[#172016] [.terminal[data-theme='light']_&]:text-white">Đề xuất</span>}<span className="account-eyebrow [font-size:12px] [letter-spacing:.12em] [color:var(--accent)]">{plan.duration_days} NGÀY</span><h2>{plan.name}</h2>{discounted && plan.list_price_vnd && <div className="mt-5 flex flex-wrap items-center gap-3 text-sm"><del className="text-[var(--muted)]" aria-label="Giá niêm yết">{formatVnd(plan.list_price_vnd)}</del><span className="rounded border border-[var(--accent)] px-2 py-1 text-[var(--accent)]">Ưu đãi đăng ký đợt này</span></div>}<strong className="account-price block [color:var(--accent)] data-[free]:[color:var(--text)] [font-size:clamp(32px,4vw,44px)] [font-weight:600] [letter-spacing:-0.02em] [margin:20px_0_4px]" data-free={!paid || undefined}>{paid ? formatVnd(plan.price_vnd) : "Miễn phí"}</strong>{paid && <p className="!mt-0 text-sm text-[var(--muted)]">≈ {formatVnd(Math.round(plan.price_vnd / Math.max(1, plan.duration_days) / 100) * 100)}/ngày</p>}<dl className={accountStyles.facts}><div><dt>Lượt phân tích mỗi ngày</dt><dd>{plan.daily_request_limit}</dd></div><div><dt>Phân tích chạy cùng lúc</dt><dd>{plan.active_limit}</dd></div><div><dt>Lượt xem quét mỗi ngày</dt><dd>{plan.screening_quota == null ? "Không giới hạn" : plan.screening_quota}</dd></div></dl><ul className="my-4 list-none space-y-2 p-0 text-sm leading-6">{["Quét toàn sàn: xếp hạng và nhóm cần thận trọng theo từng ca", "Báo cáo Quant: biến động, chế độ thị trường, nón giá, kế hoạch giao dịch", "Hạn mức lượt phân tích đặt lại lúc 00:00 giờ Việt Nam"].map(f => <li key={f} className="flex gap-2"><span aria-hidden="true" className="text-[var(--positive)]">✓</span>{f}</li>)}</ul>
-    <ErrorNotice error={error}/>
-    {plan.price_vnd === 0 ? <><p>Cấp tự động cho tài khoản mới, không cần thanh toán.</p><Link className={accountStyles.buttonSecondary} href={session.state === "ready" ? "/account" : "/login"}>{session.state === "ready" ? "Xem quyền sử dụng của tôi" : "Đăng nhập để bắt đầu"}</Link></> : session.state === "idle" || session.state === "loading" ? <button className="min-h-10 rounded-[4px] border border-[var(--border)] px-4 text-sm" disabled>Đang kiểm tra đăng nhập…</button> : session.state === "error" ? <button className="min-h-10 rounded-[4px] border border-[var(--border)] px-4 text-sm" onClick={() => void loadSession()}>Thử lại kết nối đăng nhập</button> : session.state === "ready" ? <button className={`${accountStyles.buttonPrimary} w-full`} disabled={!plan.purchasable || busy} onClick={() => void buy()}>Tiếp tục thanh toán</button> : <Link className={`${accountStyles.buttonPrimary} w-full`} onClick={() => { rememberPurchase("plan", plan.plan_id); track("select_plan", { plan: plan.name, price: plan.price_vnd, location: "plans" }); }} href="/login">Đăng nhập để mua</Link>}
-    {paid && !plan.purchasable && <p className={mutedClass}>Gói này hiện chưa mở thanh toán.</p>}
-  </article>;
+    const perks = ["Quét toàn sàn: xếp hạng và nhóm cần thận trọng theo từng ca", "Báo cáo Quant: biến động, chế độ thị trường, nón giá, kế hoạch giao dịch", "Hạn mức lượt phân tích đặt lại lúc 00:00 giờ Việt Nam"];
+    return <article ref={card} tabIndex={-1} data-pro={paid || undefined} className={c.plan}>
+      {paid && <span className={c.ribbon}>Đề xuất</span>}
+      <div className={c.planName}><h2>{plan.name}</h2><Badge tone={paid ? "accent" : "neutral"}>{paid ? `${plan.duration_days} ngày` : "Cấp khi đăng ký"}</Badge></div>
+      {discounted && plan.list_price_vnd && <div className={c.offer}><del aria-label="Giá niêm yết">{formatVnd(plan.list_price_vnd)}</del><Badge tone="accent">Ưu đãi đăng ký đợt này</Badge></div>}
+      <div><p className={c.price} data-free={!paid || undefined}>{paid ? formatVnd(plan.price_vnd) : "Miễn phí"}</p>{paid && <p className={c.perDay}>≈ {formatVnd(Math.round(plan.price_vnd / Math.max(1, plan.duration_days) / 100) * 100)}/ngày</p>}</div>
+      <div className={c.big}><strong>{plan.daily_request_limit}</strong><span>lượt phân tích mỗi ngày</span></div>
+      <dl className={kit.facts}><div><dt>Phân tích chạy cùng lúc</dt><dd>{plan.active_limit}</dd></div><div><dt>Lượt xem quét mỗi ngày</dt><dd>{plan.screening_quota == null ? "Không giới hạn" : plan.screening_quota}</dd></div></dl>
+      <ul className={c.perks}>{perks.map(f => <li key={f}><Check size={16} aria-hidden="true"/>{f}</li>)}</ul>
+      <div className={c.spacer}/>
+      <ErrorNotice error={error}/>
+      {plan.price_vnd === 0 ? <><p className={kit.muted} style={{ margin: 0, fontSize: 14 }}>Cấp tự động cho tài khoản mới, không cần thanh toán.</p><Link className={kit.btn} href={session.state === "ready" ? "/account" : "/login"}>{session.state === "ready" ? "Xem quyền sử dụng của tôi" : "Đăng nhập để bắt đầu"}</Link></> : session.state === "idle" || session.state === "loading" ? <button className={kit.btn} disabled>Đang kiểm tra đăng nhập…</button> : session.state === "error" ? <button className={kit.btn} onClick={() => void loadSession()}>Thử lại kết nối đăng nhập</button> : session.state === "ready" ? <button className={kit.btnPrimary} disabled={!plan.purchasable || busy} onClick={() => void buy()}>{busy ? "Đang tạo đơn…" : "Tiếp tục thanh toán"}</button> : <Link className={kit.btnPrimary} onClick={() => { rememberPurchase("plan", plan.plan_id); track("select_plan", { plan: plan.name, price: plan.price_vnd, location: "plans" }); }} href="/login">Đăng nhập để mua</Link>}
+      {paid && !plan.purchasable && <p className={kit.muted} style={{ margin: 0, fontSize: 14 }}>Gói này hiện chưa mở thanh toán.</p>}
+    </article>;
 }
 export function OrderPage({ id }: { id: string }) { return <Guard><OrderDetail id={id}/></Guard>; }
 function OrderDetail({ id }: { id: string }) {
@@ -133,20 +149,23 @@ function OrderDetail({ id }: { id: string }) {
         catch (err) { setError(err as Error); }
         finally { setBusy(false); }
     }
-    return <><PageHeading title="Chi tiết đơn hàng"><Link className={accountStyles.buttonSecondary} href="/account/orders">Các đơn của tôi</Link></PageHeading><ResourceState {...result} retry={result.reload}/><ErrorNotice error={error}/>{order && <section className={accountCard}><div className="account-section-heading flex justify-between [gap:15px] flex-wrap items-center"><h2>Đơn #{order.order_code}</h2><span className={tw(`account-status ${order.status === "PAID" ? "positive" : ""}`)}>{orderStatus(order.status)}</span></div><strong className="account-price block [color:var(--accent)] [font-size:clamp(24px,4vw,34px)] [margin:20px_0]">{formatVnd(order.amount)}</strong>
-    {canTransfer && <><p role="status">Còn {formatCountdown(remaining)} để thanh toán</p><div className="account-checkout grid [grid-template-columns:minmax(200px,280px)_minmax(0,1fr)] [gap:30px] [align-items:start] max-[640px]:[grid-template-columns:1fr]">{order.qr_code && <div><QrImage value={order.qr_code} className="account-qr block w-full [height:auto] [border-radius:4px] [background:white] max-[640px]:[max-width:280px] max-[640px]:[margin:auto]"/><p className={mutedClass}>Quét mã bằng ứng dụng ngân hàng. Nếu mã không hiển thị, mở trang thanh toán.</p></div>}<dl className={accountStyles.facts}><div><dt>Số tiền</dt><dd>{formatVnd(order.amount)} <button className={textLink} onClick={() => void copy(String(order.amount), "số tiền")}>Sao chép</button></dd></div><div><dt>Mã đơn</dt><dd>{order.order_code} <button className={textLink} onClick={() => void copy(String(order.order_code), "mã đơn")}>Sao chép</button></dd></div><div><dt>Hết hạn</dt><dd>{formatDateTime(order.expires_at)}</dd></div></dl></div><p className={noticeClass}>Chuyển đúng số tiền. Hệ thống tự xác nhận khi nhận được giao dịch.</p><p aria-live="polite">{copied}</p><div className={accountStyles.actions}>{order.checkout_url && <a className={accountStyles.buttonPrimary} href={order.checkout_url} target="_blank" rel="noopener noreferrer">Mở trang thanh toán PayOS</a>}{sample && <button className={accountStyles.buttonSecondary} disabled={busy} onClick={() => void simulate()}>Đã thanh toán (dữ liệu mẫu)</button>}</div></>}
-    {pending && result.error && <p role="status">Tạm ẩn thông tin chuyển khoản vì chưa cập nhật được trạng thái đơn. Hệ thống sẽ tự thử lại; nếu đã chuyển tiền, không chuyển thêm.</p>}
-    {pending && !result.error && !canTransfer && <p role="status">Đã hết thời gian chuyển khoản. Đang chờ máy chủ xác nhận trạng thái đơn; không chuyển tiền vào đơn này.</p>}
-    {order.status === "MISMATCH" && <div className="my-5 rounded-[4px] border border-[var(--accent)] p-5 leading-7" role="status"><h3>Giao dịch đang được đối soát</h3><p>Đã có giao dịch liên quan đến đơn{order.failure_reason ? ` (${order.failure_reason})` : ""}. Bạn không cần chuyển thêm tiền hoặc tạo đơn mới cho lần thanh toán này.</p><p>Mã tham chiếu: <strong>{order.order_code}</strong></p><button className="text-[var(--accent)] underline" onClick={() => void copy(String(order.order_code), "mã tham chiếu")}>Sao chép mã hỗ trợ</button></div>}
-    {order.status === "PAID" && <p className={`${noticeClass} positive [.terminal_&]:[color:var(--positive)]`}>Thanh toán đã được xác nhận. Nếu đang có gói, kỳ vừa mua sẽ nối tiếp kỳ hiện tại. <Link className={textLink} href="/account">Xem gói và hạn mức ngày →</Link></p>}
-    {(order.status === "EXPIRED" || order.status === "CANCELLED") && <p>Đơn đã đóng. <Link className={textLink} href="/plans">Chọn gói và tạo đơn mới →</Link></p>}
-    <p className={mutedClass}>Tạo lúc {formatDateTime(order.created_at)} · Hạn {formatDateTime(order.expires_at)}{order.paid_at ? ` · Thanh toán lúc ${formatDateTime(order.paid_at)}` : ""}</p>
-  </section>}</>;
+    const mm = Math.max(0, Math.floor(remaining / 1000));
+    return <><PageHeading title="Chi tiết đơn hàng"><Link className={kit.btn} href="/account/orders">Các đơn của tôi</Link></PageHeading><ResourceState {...result} retry={result.reload}/><ErrorNotice error={error}/>{order && <div className={c.order}>
+    <Card tone={order.status === "PAID" ? "positive" : order.status === "PENDING" ? "warn" : "negative"} icon={ReceiptText} title={`Đơn #${order.order_code}`} action={order.status === "PENDING" && canTransfer ? <Badge tone={mm < 120 ? "negative" : "warn"} size="lg" icon={Clock}>Còn {formatCountdown(remaining)}</Badge> : <Badge tone={statusTone[order.status] ?? "neutral"} size="lg">{orderStatus(order.status)}</Badge>}>
+    <div className={c.orderTop}><div><div className={c.code}>Số tiền cần thanh toán</div><p className={c.amount}>{formatVnd(order.amount)}</p></div></div>
+    {order.status === "PAID" && <div className={c.paid} role="status"><CheckCircle2 size={44} aria-hidden="true"/><div><h3>Đã thanh toán</h3><p>Thanh toán đã được xác nhận. Nếu đang có gói, kỳ vừa mua sẽ nối tiếp kỳ hiện tại. <Link className={textLink} href="/account">Xem gói và hạn mức ngày →</Link></p></div></div>}
+    {canTransfer && <><div className={c.checkout}>{order.qr_code && <div><div className={c.qrFrame}><div className={c.qrInner}><QrImage value={order.qr_code}/></div></div><p className={c.qrNote}>Quét mã bằng ứng dụng ngân hàng. Nếu mã không hiển thị, mở trang thanh toán.</p></div>}<dl className={kit.facts}><div><dt>Số tiền</dt><dd><span className={c.copyRow}>{formatVnd(order.amount)} <button className={textLink} onClick={() => void copy(String(order.amount), "số tiền")}>Sao chép</button></span></dd></div><div><dt>Mã đơn</dt><dd><span className={c.copyRow}>{order.order_code} <button className={textLink} onClick={() => void copy(String(order.order_code), "mã đơn")}>Sao chép</button></span></dd></div><div><dt>Hết hạn</dt><dd>{formatDateTime(order.expires_at)}</dd></div></dl></div><Notice tone="info">Chuyển đúng số tiền. Hệ thống tự xác nhận khi nhận được giao dịch.</Notice><p aria-live="polite" className={kit.muted} style={{ margin: 0 }}>{copied}</p><div className={kit.actions}>{order.checkout_url && <a className={kit.btnPrimary} href={order.checkout_url} target="_blank" rel="noopener noreferrer">Mở trang thanh toán PayOS</a>}{sample && <button className={kit.btn} disabled={busy} onClick={() => void simulate()}>Mô phỏng thanh toán</button>}</div></>}
+    {pending && result.error && <Notice tone="warn" role="status">Tạm ẩn thông tin chuyển khoản vì chưa cập nhật được trạng thái đơn. Hệ thống sẽ tự thử lại; nếu đã chuyển tiền, không chuyển thêm.</Notice>}
+    {pending && !result.error && !canTransfer && <Notice tone="warn" role="status">Đã hết thời gian chuyển khoản. Đang chờ máy chủ xác nhận trạng thái đơn; không chuyển tiền vào đơn này.</Notice>}
+    {order.status === "MISMATCH" && <Notice tone="negative" role="status"><b>Giao dịch đang được đối soát.</b> Đã có giao dịch liên quan đến đơn{order.failure_reason ? ` (${order.failure_reason})` : ""}. Bạn không cần chuyển thêm tiền hoặc tạo đơn mới cho lần thanh toán này. Mã tham chiếu: <b>{order.order_code}</b> <button className={textLink} onClick={() => void copy(String(order.order_code), "mã tham chiếu")}>Sao chép mã hỗ trợ</button></Notice>}
+    {(order.status === "EXPIRED" || order.status === "CANCELLED") && <Notice tone="warn">Đơn đã đóng. <Link className={textLink} href="/plans">Chọn gói và tạo đơn mới →</Link></Notice>}
+    <p className={kit.muted} style={{ margin: 0, fontSize: 14 }}>Tạo lúc {formatDateTime(order.created_at)} · Hạn {formatDateTime(order.expires_at)}{order.paid_at ? ` · Thanh toán lúc ${formatDateTime(order.paid_at)}` : ""}</p>
+  </Card></div>}</>;
 }
 export function HistoryPage({ payments = false }: { payments?: boolean }) {
-    return <Guard><PageHeading title={payments ? "Lịch sử giao dịch" : "Lịch sử đơn hàng"}><Link className={accountStyles.buttonSecondary} href="/account">Tài khoản</Link></PageHeading><Panel title={payments ? "Giao dịch của tôi" : "Đơn hàng của tôi"}><div className={accountStyles.card}>
+    return <Guard><PageHeading title={payments ? "Lịch sử giao dịch" : "Lịch sử đơn hàng"}><Link className={kit.btn} href="/account">Tài khoản</Link></PageHeading><Card tone="model" icon={payments ? History : ReceiptText} title={payments ? "Giao dịch của tôi" : "Đơn hàng của tôi"}>
         {payments
             ? <PagedTable<Order> fetchPage={(cursor, signal) => api.listOrders(cursor, signal)} columns={paymentColumns} filter={o => o.status === "PAID" || o.status === "MISMATCH"}/>
             : <PagedTable<Order> fetchPage={(cursor, signal) => api.listOrders(cursor, signal)} columns={orderColumns}/>}
-    </div></Panel></Guard>;
+    </Card></Guard>;
 }

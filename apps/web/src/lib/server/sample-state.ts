@@ -76,7 +76,7 @@ const nextId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${(++sta
 export const SAMPLE_ME: Me = {
   id: "usr_sample_0001",
   role: "user",
-  display_name: "Người dùng mẫu",
+  display_name: "Nhà đầu tư",
   email: "nguoidung.mau@example.com",
   profile_required: false,
 };

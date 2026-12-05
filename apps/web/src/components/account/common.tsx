@@ -3,6 +3,7 @@ import { accountStyles } from "@/components/account/styles";
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/client";
 import type { Page } from "@/lib/api/types";
+import { Notice, TableWrap, kit } from "../kit/kit";
 
 /** Tải một tài nguyên; đổi `deps` thì tải lại, `reload` buộc tải lại. */
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, deps: readonly unknown[] = []) {
@@ -23,7 +24,7 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, deps: 
     return { ...value, reload };
 }
 export function ErrorNotice({ error }: { error?: Error | null }) {
-    return error ? <div className="account-notice negative [padding:16px] [border-width:1px] [border-style:solid] [border-color:var(--border)] [border-left-width:3px] [border-left-style:solid] [border-left-color:var(--accent)] [border-radius:4px] [line-height:1.7] [margin:16px_0] [overflow-wrap:anywhere] [&_small]:block [&_small]:[font-size:11px] [.terminal_&]:[color:var(--negative)]" role="alert">{error.message}{error instanceof ApiError && <small>Mã lỗi: {error.code}</small>}</div> : null;
+    return error ? <Notice tone="negative" role="alert">{error.message}{error instanceof ApiError && <small style={{ display: "block", opacity: .8 }}>Mã lỗi: {error.code}</small>}</Notice> : null;
 }
 export function ResourceState({ loading, data, error, retry }: { loading: boolean; data?: unknown; error?: Error; retry: () => void }) {
     return <>{loading && !data && <p role="status">Đang tải…</p>}<ErrorNotice error={error}/>{error && <button className={accountStyles.buttonSecondary} onClick={retry}>Tải lại</button>}</>;
@@ -38,8 +39,8 @@ export function Confirm({ title, children, busy, onCancel, onConfirm }: { title:
 export type Column<T> = { key: string; label: string; render: (row: T) => ReactNode };
 export function DataTable<T>({ items, columns }: { items: T[]; columns: Column<T>[] }) {
     if (!items.length)
-        return <p className="muted [.terminal_&]:[color:var(--muted)]">Chưa có dữ liệu.</p>;
-    return <div className={accountStyles.table} tabIndex={0} role="region" aria-label="Bảng dữ liệu; cuộn ngang để xem"><table><thead><tr>{columns.map(col => <th key={col.key}>{col.label}</th>)}</tr></thead><tbody>{items.map((row, i) => <tr key={i}>{columns.map(col => <td key={col.key}>{col.render(row)}</td>)}</tr>)}</tbody></table></div>;
+        return <p className={kit.muted}>Chưa có dữ liệu.</p>;
+    return <TableWrap label="Bảng dữ liệu"><table className={kit.table}><thead><tr>{columns.map(col => <th key={col.key}>{col.label}</th>)}</tr></thead><tbody>{items.map((row, i) => <tr key={i}>{columns.map(col => <td key={col.key}>{col.render(row)}</td>)}</tr>)}</tbody></table></TableWrap>;
 }
 /** Bảng phân trang theo cursor. */
 export function PagedTable<T>({ fetchPage, columns, filter }: { fetchPage: (cursor: string | undefined, signal: AbortSignal) => Promise<Page<T>>; columns: Column<T>[]; filter?: (row: T) => boolean }) {

@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, isQuotaError, pollJob, PollTimeoutError } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/api/format";
 import type { AnalysisJob, AnalysisOptions } from "@/lib/api/types";
-import { accountStyles } from "../account/styles";
+import { Search } from "lucide-react";
+import { Card, kit } from "../kit/kit";
 import { Guard } from "../account/session";
 import { ErrorNotice, useResource } from "../account/common";
-import { PageHeading, Panel } from "../ui";
+import { PageHeading } from "../ui";
 import { ReportView } from "./report-view";
 import styles from "./analysis.module.css";
 
@@ -31,6 +32,7 @@ function Workbench() {
   const [account, setAccount] = useState("");
   const [job, setJob] = useState<AnalysisJob>();
   const [error, setError] = useState<Error>(), [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const abort = useRef<AbortController>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   const fromQuery = (query.get("symbol") ?? "").toUpperCase();
@@ -57,7 +59,7 @@ function Workbench() {
   }
   async function submit() {
     if (busy || !symbol) return;
-    setBusy(true); setError(undefined); setJob(undefined);
+    setBusy(true); setError(undefined); setJob(undefined); setFormOpen(false);
     router.replace(`/analysis?symbol=${encodeURIComponent(symbol)}${query.get("target_session") ? `&target_session=${encodeURIComponent(query.get("target_session")!)}` : ""}`, { scroll: false });
     try {
       const size = Number(account.replace(/[^\d]/g, ""));
@@ -72,20 +74,22 @@ function Workbench() {
     catch (err) { setError(err as Error); }
   }
   const message = error instanceof ApiError && errorText[error.code] ? new ApiError(error.status, error.code, errorText[error.code]) : error;
+  const done = job?.status === "DONE" && !!job.report && !formOpen;
   const running = !!job && (job.status === "QUEUED" || job.status === "RUNNING");
   return <div className={styles.page}>
-    <Panel title="Yêu cầu phân tích"><form className={styles.request} onSubmit={e => { e.preventDefault(); void submit(); }}>
+    {done ? <div className={styles.bar}><span>Báo cáo cho <b>{job!.symbol}</b>{account ? ` · vốn tham chiếu ${account} ₫` : ""}</span><button className={kit.btn} onClick={() => setFormOpen(true)}><Search size={16}/>Phân tích mã khác</button></div>
+    : <Card title="Yêu cầu phân tích" icon={Search} tone="accent"><form className={styles.request} onSubmit={e => { e.preventDefault(); void submit(); }}>
       <label>Mã cổ phiếu<input list="analysis-symbols" value={symbol} onChange={e => setSymbol(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))} placeholder="Ví dụ FPT" autoComplete="off" spellCheck={false} aria-describedby="symbol-hint"/>
         <datalist id="analysis-symbols">{items.map(i => <option key={i.symbol} value={i.symbol}>{i.exchange}</option>)}</datalist></label>
       <label>Vốn tham chiếu (VND, không bắt buộc)<input inputMode="numeric" value={account} onChange={e => setAccount(e.target.value.replace(/[^\d]/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, "."))} placeholder="500.000.000" autoComplete="off"/></label>
-      <button className={accountStyles.buttonPrimary} disabled={busy || running || !symbol || (!!options.data && !known)}>{busy || running ? "Đang phân tích…" : "Tạo phân tích"}</button>
+      <button className={kit.btnPrimary} disabled={busy || running || !symbol || (!!options.data && !known)}>{busy || running ? "Đang phân tích…" : "Tạo phân tích"}</button>
       <p id="symbol-hint" className={styles.hint} style={{ gridColumn: "1 / -1" }}>{options.data ? `Phiên dữ liệu ${options.data.target_session.split("-").reverse().join("/")} · ${items.filter(i => i.eligible).length}/${items.length} mã đủ điều kiện phân tích.` : "Đang tải danh sách mã…"}{symbol && options.data && !known ? " Mã này không có trong danh sách hỗ trợ." : known && !known.eligible ? " Mã này chưa đủ điều kiện, yêu cầu có thể bị từ chối." : ""} Mỗi yêu cầu được nhận tính vào hạn mức ngày.</p>
-    </form></Panel>
+    </form></Card>}
     <ErrorNotice error={message}/>
-    {quota && <p className={styles.note}><Link href="/plans" style={{ color: "var(--accent)", textDecoration: "underline" }}>Xem các gói phân tích</Link> để tăng hạn mức.</p>}
+    {quota && <p className={styles.hint}><Link href="/plans" style={{ color: "var(--accent)", textDecoration: "underline" }}>Xem các gói phân tích</Link> để tăng hạn mức.</p>}
     <div ref={reportRef}/>
-    {running && <Panel title={`Đang phân tích ${job!.symbol}`}><div className={styles.body} role="status" aria-live="polite"><p className={styles.hint}>{jobText[job!.status]} · {Math.round(job!.progress * 100)}%</p><div className={styles.progress}><i style={{ width: `${Math.max(4, job!.progress * 100)}%` }}/></div></div></Panel>}
+    {running && <Card tone="info" title={`Đang phân tích ${job!.symbol}`}><div role="status" aria-live="polite" style={{ display: "grid", gap: 12 }}><p className={styles.hint}>{jobText[job!.status]} · {Math.round(job!.progress * 100)}%</p><div className={styles.progress}><i style={{ width: `${Math.max(4, job!.progress * 100)}%` }}/></div></div></Card>}
     {job?.status === "DONE" && job.report && <ReportView report={job.report}/>}
-    {history.data && history.data.items.length > 0 && <Panel title="Yêu cầu gần đây"><ul className={styles.jobs}>{history.data.items.slice(0, 8).map(j => <li key={j.job_id}><span><b>{j.symbol}</b> · {formatDateTime(j.created_at)}</span><span>{jobText[j.status]} {j.status === "DONE" && <button className={styles.link} onClick={() => void open(j.job_id)}>Xem báo cáo</button>}</span></li>)}</ul></Panel>}
+    {history.data && history.data.items.length > 0 && <Card title="Yêu cầu gần đây"><ul className={styles.jobs}>{history.data.items.slice(0, 8).map(j => <li key={j.job_id}><span><b>{j.symbol}</b> · {formatDateTime(j.created_at)}</span><span>{jobText[j.status]} {j.status === "DONE" && <button className={styles.link} onClick={() => void open(j.job_id)}>Xem báo cáo</button>}</span></li>)}</ul></Card>}
   </div>;
 }

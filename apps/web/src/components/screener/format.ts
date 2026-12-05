@@ -6,3 +6,5 @@ export const volume = (row: Pick<BoardRow, "volume_context">) => ("adv20_value_v
 export const pctScore = (value: number | null | undefined) => (value == null ? "—" : `${formatNumber(value, 0)}%`);
 export const change = (value: number | null | undefined) => formatPercent(value, 2, true);
 export { formatNumber, formatPrice, formatVndCompact };
+export const assessmentTone: Record<string, "positive" | "info" | "negative" | "neutral" | "warn"> = { STRONG: "positive", LEAN_STRONG: "info", ACCUMULATION: "info", LEAN_ACCUM: "info", DISTRIBUTION: "negative", NEUTRAL: "neutral" };
+export const tierTone: Record<string, "positive" | "warn" | "neutral"> = { VERIFIED: "positive", EXPERIMENTAL: "warn", DESCRIPTIVE: "neutral" };
