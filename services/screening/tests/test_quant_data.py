@@ -65,10 +65,11 @@ def test_cutoffs_see_only_bars_known_by_then():
     assert [b.session for b in snap.bars_as_of("AAA", at(last, 16))] == days
 
 
-def test_thousand_vnd_prices_are_normalised():
-    bars, issues = d.clean_bars("AAA", [row(MON, 60.6)], exchange="HOSE", calendar=CAL)
-    assert not issues and bars[0].close == pytest.approx(60_600)
-    assert bars[0].traded_value == pytest.approx(60_600 * 10_000)
+def test_prices_pass_through_without_unit_guess():
+    # A penny stock at 400 VND stays 400: the provider already converted units.
+    bars, issues = d.clean_bars("AAA", [row(MON, 400)], exchange="UPCOM", calendar=CAL)
+    assert not issues and bars[0].close == pytest.approx(400)
+    assert bars[0].traded_value == pytest.approx(400 * 10_000)
 
 
 @pytest.mark.parametrize(
@@ -170,3 +171,13 @@ def test_vnstock_adapter_is_current_only_and_filters_the_window():
     assert adapter.listing_coverage == d.CURRENT_ONLY
     assert [(x.instrument_id, x.exchange) for x in adapter.listings()] == [("AAA", "HSX"), ("BBB", None)]
     assert [r["date"] for r in adapter.daily_bars("AAA", MON - timedelta(days=2), MON)] == [MON.isoformat()]
+
+
+def test_limit_check_skips_bar_after_a_gap():
+    days = [dd for dd in (MON + timedelta(days=i) for i in range(10)) if CAL.is_trading_day(dd)]
+    rows = [
+        {"date": days[0].isoformat(), "open": 10000, "high": 10000, "low": 10000, "close": 10000, "volume": 1},
+        {"date": days[3].isoformat(), "open": 11800, "high": 11800, "low": 11800, "close": 11800, "volume": 1},
+    ]
+    kept, issues = d.clean_bars("AAA", rows, exchange="HOSE", calendar=CAL)
+    assert len(kept) == 2 and issues == []
