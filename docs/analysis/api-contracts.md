@@ -22,6 +22,9 @@ Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT
 - GET /api/v1/screenings/{run_id}/results?group=OVERALL|DISTRIBUTION -> ScreeningPage (fallback).
 - GET /api/v1/screenings/{run_id}/symbols/{symbol} -> ScreeningDetail.
 Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc.
+- GET /api/v2/screenings/latest?slot=09|12|16|LATEST -> QuantLatest: header board quant đã công bố, không trừ quota.
+- GET /api/v2/screenings/{board_id} -> QuantBoard: tối đa 5 mã Tốt và 5 mã Tránh, mỗi mã có dự báo ròng, dải 10%–90%, điểm rủi ro holder và tối đa 3 factor đóng góp lớn nhất. Trừ quota một lần mỗi board mỗi tài khoản như board v1.
+- Board v2 thay v1 khi board public chuyển sang mô hình quant (ADR 0011); v1 được gỡ cùng 21 tiêu chí.
 
 ## Thị trường, danh mục, gói
 - GET /api/v1/instruments?cursor=&exchange=HOSE|HNX|UPCOM.
