@@ -15,6 +15,7 @@ and passed through if the installed vnstock version accepts them.
 """
 from __future__ import annotations
 
+from datetime import date
 import os
 import threading
 import time
@@ -198,9 +199,9 @@ class VnstockProvider:
         vnstock.sources.use("DNSE")
         return vnstock.Market()
 
-    def fetch_bars(self, symbol: str, lookback: int = 252) -> list[dict[str, Any]]:
-        from datetime import date, timedelta
-        end = date.today()
+    def fetch_bars(self, symbol: str, lookback: int = 252, end: date | None = None) -> list[dict[str, Any]]:
+        from datetime import timedelta
+        end = end or date.today()
         start = end - timedelta(days=lookback * 2)
         limit = min(20000, (end - start).days + 1)
 
@@ -210,9 +211,9 @@ class VnstockProvider:
 
         return _normalize_bars(self._call(_fetch), lookback)
 
-    def fetch_index_bars(self, lookback: int = 252) -> list[dict[str, Any]]:
-        from datetime import date, timedelta
-        end = date.today()
+    def fetch_index_bars(self, lookback: int = 252, end: date | None = None) -> list[dict[str, Any]]:
+        from datetime import timedelta
+        end = end or date.today()
         start = end - timedelta(days=lookback * 2)
         limit = min(20000, (end - start).days + 1)
 

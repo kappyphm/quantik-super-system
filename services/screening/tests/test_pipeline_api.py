@@ -21,10 +21,10 @@ class FakeProvider:
     def fetch_universe(self):
         return ["AAA", "BBB"]
 
-    def fetch_bars(self, symbol, lookback=252):
+    def fetch_bars(self, symbol, lookback=252, end=None):
         return list(self.bars[symbol])
 
-    def fetch_index_bars(self, lookback=252):
+    def fetch_index_bars(self, lookback=252, end=None):
         return list(self.bars["VNINDEX"])
 
 
@@ -42,15 +42,37 @@ def test_pipeline_publishes_atomically():
 
 def test_pipeline_symbol_failure_is_recorded_not_fatal():
     class FlakyProvider(FakeProvider):
-        def fetch_bars(self, symbol, lookback=252):
+        def fetch_bars(self, symbol, lookback=252, end=None):
             if symbol == "BBB":
                 raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", "boom", 60)
             return super().fetch_bars(symbol, lookback)
 
     summary = run_screening(slot="AM", provider=FlakyProvider())
-    assert summary["status"] == "PUBLISHED"
     assert summary["failures"] == {"BBB": "VNSTOCK_PROVIDER_ERROR"}
     assert summary["symbol_count"] == 1
+    # 1 of 2 symbols failed: the run is recorded but too incomplete to publish.
+    assert summary["status"] == "WAITING_DATA"
+    assert "FETCH_FAILURE_RATE_EXCEEDED" in summary["publish_blocked_reasons"]
+
+
+def test_pipeline_publishes_when_failures_within_limit():
+    class WideProvider(FakeProvider):
+        def __init__(self):
+            super().__init__()
+            for i in range(20):
+                self.bars[f"S{i:02d}"] = uptrend_bars(60)
+
+        def fetch_universe(self):
+            return [f"S{i:02d}" for i in range(20)]
+
+        def fetch_bars(self, symbol, lookback=252, end=None):
+            if symbol == "S00":
+                raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", "boom", 60)
+            return super().fetch_bars(symbol, lookback)
+
+    summary = run_screening(slot="AM", provider=WideProvider())
+    assert summary["status"] == "PUBLISHED"
+    assert summary["failures"] == {"S00": "VNSTOCK_PROVIDER_ERROR"}
 
 
 def test_api_endpoints(monkeypatch):
@@ -148,7 +170,7 @@ def test_pipeline_invalid_symbol_skipped_run_continues():
         def fetch_universe(self):
             return ["41I1GC000", "AAA", "BBB"]
 
-        def fetch_bars(self, symbol, lookback=252):
+        def fetch_bars(self, symbol, lookback=252, end=None):
             if symbol == "41I1GC000":
                 raise InvalidSymbolError("HTTP 400: invalid symbol")
             return super().fetch_bars(symbol, lookback)
@@ -166,13 +188,13 @@ def test_pipeline_empty_run_does_not_move_pointer():
         assert good["status"] == "PUBLISHED"
 
         class DeadProvider(FakeProvider):
-            def fetch_bars(self, symbol, lookback=252):
+            def fetch_bars(self, symbol, lookback=252, end=None):
                 raise RetryableProviderError("VNSTOCK_PROVIDER_ERROR", "down", 60)
 
         empty = run_screening(slot="PM", provider=DeadProvider(), session=session)
         assert empty["status"] == "WAITING_DATA"
         assert empty["eligible_count"] == 0
-        assert empty["publish_blocked_reasons"] == ["NO_ELIGIBLE_SYMBOLS"]
+        assert "NO_ELIGIBLE_SYMBOLS" in empty["publish_blocked_reasons"]
         # pointer still on the good run
         assert get_published_run(session, "PM").id == good["run_id"]
         assert get_published_run(session, "ALL").id == good["run_id"]
