@@ -46,7 +46,7 @@ Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ 
 | amihud_20 | Trung bình \|lợi suất ngày\| trên giá trị giao dịch tính bằng tỷ VND, 20 phiên |
 | market_return_20, market_volatility_20 | Lợi suất và độ lệch chuẩn VNINDEX 20 phiên |
 
-Nhãn là lợi suất gộp từ lần mua khả thi đến giá đóng cửa sau 10 phiên. Lần mua khả thi: cutoff trước 09:15 mua giá mở cửa cùng ngày, cutoff trong phiên mua giá đóng cửa cùng ngày, cutoff sau 15:00 mua giá mở cửa phiên kế tiếp. Phiên không có khối lượng hoặc khóa trần (giá thấp nhất bằng cao nhất ở biên độ) không khớp, nhãn mang lợi suất rỗng. Nhãn khả dụng khi nến phiên thoát được công bố. Cờ đủ điều kiện mua yêu cầu giá trị giao dịch trung bình 20 phiên từ 1 tỷ VND và phiên gần nhất không khóa trần.
+Nhãn là lợi suất gộp từ lần mua khả thi đến giá đóng cửa sau 10 phiên. Lần mua khả thi: cutoff trước 09:15 mua giá mở cửa cùng ngày, cutoff trong phiên mua giá đóng cửa cùng ngày, cutoff sau 15:00 mua giá mở cửa phiên kế tiếp. Phiên không có khối lượng hoặc khóa trần (giá thấp nhất bằng cao nhất ở biên độ) không khớp, nhãn mang lợi suất rỗng. Lệnh không khớp không được thử lại ở phiên kế tiếp: quyết định của cutoff đó là không tạo vị thế, nên mã chỉ kẹt một phiên cũng mang nhãn rỗng và làm tăng tỉ lệ abstain. Giá khớp cutoff trong phiên là giá đóng cửa xác định ở phiên ATC kết thúc 14:45; dùng giá này làm giá khớp là giả định lạc quan nhẹ. Nhãn khả dụng khi nến phiên thoát được công bố. Cờ đủ điều kiện mua yêu cầu giá trị giao dịch trung bình 20 phiên từ 1 tỷ VND và phiên gần nhất không khóa trần. `build_samples` quét lại toàn bộ nến của mã ở mỗi cutoff; thời gian chạy walk-forward trên lịch sử dài phải được đo khi chạy dữ liệu thật.
 
 ## Mô hình và quy tắc chọn
 
