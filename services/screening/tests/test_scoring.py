@@ -15,6 +15,8 @@ START = date(2026, 1, 1)
 
 
 def make_bars(closes, volumes=None, opens=None, highs=None, lows=None):
+    """Synthetic bars in VND (provider contract). Inputs are thousand-VND
+    shorthand (20.0 = 20,000 VND) scaled x1000 here."""
     bars = []
     for i, close in enumerate(closes):
         open_ = opens[i] if opens else (closes[i - 1] if i else close)
@@ -24,10 +26,10 @@ def make_bars(closes, volumes=None, opens=None, highs=None, lows=None):
         bars.append(
             {
                 "date": (START + timedelta(days=i)).isoformat(),
-                "open": float(open_),
-                "high": float(high),
-                "low": float(low),
-                "close": float(close),
+                "open": float(open_) * 1000,
+                "high": float(high) * 1000,
+                "low": float(low) * 1000,
+                "close": float(close) * 1000,
                 "volume": float(volume),
             }
         )
@@ -50,7 +52,7 @@ def uptrend_bars(n=60):
 def test_features_basic():
     bars = make_bars([100, 101, 102, 103, 104], volumes=[100, 100, 100, 100, 200])
     f = compute_features(bars)
-    assert f["ma5"] == 102.0
+    assert f["ma5"] == 102000.0  # VND (fixtures scale thousand-VND shorthand x1000)
     assert abs(f["pct_change_1d"] - (104 / 103 - 1)) < 1e-12
     assert f["sessions"] == 5
 
@@ -177,7 +179,8 @@ def test_invalid_bars():
 
 
 def test_hard_pass_low_liquidity():
-    bars = make_bars([100 + i * 0.5 for i in range(60)], volumes=[50_000] * 60)
+    # ~115 thousand VND x 5,000 shares ~ 0.6 billion VND per session < 1 billion
+    bars = make_bars([100 + i * 0.5 for i in range(60)], volumes=[5_000] * 60)
     result = score_symbol("JJJ", bars, flat_index(60))
     assert result["hard_pass"] is False
     assert result["ranking_eligible"] is False

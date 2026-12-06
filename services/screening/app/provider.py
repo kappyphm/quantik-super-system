@@ -15,6 +15,7 @@ and passed through if the installed vnstock version accepts them.
 """
 from __future__ import annotations
 
+from datetime import date
 import os
 import threading
 import time
@@ -76,11 +77,32 @@ def _is_auth_error(exc: BaseException) -> bool:
     return any(m in text for m in markers)
 
 
+# Provider-declared price units (verified against live DNSE responses:
+# equity ohlcv carries attrs price_unit="thousand_vnd", index "point").
+# Bars are normalized to VND (equities) / points (index) here so every
+# downstream consumer works in one unit. Never infer the unit from prices.
+_PRICE_UNIT_FACTORS = {"thousand_vnd": 1000.0, "vnd": 1.0, "point": 1.0}
+
+
+def _price_factor(raw: Any) -> float:
+    attrs = getattr(raw, "attrs", None)
+    if not isinstance(attrs, dict) or not attrs:
+        return 1.0  # plain list/dict input is already normalized
+    unit = attrs.get("price_unit")
+    if unit is None:
+        raise RetryableProviderError("VNSTOCK_BAD_RESPONSE", "provider response missing price_unit")
+    factor = _PRICE_UNIT_FACTORS.get(str(unit).lower())
+    if factor is None:
+        raise RetryableProviderError("VNSTOCK_BAD_RESPONSE", f"unknown price_unit: {unit!r}")
+    return factor
+
+
 def _normalize_bars(raw: Any, lookback: int) -> list[dict[str, Any]]:
-    """Normalize vnstock output (DataFrame or list of dicts) to bar dicts."""
+    """Normalize vnstock output (DataFrame or list of dicts) to bar dicts in VND."""
     rows: list[dict[str, Any]] = []
     if raw is None:
         return rows
+    factor = _price_factor(raw)
     if hasattr(raw, "to_dict"):  # pandas DataFrame
         records = raw.to_dict("records")
     elif isinstance(raw, list):
@@ -93,10 +115,10 @@ def _normalize_bars(raw: Any, lookback: int) -> list[dict[str, Any]]:
             rows.append(
                 {
                     "date": str(date)[:10],
-                    "open": float(rec["open"]),
-                    "high": float(rec["high"]),
-                    "low": float(rec["low"]),
-                    "close": float(rec["close"]),
+                    "open": float(rec["open"]) * factor,
+                    "high": float(rec["high"]) * factor,
+                    "low": float(rec["low"]) * factor,
+                    "close": float(rec["close"]) * factor,
                     "volume": float(rec["volume"]),
                 }
             )
@@ -122,6 +144,7 @@ class VnstockProvider:
         self._last_call_at: float | None = None
         self._cooldown_until: float = 0.0
         self._cooldown_code: str = ""
+        self._exchanges: dict[str, str] = {}
 
     # -- rate limiting / cooldown -------------------------------------------
     def _reserve(self) -> None:
@@ -198,9 +221,9 @@ class VnstockProvider:
         vnstock.sources.use("DNSE")
         return vnstock.Market()
 
-    def fetch_bars(self, symbol: str, lookback: int = 252) -> list[dict[str, Any]]:
-        from datetime import date, timedelta
-        end = date.today()
+    def fetch_bars(self, symbol: str, lookback: int = 252, end: date | None = None) -> list[dict[str, Any]]:
+        from datetime import timedelta
+        end = end or date.today()
         start = end - timedelta(days=lookback * 2)
         limit = min(20000, (end - start).days + 1)
 
@@ -210,9 +233,9 @@ class VnstockProvider:
 
         return _normalize_bars(self._call(_fetch), lookback)
 
-    def fetch_index_bars(self, lookback: int = 252) -> list[dict[str, Any]]:
-        from datetime import date, timedelta
-        end = date.today()
+    def fetch_index_bars(self, lookback: int = 252, end: date | None = None) -> list[dict[str, Any]]:
+        from datetime import timedelta
+        end = end or date.today()
         start = end - timedelta(days=lookback * 2)
         limit = min(20000, (end - start).days + 1)
 
@@ -236,7 +259,22 @@ class VnstockProvider:
             # when the type field is available.
             if any(r.get("type") for r in records):
                 records = [r for r in records if str(r.get("type", "")).lower() == "stock"]
-            return [str(r.get("symbol") or r.get("ticker")) for r in records]
+            return records
 
-        result = self._call(_fetch)
-        return [s for s in result if s and s != "None"]
+        records = self._call(_fetch)
+        symbols = []
+        exchanges = {}
+        for record in records:
+            symbol = str(record.get("symbol") or record.get("ticker"))
+            if not symbol or symbol == "None":
+                continue
+            symbols.append(symbol)
+            exchange = record.get("exchange") or record.get("board") or record.get("comGroupCode")
+            if exchange:
+                exchanges[symbol.upper()] = str(exchange)
+        self._exchanges = exchanges
+        return symbols
+
+    def exchanges(self) -> dict[str, str]:
+        """Exchange per symbol from the last universe fetch (may be empty)."""
+        return dict(self._exchanges)

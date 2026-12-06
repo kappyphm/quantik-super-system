@@ -8,7 +8,8 @@ No DB, no network. Input is plain python lists/dicts:
 Implements sections 2-4 of docs/analysis/analysis-engine-principles.md:
 features, 21 tristate criteria (S1-S7 / A1-A7 / D1-D7), group scores,
 overall_score = max(strong, accumulation), assessment thresholds 57/43,
-hard_pass (avg vol20 >= 100_000), ranking_eligible.
+hard_pass (20-session average traded value >= 1 billion VND), price-limit
+checks per exchange, ranking_eligible.
 
 Tristate: each criterion is TRUE / FALSE / UNAVAILABLE with a reason code:
   INVALID_OR_MISSING_BARS, INSUFFICIENT_HISTORY, INPUT_UNAVAILABLE,
@@ -33,6 +34,17 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from app.market_rules import (  # noqa: F401  (re-exported for the serving path)
+    CEILING_LOCK_FRACTION,
+    PRICE_LIMIT_EPS,
+    PRICE_LIMITS,
+    WIDEST_PRICE_LIMIT,
+    has_bad_bar,
+    is_ceiling_locked,
+    max_abs_daily_move,
+    normalize_exchange,
+)
+
 TRUE = "TRUE"
 FALSE = "FALSE"
 UNAVAILABLE = "UNAVAILABLE"
@@ -42,7 +54,9 @@ R_HISTORY = "INSUFFICIENT_HISTORY"
 R_INPUT = "INPUT_UNAVAILABLE"
 R_NO_COMPARISON = "NO_COMPARISON_SESSIONS"
 
-MIN_AVG_VOLUME_20 = 100_000
+R_BAD_BAR = "UNADJUSTED_OR_BAD_BAR"
+
+MIN_TRADED_VALUE_20_VND = 1_000_000_000
 
 # rule_id -> (group, min_sessions)
 RULES: dict[str, tuple[str, int]] = {
@@ -386,7 +400,12 @@ def assess(strong: float, accumulation: float, distribution: float) -> str:
     return "NEUTRAL"
 
 
-def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = None) -> dict[str, Any]:
+def score_symbol(
+    symbol: str,
+    bars: list[dict],
+    index_bars: list[dict] | None = None,
+    exchange: str | None = None,
+) -> dict[str, Any]:
     invalid = validate_bars(bars)
     if invalid is not None:
         criteria = {rule: _criterion(UNAVAILABLE, invalid) for rule in RULES}
@@ -399,6 +418,8 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
             "assessment": "NEUTRAL",
             "hard_pass": False,
             "ranking_eligible": False,
+            "ceiling_locked": None,
+            "exchange": normalize_exchange(exchange),
             "features": {},
             "rejection_reasons": ["INVALID_OR_MISSING_BARS"],
         }
@@ -410,10 +431,18 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
     accumulation = groups["accumulation"]["score"]
     distribution = groups["distribution"]["score"]
     overall = max(strong, accumulation)
+    exchange = normalize_exchange(exchange)
     vol_avg20 = features["vol_avg20"]
-    hard_pass = vol_avg20 is not None and vol_avg20 >= MIN_AVG_VOLUME_20
+    traded_value = None
+    if vol_avg20 is not None:
+        # Bars are VND by provider contract (provider normalizes using the
+        # source-declared price_unit); never infer the unit from prices.
+        traded_value = features["close"] * vol_avg20
+    features["traded_value_20_vnd"] = traded_value
+    hard_pass = traded_value is not None and traded_value >= MIN_TRADED_VALUE_20_VND
+    bad_bar = has_bad_bar(bars, exchange)
     any_unavailable = any(c["state"] == UNAVAILABLE for c in criteria.values())
-    ranking_eligible = hard_pass and not any_unavailable
+    ranking_eligible = hard_pass and not any_unavailable and not bad_bar
 
     rejection: list[str] = []
     if vol_avg20 is None:
@@ -422,6 +451,8 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
         rejection.append("SCREENING_LOW_LIQUIDITY")
     if any_unavailable and vol_avg20 is not None:
         rejection.append("SCREENING_INSUFFICIENT_HISTORY")
+    if bad_bar:
+        rejection.append(R_BAD_BAR)
 
     return {
         "symbol": symbol,
@@ -431,18 +462,49 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
         "assessment": assess(strong, accumulation, distribution),
         "hard_pass": hard_pass,
         "ranking_eligible": ranking_eligible,
+        "ceiling_locked": is_ceiling_locked(bars, exchange),
+        "exchange": exchange,
         "features": features,
         "rejection_reasons": rejection,
     }
 
 
+def traded_value_20(result: dict[str, Any]) -> float:
+    """Average traded value over 20 sessions in VND, 0 if unknown."""
+    value = (result.get("features") or {}).get("traded_value_20_vnd")
+    return float(value) if _is_finite_number(value) else 0.0
+
+
+def _rank_top(eligible: list[dict[str, Any]], key, top_n: int, rank_field: str, tied_field: str) -> list[dict[str, Any]]:
+    """Order by key, number the top_n rows and flag rows tied with a neighbour.
+
+    Symbol is only the last sort key so the order is deterministic; a row whose
+    key equals an adjacent row's (also across the top_n cut) is flagged so the
+    order between them is not presented as a real ranking difference.
+    """
+    ordered = sorted(eligible, key=lambda r: (key(r), r["symbol"]))
+    keys = [key(r) for r in ordered]
+    top = ordered[:top_n]
+    for i, r in enumerate(top):
+        r[rank_field] = i + 1
+        r[tied_field] = (i > 0 and keys[i] == keys[i - 1]) or (
+            i + 1 < len(ordered) and keys[i] == keys[i + 1]
+        )
+    return top
+
+
 def rank_results(results: list[dict[str, Any]], top_n: int = 70) -> dict[str, list[dict[str, Any]]]:
     """Rank eligible results. Returns {"overall": [...], "distribution": [...]}.
 
-    Overall: (-overall_score, -strong, -accumulation, distribution, symbol).
-    Distribution: (-distribution_score, symbol). Each entry gets "rank".
+    Group scores take only 8 discrete values, so ties are broken by 20-session
+    traded value: more liquid first on the overall board, less liquid first on
+    the distribution board (illiquidity is the riskier side). Rows still tied
+    after that are flagged with rank_*_tied.
     """
     eligible = [r for r in results if r.get("ranking_eligible")]
+    # A symbol locked at the ceiling cannot be bought at the close, so it never
+    # enters the overall (buy-side) board; it stays on the distribution board.
+    buyable = [r for r in eligible if not r.get("ceiling_locked")]
 
     def overall_key(r: dict[str, Any]) -> tuple:
         return (
@@ -450,16 +512,12 @@ def rank_results(results: list[dict[str, Any]], top_n: int = 70) -> dict[str, li
             -r["groups"]["strong"]["score"],
             -r["groups"]["accumulation"]["score"],
             r["groups"]["distribution"]["score"],
-            r["symbol"],
+            -traded_value_20(r),
         )
 
-    overall = sorted(eligible, key=overall_key)[:top_n]
-    distribution = sorted(
-        eligible,
-        key=lambda r: (-r["groups"]["distribution"]["score"], r["symbol"]),
-    )[:top_n]
-    for i, r in enumerate(overall, start=1):
-        r["rank_overall"] = i
-    for i, r in enumerate(distribution, start=1):
-        r["rank_distribution"] = i
+    def distribution_key(r: dict[str, Any]) -> tuple:
+        return (-r["groups"]["distribution"]["score"], traded_value_20(r))
+
+    overall = _rank_top(buyable, overall_key, top_n, "rank_overall", "rank_overall_tied")
+    distribution = _rank_top(eligible, distribution_key, top_n, "rank_distribution", "rank_distribution_tied")
     return {"overall": overall, "distribution": distribution}

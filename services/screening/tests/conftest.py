@@ -14,12 +14,14 @@ os.environ.setdefault("QUANTIK_IDENTITY_URL", "")
 
 import pytest  # noqa: E402
 
-from app.db import init_db, reset_engine  # noqa: E402
+from app.db import get_engine, init_db, reset_engine  # noqa: E402
+from app.models import Base  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def fresh_db():
     reset_engine()
+    Base.metadata.drop_all(bind=get_engine())
     init_db()
     yield
     reset_engine()
