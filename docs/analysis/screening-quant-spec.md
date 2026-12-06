@@ -2,7 +2,7 @@
 
 ## Trạng thái và mục tiêu
 
-Đặc tả này điều chỉnh lõi nghiên cứu và thiết kế tích hợp. Scheduler, API và board public hiện hành tiếp tục chạy đường phục vụ của chúng cho đến khi có bản phát hành được nghiệm thu.
+Đặc tả này điều chỉnh lõi nghiên cứu và thiết kế tích hợp. Scheduler, API và board public hiện hành tiếp tục chạy đường phục vụ của chúng cho đến khi có bản phát hành được nghiệm thu. Mô hình này là đích của board public, thứ tự tích hợp ghi tại [ADR 0012](../decisions/0012-screening-quant-board.md).
 
 Screening xếp hạng cổ phiếu HOSE, HNX và UPCoM theo cơ hội và rủi ro. Board có tối đa năm mã mỗi nhóm cùng mốc dữ liệu, lý do chọn và thao tác mở Quant. Đơn vị nghiên cứu là một mã tại một mốc ra quyết định. Hiệu quả được đo trên quyết định có thể thực thi sau phí và rủi ro.
 
