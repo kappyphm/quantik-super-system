@@ -15,7 +15,7 @@ from datetime import date, datetime
 from math import isfinite, sqrt
 from statistics import fmean
 
-from app.research.data import Bar, MarketSnapshot
+from app.research.data import POINT_IN_TIME, Bar, MarketSnapshot
 from app.research.factors import FACTOR_NAMES, build_samples
 from app.research.holder_risk import decision_evidence
 from app.research.model import VN_TZ, ModelConfig
@@ -23,7 +23,7 @@ from app.research.ranking import RankingPolicy
 from app.research.study import build_research_boards
 
 BASELINES = ("cash", "equal_weight", "momentum")
-BOOTSTRAP_BLOCK_DAYS = 5
+BOOTSTRAP_MIN_BLOCK_DAYS = 5
 BOOTSTRAP_DRAWS = 2000
 
 
@@ -93,6 +93,7 @@ class StudyReport:
     horizon: int
     development: Summary
     holdout: Summary
+    gate_evidence: bool = False
     scores: list[CutoffScore] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -104,15 +105,18 @@ def _mean(values) -> float | None:
     return fmean(values) if values else None
 
 
-def block_bootstrap_ci(by_day: dict[date, list[float]], *, seed: int = 7) -> tuple[float, float] | None:
+def block_bootstrap_ci(
+    by_day: dict[date, list[float]], *, block_days: int = BOOTSTRAP_MIN_BLOCK_DAYS, seed: int = 7
+) -> tuple[float, float] | None:
     """95% interval of the mean daily value, resampling blocks of consecutive
     days so overlapping holding periods stay together."""
     days = sorted(by_day)
     daily = [fmean(by_day[d]) for d in days]
-    if len(daily) < 2 * BOOTSTRAP_BLOCK_DAYS:
+    b = max(block_days, BOOTSTRAP_MIN_BLOCK_DAYS)
+    if len(daily) < 2 * b:
         return None
     rng = random.Random(seed)
-    n, b = len(daily), BOOTSTRAP_BLOCK_DAYS
+    n = len(daily)
     means = []
     for _ in range(BOOTSTRAP_DRAWS):
         sample = []
@@ -124,7 +128,7 @@ def block_bootstrap_ci(by_day: dict[date, list[float]], *, seed: int = 7) -> tup
     return means[int(0.025 * len(means))], means[int(0.975 * len(means)) - 1]
 
 
-def _summarise(scores: Sequence[CutoffScore]) -> Summary:
+def _summarise(scores: Sequence[CutoffScore], horizon: int) -> Summary:
     if not scores:
         return Summary()
     ready = [s for s in scores if s.status == "READY"]
@@ -143,7 +147,7 @@ def _summarise(scores: Sequence[CutoffScore]) -> Summary:
         interval_coverage=hits / total if total else None,
         mean_good_return=_mean(s.good_return for s in ready),
         mean_excess_vs_equal_weight=_mean(v for vs in excess_by_day.values() for v in vs),
-        excess_ci_95=block_bootstrap_ci(excess_by_day),
+        excess_ci_95=block_bootstrap_ci(excess_by_day, block_days=horizon),
         mean_excess_vs_momentum=_mean(
             s.good_return - s.momentum_return for s in ready
             if s.momentum_return is not None and s.good_return is not None
@@ -183,6 +187,8 @@ def run_study(
     )
     dates = sorted({c.astimezone(VN_TZ).date() for c in cutoffs})
     first_holdout = dates[int(len(dates) * (1 - holdout_fraction))] if holdout_fraction and dates else None
+    # Embargo: development cutoffs whose label window reaches into the holdout are dropped.
+    embargo_start = dates[max(0, dates.index(first_holdout) - horizon)] if first_holdout else None
     momentum_index = FACTOR_NAMES.index("rs_20")
 
     def realised(cutoff, instrument_id) -> float | None:
@@ -224,9 +230,14 @@ def run_study(
             avoid_return=_mean(avoid_r),
             universe_return=_mean(universe),
         ))
-    dev = [s for s in scores if not s.holdout]
+    dev = [
+        s for s in scores
+        if not s.holdout and (embargo_start is None or datetime.fromisoformat(s.cutoff_at).astimezone(VN_TZ).date() < embargo_start)
+    ]
     hold = [s for s in scores if s.holdout]
     return StudyReport(
         snapshot.source, snapshot.listing_coverage, FACTOR_NAMES, roundtrip_cost, horizon,
-        _summarise(dev), _summarise(hold), scores,
+        _summarise(dev, horizon), _summarise(hold, horizon),
+        gate_evidence=snapshot.listing_coverage == POINT_IN_TIME,
+        scores=scores,
     )

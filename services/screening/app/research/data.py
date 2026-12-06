@@ -18,6 +18,13 @@ from app.market_rules import PRICE_LIMIT_EPS, PRICE_LIMITS, WIDEST_PRICE_LIMIT, 
 from app.research.model import VN_TZ, require_aware
 
 SESSION_CLOSE = time(15, 0)
+# Assumption, not a measured source property: a completed daily bar is
+# treated as available 30 minutes after the 15:00 close. DNSE publishes
+# end-of-day data after the close; the exact publication moment is not
+# documented by the source, so the lag is configurable
+# (QUANTIK_PUBLICATION_LAG_MINUTES) and must be re-validated per source
+# before any gate relies on it. A too-short lag would let a backtest see
+# bars that did not exist at the cutoff (look-ahead).
 DEFAULT_PUBLICATION_LAG = timedelta(minutes=30)
 
 # Bar issues. A bar with an issue is dropped from the view and reported.
@@ -82,15 +89,20 @@ class MarketDataAdapter(Protocol):
     def daily_bars(self, instrument_id: str, start: date, end: date) -> Sequence[Mapping]: ...
 
 
-def bar_known_at(session: date, lag: timedelta = DEFAULT_PUBLICATION_LAG) -> datetime:
+def default_publication_lag() -> timedelta:
+    """Configured publication lag (QUANTIK_PUBLICATION_LAG_MINUTES, default 30)."""
+    from app.config import Settings
+
+    return timedelta(minutes=Settings().publication_lag_minutes)
+
+
+def bar_known_at(session: date, lag: timedelta | None = None) -> datetime:
     """A completed daily bar is available after the close plus the source's
-    publication lag: a 16:00 cutoff sees the day's bar, 09:00 and 12:00 do not."""
-    return datetime.combine(session, SESSION_CLOSE, tzinfo=VN_TZ) + lag
-
-
-def _price_unit(rows: Sequence[Mapping]) -> float:
-    closes = sorted(float(r["close"]) for r in rows)
-    return 1000.0 if closes and closes[len(closes) // 2] < 1000 else 1.0
+    publication lag: a 16:00 cutoff sees the day's bar, 09:00 and 12:00 do not.
+    ``lag=None`` uses the configured lag (see DEFAULT_PUBLICATION_LAG note)."""
+    return datetime.combine(session, SESSION_CLOSE, tzinfo=VN_TZ) + (
+        lag if lag is not None else default_publication_lag()
+    )
 
 
 def clean_bars(
@@ -99,17 +111,23 @@ def clean_bars(
     *,
     exchange: str | None | Mapping[date, str | None],
     calendar: TradingCalendar,
-    lag: timedelta = DEFAULT_PUBLICATION_LAG,
+    lag: timedelta | None = None,
 ) -> tuple[list[Bar], list[BarIssue]]:
-    """Normalise prices to VND, stamp availability and drop bars that cannot be
-    real sessions. ``exchange`` may map sessions to the exchange of the day for
-    an instrument that moved. Returns the kept bars in session order and the issues."""
+    """Stamp availability and drop bars that cannot be real sessions.
+
+    Rows must already be in VND: unit normalisation happens at the provider
+    boundary from the source-declared price unit, never inferred from prices
+    (a penny stock under 1,000 VND is indistinguishable from thousand-VND
+    quotes by magnitude alone). ``exchange`` may map sessions to the exchange
+    of the day for an instrument that moved. Returns the kept bars in session
+    order and the issues."""
     issues: list[BarIssue] = []
     by_session: dict[date, list[Mapping]] = {}
     for row in rows:
         by_session.setdefault(date.fromisoformat(str(row["date"])[:10]), []).append(row)
-    unit = _price_unit(rows)
     kept: list[Bar] = []
+    prev_session: date | None = None
+    prev_close: float | None = None
     for session in sorted(by_session):
         group = by_session[session]
         if len(group) > 1 and any(dict(r) != dict(group[0]) for r in group):
@@ -119,7 +137,7 @@ def clean_bars(
         if not calendar.is_trading_day(session):
             issues.append(BarIssue(instrument_id, session, NON_TRADING_DAY))
             continue
-        o, h, lo, c = (float(row[k]) * unit for k in ("open", "high", "low", "close"))
+        o, h, lo, c = (float(row[k]) for k in ("open", "high", "low", "close"))
         volume = float(row["volume"])
         if not all(isfinite(v) and v > 0 for v in (o, h, lo, c)):
             issues.append(BarIssue(instrument_id, session, INVALID_PRICE))
@@ -132,10 +150,18 @@ def clean_bars(
             continue
         day_exchange = exchange.get(session) if isinstance(exchange, Mapping) else exchange
         limit = PRICE_LIMITS.get(normalize_exchange(day_exchange) or "", WIDEST_PRICE_LIMIT)
-        if kept and abs(c / kept[-1].close - 1) > limit + PRICE_LIMIT_EPS:
+        # Compare against the previous session's close only when this bar is
+        # the immediately following trading session. Across a gap (halt,
+        # suspension, dropped bar) the accumulated move is not a one-session
+        # move, and corporate actions legitimately jump the reference price,
+        # so the limit check is skipped instead of rejecting valid bars.
+        adjacent = prev_session is not None and calendar.previous_trading_day(session) == prev_session
+        if adjacent and prev_close and abs(c / prev_close - 1) > limit + PRICE_LIMIT_EPS:
             issues.append(BarIssue(instrument_id, session, BEYOND_PRICE_LIMIT))
+            prev_session, prev_close = session, c
             continue
         kept.append(Bar(session, o, h, lo, c, volume, bar_known_at(session, lag)))
+        prev_session, prev_close = session, c
     return kept, issues
 
 
@@ -206,7 +232,7 @@ def load_snapshot(
     start: date,
     end: date,
     calendar: TradingCalendar,
-    lag: timedelta = DEFAULT_PUBLICATION_LAG,
+    lag: timedelta | None = None,
     instruments: Iterable[str] | None = None,
 ) -> MarketSnapshot:
     """Fetch listings and bars for [start, end]. A failing instrument is recorded
