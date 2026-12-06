@@ -177,7 +177,8 @@ def test_invalid_bars():
 
 
 def test_hard_pass_low_liquidity():
-    bars = make_bars([100 + i * 0.5 for i in range(60)], volumes=[50_000] * 60)
+    # ~115 thousand VND x 5,000 shares ~ 0.6 billion VND per session < 1 billion
+    bars = make_bars([100 + i * 0.5 for i in range(60)], volumes=[5_000] * 60)
     result = score_symbol("JJJ", bars, flat_index(60))
     assert result["hard_pass"] is False
     assert result["ranking_eligible"] is False

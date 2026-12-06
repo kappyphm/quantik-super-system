@@ -123,6 +123,7 @@ class VnstockProvider:
         self._last_call_at: float | None = None
         self._cooldown_until: float = 0.0
         self._cooldown_code: str = ""
+        self._exchanges: dict[str, str] = {}
 
     # -- rate limiting / cooldown -------------------------------------------
     def _reserve(self) -> None:
@@ -237,7 +238,22 @@ class VnstockProvider:
             # when the type field is available.
             if any(r.get("type") for r in records):
                 records = [r for r in records if str(r.get("type", "")).lower() == "stock"]
-            return [str(r.get("symbol") or r.get("ticker")) for r in records]
+            return records
 
-        result = self._call(_fetch)
-        return [s for s in result if s and s != "None"]
+        records = self._call(_fetch)
+        symbols = []
+        exchanges = {}
+        for record in records:
+            symbol = str(record.get("symbol") or record.get("ticker"))
+            if not symbol or symbol == "None":
+                continue
+            symbols.append(symbol)
+            exchange = record.get("exchange") or record.get("board") or record.get("comGroupCode")
+            if exchange:
+                exchanges[symbol.upper()] = str(exchange)
+        self._exchanges = exchanges
+        return symbols
+
+    def exchanges(self) -> dict[str, str]:
+        """Exchange per symbol from the last universe fetch (may be empty)."""
+        return dict(self._exchanges)

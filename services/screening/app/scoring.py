@@ -8,7 +8,8 @@ No DB, no network. Input is plain python lists/dicts:
 Implements sections 2-4 of docs/analysis/analysis-engine-principles.md:
 features, 21 tristate criteria (S1-S7 / A1-A7 / D1-D7), group scores,
 overall_score = max(strong, accumulation), assessment thresholds 57/43,
-hard_pass (avg vol20 >= 100_000), ranking_eligible.
+hard_pass (20-session average traded value >= 1 billion VND), price-limit
+checks per exchange, ranking_eligible.
 
 Tristate: each criterion is TRUE / FALSE / UNAVAILABLE with a reason code:
   INVALID_OR_MISSING_BARS, INSUFFICIENT_HISTORY, INPUT_UNAVAILABLE,
@@ -42,7 +43,20 @@ R_HISTORY = "INSUFFICIENT_HISTORY"
 R_INPUT = "INPUT_UNAVAILABLE"
 R_NO_COMPARISON = "NO_COMPARISON_SESSIONS"
 
-MIN_AVG_VOLUME_20 = 100_000
+R_BAD_BAR = "UNADJUSTED_OR_BAD_BAR"
+
+MIN_TRADED_VALUE_20_VND = 1_000_000_000
+
+# Daily price limits by exchange. A close-to-close move beyond the limit (plus
+# a rounding allowance) cannot be a real session on unadjusted-free data, so it
+# marks a corporate action that was not adjusted or a bad bar.
+PRICE_LIMITS = {"HOSE": 0.07, "HNX": 0.10, "UPCOM": 0.15}
+WIDEST_PRICE_LIMIT = max(PRICE_LIMITS.values())
+PRICE_LIMIT_EPS = 0.005
+# Close at the high with a move of at least 97% of the limit: buyers could not
+# fill at the close, so the symbol is not executable on the long side.
+CEILING_LOCK_FRACTION = 0.97
+_EXCHANGE_ALIASES = {"HSX": "HOSE", "HOSE": "HOSE", "HNX": "HNX", "UPCOM": "UPCOM", "UPC": "UPCOM"}
 
 # rule_id -> (group, min_sessions)
 RULES: dict[str, tuple[str, int]] = {
@@ -138,6 +152,45 @@ def _vol_ratio_at(volumes: list[float], i: int) -> float | None:
     if avg == 0:
         return None
     return volumes[i] / avg
+
+
+def normalize_exchange(exchange: str | None) -> str | None:
+    if not exchange:
+        return None
+    return _EXCHANGE_ALIASES.get(str(exchange).strip().upper())
+
+
+def price_unit_vnd(bars: list[dict]) -> float:
+    """VND per price unit. DNSE equity prices arrive in thousand VND (FPT near
+    60.6, not 60600); a median close below 1000 is read as thousand VND."""
+    closes = sorted(float(b["close"]) for b in bars)
+    if not closes:
+        return 1.0
+    return 1000.0 if closes[len(closes) // 2] < 1000 else 1.0
+
+
+def max_abs_daily_move(bars: list[dict]) -> float:
+    closes = [float(b["close"]) for b in bars]
+    moves = [abs(closes[i] / closes[i - 1] - 1) for i in range(1, len(closes)) if closes[i - 1] > 0]
+    return max(moves, default=0.0)
+
+
+def has_bad_bar(bars: list[dict], exchange: str | None) -> bool:
+    limit = PRICE_LIMITS.get(exchange or "", WIDEST_PRICE_LIMIT)
+    return max_abs_daily_move(bars) > limit + PRICE_LIMIT_EPS
+
+
+def is_ceiling_locked(bars: list[dict], exchange: str | None) -> bool | None:
+    """Whether the last session closed locked at the ceiling. None when the
+    exchange (and so the limit) is unknown."""
+    limit = PRICE_LIMITS.get(exchange or "")
+    if limit is None or len(bars) < 2:
+        return None
+    last, prev = bars[-1], bars[-2]
+    if float(prev["close"]) <= 0:
+        return None
+    move = float(last["close"]) / float(prev["close"]) - 1
+    return float(last["close"]) >= float(last["high"]) and move >= CEILING_LOCK_FRACTION * limit
 
 
 def _pct1_at(closes: list[float], i: int) -> float | None:
@@ -386,7 +439,12 @@ def assess(strong: float, accumulation: float, distribution: float) -> str:
     return "NEUTRAL"
 
 
-def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = None) -> dict[str, Any]:
+def score_symbol(
+    symbol: str,
+    bars: list[dict],
+    index_bars: list[dict] | None = None,
+    exchange: str | None = None,
+) -> dict[str, Any]:
     invalid = validate_bars(bars)
     if invalid is not None:
         criteria = {rule: _criterion(UNAVAILABLE, invalid) for rule in RULES}
@@ -399,6 +457,8 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
             "assessment": "NEUTRAL",
             "hard_pass": False,
             "ranking_eligible": False,
+            "ceiling_locked": None,
+            "exchange": normalize_exchange(exchange),
             "features": {},
             "rejection_reasons": ["INVALID_OR_MISSING_BARS"],
         }
@@ -410,10 +470,16 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
     accumulation = groups["accumulation"]["score"]
     distribution = groups["distribution"]["score"]
     overall = max(strong, accumulation)
+    exchange = normalize_exchange(exchange)
     vol_avg20 = features["vol_avg20"]
-    hard_pass = vol_avg20 is not None and vol_avg20 >= MIN_AVG_VOLUME_20
+    traded_value = None
+    if vol_avg20 is not None:
+        traded_value = features["close"] * price_unit_vnd(bars) * vol_avg20
+    features["traded_value_20_vnd"] = traded_value
+    hard_pass = traded_value is not None and traded_value >= MIN_TRADED_VALUE_20_VND
+    bad_bar = has_bad_bar(bars, exchange)
     any_unavailable = any(c["state"] == UNAVAILABLE for c in criteria.values())
-    ranking_eligible = hard_pass and not any_unavailable
+    ranking_eligible = hard_pass and not any_unavailable and not bad_bar
 
     rejection: list[str] = []
     if vol_avg20 is None:
@@ -422,6 +488,8 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
         rejection.append("SCREENING_LOW_LIQUIDITY")
     if any_unavailable and vol_avg20 is not None:
         rejection.append("SCREENING_INSUFFICIENT_HISTORY")
+    if bad_bar:
+        rejection.append(R_BAD_BAR)
 
     return {
         "symbol": symbol,
@@ -431,19 +499,17 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
         "assessment": assess(strong, accumulation, distribution),
         "hard_pass": hard_pass,
         "ranking_eligible": ranking_eligible,
+        "ceiling_locked": is_ceiling_locked(bars, exchange),
+        "exchange": exchange,
         "features": features,
         "rejection_reasons": rejection,
     }
 
 
 def traded_value_20(result: dict[str, Any]) -> float:
-    """Average traded value over 20 sessions (close x vol_avg20), 0 if unknown."""
-    features = result.get("features") or {}
-    close = features.get("close")
-    vol_avg20 = features.get("vol_avg20")
-    if not _is_finite_number(close) or not _is_finite_number(vol_avg20):
-        return 0.0
-    return float(close) * float(vol_avg20)
+    """Average traded value over 20 sessions in VND, 0 if unknown."""
+    value = (result.get("features") or {}).get("traded_value_20_vnd")
+    return float(value) if _is_finite_number(value) else 0.0
 
 
 def _rank_top(eligible: list[dict[str, Any]], key, top_n: int, rank_field: str, tied_field: str) -> list[dict[str, Any]]:
@@ -473,6 +539,9 @@ def rank_results(results: list[dict[str, Any]], top_n: int = 70) -> dict[str, li
     after that are flagged with rank_*_tied.
     """
     eligible = [r for r in results if r.get("ranking_eligible")]
+    # A symbol locked at the ceiling cannot be bought at the close, so it never
+    # enters the overall (buy-side) board; it stays on the distribution board.
+    buyable = [r for r in eligible if not r.get("ceiling_locked")]
 
     def overall_key(r: dict[str, Any]) -> tuple:
         return (
@@ -486,6 +555,6 @@ def rank_results(results: list[dict[str, Any]], top_n: int = 70) -> dict[str, li
     def distribution_key(r: dict[str, Any]) -> tuple:
         return (-r["groups"]["distribution"]["score"], traded_value_20(r))
 
-    overall = _rank_top(eligible, overall_key, top_n, "rank_overall", "rank_overall_tied")
+    overall = _rank_top(buyable, overall_key, top_n, "rank_overall", "rank_overall_tied")
     distribution = _rank_top(eligible, distribution_key, top_n, "rank_distribution", "rank_distribution_tied")
     return {"overall": overall, "distribution": distribution}

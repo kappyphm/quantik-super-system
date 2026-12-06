@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 300
     provider_max_retries: int = 2
     screening_scheduler_enabled: bool = False
+    market_holidays: str = ""  # comma-separated ISO dates announced by the exchanges
 
     class Config:
         env_prefix = "QUANTIK_"
