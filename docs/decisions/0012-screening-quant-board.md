@@ -15,4 +15,15 @@ Thứ tự tích hợp, mỗi bước một issue và một PR:
 7. PR hợp đồng API board, được duyệt trước khi code.
 8. Chuyển board public sang bản quant, gỡ 21 tiêu chí, kiểm chứng qua domain công khai, proxy FE và xác thực.
 
+Nghiệm thu gate do người duyệt theo [ADR 0009](0009-owners.md), không PR nào tự tuyên bố qua gate:
+
+| Gate | Người nghiệm thu | Bằng chứng |
+|---|---|---|
+| Nguồn | Khánh | Lượt chạy nguồn thật có quyền dữ liệu, universe point-in-time (`POINT_IN_TIME`), mốc khả dụng đã đối chiếu với nguồn |
+| Dự báo | Khánh và Long | Báo cáo walk-forward trên lịch sử thật với universe `POINT_IN_TIME`, holdout khóa trước, chỉ số và khoảng tin cậy theo đặc tả |
+| Chính sách | Long | Báo cáo nhóm Tốt, Tránh so với các đối chứng của đặc tả trên cùng holdout |
+| Vận hành | Khánh | Shadow chạy trên staging đủ số phiên của đặc tả, thời gian một lượt đo được, không lượt nào ghi vào con trỏ public |
+
+Universe `CURRENT_ONLY` mắc survivorship bias, kết quả trên universe này không dùng làm bằng chứng cho gate nào.
+
 Bước 5 và 6 cần dữ liệu lịch sử từ nguồn đã được cấp quyền. Kết quả kiểm định trên fixture tổng hợp chỉ xác nhận hành vi phần mềm, không thay thế gate Dự báo và Chính sách.
