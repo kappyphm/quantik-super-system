@@ -110,3 +110,10 @@ def test_shadow_slots_join_the_schedule_only_when_enabled():
     assert _next_trigger(morning, CAL, shadow=False)[1] == "AM"
     assert _next_trigger(morning, CAL, shadow=True)[1] == "Q09"
     assert _next_trigger(datetime(2026, 3, 16, 15, 30, tzinfo=TZ), CAL, shadow=True)[1] == "Q16"
+
+
+def test_only_listed_slots_route_to_shadow():
+    from app.scheduler import SHADOW_SLOTS
+
+    assert SHADOW_SLOTS == {"Q09", "Q12", "Q16"}
+    assert "QX" not in SHADOW_SLOTS

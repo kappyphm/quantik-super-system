@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 TRIGGERS = (("AM", time(11, 30)), ("PM", time(15, 0)))
 SHADOW_TRIGGERS = (("Q09", time(9, 0)), ("Q12", time(12, 0)), ("Q16", time(16, 0)))
+SHADOW_SLOTS = frozenset(slot for slot, _ in SHADOW_TRIGGERS)
 
 _stop_event = threading.Event()
 _thread: threading.Thread | None = None
@@ -27,7 +28,7 @@ _thread: threading.Thread | None = None
 
 def run_session(slot: str) -> dict:
     """Run one screening session now (used by the scheduler and manually)."""
-    if slot.startswith("Q"):
+    if slot in SHADOW_SLOTS:
         from app.research.shadow import run_shadow
 
         logger.info("quant shadow %s starting", slot)
@@ -47,12 +48,8 @@ def _triggers(shadow: bool) -> tuple[tuple[str, time], ...]:
 
 
 def _next_trigger(
-    now: datetime, calendar: TradingCalendar | None = None, shadow: bool | None = None
+    now: datetime, calendar: TradingCalendar | None = None, shadow: bool = False
 ) -> tuple[datetime, str]:
-    if shadow is None:
-        from app.config import Settings
-
-        shadow = Settings().quant_shadow_enabled
     if calendar is None:
         from app.pipeline import calendar_for
 
@@ -72,9 +69,12 @@ def _next_trigger(
 
 
 def _loop() -> None:
+    from app.config import Settings
+
+    shadow = Settings().quant_shadow_enabled
     while not _stop_event.is_set():
         now = datetime.now(TZ)
-        when, slot = _next_trigger(now)
+        when, slot = _next_trigger(now, shadow=shadow)
         wait = max(0.0, (when - now).total_seconds())
         logger.info("next screening trigger %s at %s", slot, when.isoformat())
         if _stop_event.wait(timeout=wait):

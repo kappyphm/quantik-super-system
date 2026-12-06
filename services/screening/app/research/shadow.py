@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import zlib
+import hashlib
 from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select, text
@@ -49,7 +49,8 @@ def params_hash(params: dict) -> str:
 
 def _lock(session: Session, cutoff: datetime) -> None:
     if session.get_bind().dialect.name == "postgresql":
-        key = zlib.crc32(f"quant-shadow:{cutoff.isoformat()}".encode())
+        digest = hashlib.sha256(f"quantik-quant-shadow:{cutoff.isoformat()}".encode()).digest()
+        key = int.from_bytes(digest[:8], "big", signed=True)
         session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
 
 
