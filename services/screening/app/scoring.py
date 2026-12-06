@@ -436,11 +436,41 @@ def score_symbol(symbol: str, bars: list[dict], index_bars: list[dict] | None = 
     }
 
 
+def traded_value_20(result: dict[str, Any]) -> float:
+    """Average traded value over 20 sessions (close x vol_avg20), 0 if unknown."""
+    features = result.get("features") or {}
+    close = features.get("close")
+    vol_avg20 = features.get("vol_avg20")
+    if not _is_finite_number(close) or not _is_finite_number(vol_avg20):
+        return 0.0
+    return float(close) * float(vol_avg20)
+
+
+def _rank_top(eligible: list[dict[str, Any]], key, top_n: int, rank_field: str, tied_field: str) -> list[dict[str, Any]]:
+    """Order by key, number the top_n rows and flag rows tied with a neighbour.
+
+    Symbol is only the last sort key so the order is deterministic; a row whose
+    key equals an adjacent row's (also across the top_n cut) is flagged so the
+    order between them is not presented as a real ranking difference.
+    """
+    ordered = sorted(eligible, key=lambda r: (key(r), r["symbol"]))
+    keys = [key(r) for r in ordered]
+    top = ordered[:top_n]
+    for i, r in enumerate(top):
+        r[rank_field] = i + 1
+        r[tied_field] = (i > 0 and keys[i] == keys[i - 1]) or (
+            i + 1 < len(ordered) and keys[i] == keys[i + 1]
+        )
+    return top
+
+
 def rank_results(results: list[dict[str, Any]], top_n: int = 70) -> dict[str, list[dict[str, Any]]]:
     """Rank eligible results. Returns {"overall": [...], "distribution": [...]}.
 
-    Overall: (-overall_score, -strong, -accumulation, distribution, symbol).
-    Distribution: (-distribution_score, symbol). Each entry gets "rank".
+    Group scores take only 8 discrete values, so ties are broken by 20-session
+    traded value: more liquid first on the overall board, less liquid first on
+    the distribution board (illiquidity is the riskier side). Rows still tied
+    after that are flagged with rank_*_tied.
     """
     eligible = [r for r in results if r.get("ranking_eligible")]
 
@@ -450,16 +480,12 @@ def rank_results(results: list[dict[str, Any]], top_n: int = 70) -> dict[str, li
             -r["groups"]["strong"]["score"],
             -r["groups"]["accumulation"]["score"],
             r["groups"]["distribution"]["score"],
-            r["symbol"],
+            -traded_value_20(r),
         )
 
-    overall = sorted(eligible, key=overall_key)[:top_n]
-    distribution = sorted(
-        eligible,
-        key=lambda r: (-r["groups"]["distribution"]["score"], r["symbol"]),
-    )[:top_n]
-    for i, r in enumerate(overall, start=1):
-        r["rank_overall"] = i
-    for i, r in enumerate(distribution, start=1):
-        r["rank_distribution"] = i
+    def distribution_key(r: dict[str, Any]) -> tuple:
+        return (-r["groups"]["distribution"]["score"], traded_value_20(r))
+
+    overall = _rank_top(eligible, overall_key, top_n, "rank_overall", "rank_overall_tied")
+    distribution = _rank_top(eligible, distribution_key, top_n, "rank_distribution", "rank_distribution_tied")
     return {"overall": overall, "distribution": distribution}
