@@ -48,6 +48,10 @@ Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ 
 
 Nhãn là lợi suất gộp từ lần mua khả thi đến giá đóng cửa sau 10 phiên. Lần mua khả thi: cutoff trước 09:15 mua giá mở cửa cùng ngày, cutoff trong phiên mua giá đóng cửa cùng ngày, cutoff sau 15:00 mua giá mở cửa phiên kế tiếp. Phiên không có khối lượng hoặc khóa trần (giá thấp nhất bằng cao nhất ở biên độ) không khớp, nhãn mang lợi suất rỗng. Nhãn khả dụng khi nến phiên thoát được công bố. Cờ đủ điều kiện mua yêu cầu giá trị giao dịch trung bình 20 phiên từ 1 tỷ VND và phiên gần nhất không khóa trần.
 
+### Điểm rủi ro holder
+
+`app/research/holder_risk.py`, phiên bản `holder-freq-v1`. Với mỗi phiên bắt đầu trong 250 phiên gần nhất mà toàn bộ cửa sổ giữ 10 phiên đã khả dụng tại cutoff, sự kiện là giá đóng cửa giảm từ 10% trở lên so với phiên bắt đầu, hoặc có phiên khóa sàn (giá thấp nhất bằng cao nhất ở biên độ giảm). Điểm là tỷ lệ cửa sổ có sự kiện, cần ít nhất 60 cửa sổ. Đây là tần suất thực nghiệm của chính mã; mức độ khớp với xác suất ngoài mẫu được đo trong walk-forward. `decision_evidence` trả cờ đủ điều kiện mua và điểm rủi ro cho mọi mã niêm yết tại cutoff.
+
 ## Mô hình và quy tắc chọn
 
 Ký hiệu F(t) là thông tin khả dụng tại cutoff, X(i,t) là vector factor. Mỗi họ factor có định nghĩa, đơn vị, độ phủ, kiểm soát thiếu và giả thuyết kinh tế. Bắt đầu với sức mạnh tương đối, reversal, biến động, liquidity và bối cảnh thị trường. Factor doanh nghiệp và vi cấu trúc có cổng riêng theo độ phủ và thời điểm công bố.
