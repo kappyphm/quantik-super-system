@@ -33,6 +33,21 @@ Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ 
 - `listing_coverage` ghi phạm vi của nguồn niêm yết. `VnstockAdapter` chỉ có danh sách hiện tại nên mang `CURRENT_ONLY`, phù hợp khảo sát tái dựng. `ListingHistoryAdapter` nhận lịch sử niêm yết từ bộ dữ liệu được cấp và mang `POINT_IN_TIME`, là điều kiện của backtest.
 - Mã lỗi khi tải được ghi trong `failed`, các mã khác vẫn nạp. `coverage(cutoff)` trả tỷ lệ mã có phiên mới nhất theo từng sàn.
 
+### Factor và nhãn
+
+`app/research/factors.py` tính từ nến đã khả dụng tại cutoff, phiên bản `pit-v1`, cần ít nhất 61 phiên trùng với VNINDEX.
+
+| Factor | Định nghĩa |
+| --- | --- |
+| rs_20 | Lợi suất 20 phiên trừ beta × lợi suất VNINDEX 20 phiên, beta hồi quy trên 60 lợi suất ngày trước đó |
+| return_5 | Lợi suất 5 phiên, đầu vào reversal |
+| volatility_20 | Độ lệch chuẩn lợi suất ngày 20 phiên |
+| log_value_20 | Log giá trị giao dịch trung bình 20 phiên (VND) |
+| amihud_20 | Trung bình \|lợi suất ngày\| trên giá trị giao dịch tính bằng tỷ VND, 20 phiên |
+| market_return_20, market_volatility_20 | Lợi suất và độ lệch chuẩn VNINDEX 20 phiên |
+
+Nhãn là lợi suất gộp từ lần mua khả thi đến giá đóng cửa sau 10 phiên. Lần mua khả thi: cutoff trước 09:15 mua giá mở cửa cùng ngày, cutoff trong phiên mua giá đóng cửa cùng ngày, cutoff sau 15:00 mua giá mở cửa phiên kế tiếp. Phiên không có khối lượng hoặc khóa trần (giá thấp nhất bằng cao nhất ở biên độ) không khớp, nhãn mang lợi suất rỗng. Lệnh không khớp không được thử lại ở phiên kế tiếp: quyết định của cutoff đó là không tạo vị thế, nên mã chỉ kẹt một phiên cũng mang nhãn rỗng và làm tăng tỉ lệ abstain. Giá khớp cutoff trong phiên là giá đóng cửa xác định ở phiên ATC kết thúc 14:45; dùng giá này làm giá khớp là giả định lạc quan nhẹ. Nhãn khả dụng khi nến phiên thoát được công bố. Cờ đủ điều kiện mua yêu cầu giá trị giao dịch trung bình 20 phiên từ 1 tỷ VND và phiên gần nhất không khóa trần. `build_samples` quét lại toàn bộ nến của mã ở mỗi cutoff; thời gian chạy walk-forward trên lịch sử dài phải được đo khi chạy dữ liệu thật.
+
 ## Mô hình và quy tắc chọn
 
 Ký hiệu F(t) là thông tin khả dụng tại cutoff, X(i,t) là vector factor. Mỗi họ factor có định nghĩa, đơn vị, độ phủ, kiểm soát thiếu và giả thuyết kinh tế. Bắt đầu với sức mạnh tương đối, reversal, biến động, liquidity và bối cảnh thị trường. Factor doanh nghiệp và vi cấu trúc có cổng riêng theo độ phủ và thời điểm công bố.
