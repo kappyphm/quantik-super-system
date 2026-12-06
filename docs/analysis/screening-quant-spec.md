@@ -99,6 +99,15 @@ Chạy trên dữ liệu nguồn, giá chỉ nằm trong bộ nhớ, chỉ ghi b
 
 Không có `--listing-history` thì universe chỉ gồm mã đang niêm yết (`CURRENT_ONLY`) và kết quả lệch lên do thiếu mã đã hủy.
 
+### Worker shadow
+
+`app/research/shadow.run_shadow` chạy board quant tại cutoff 09:00, 12:00 và 16:00 (slot Q09, Q12, Q16) khi `QUANTIK_QUANT_SHADOW_ENABLED=true`, cùng vòng lịch với scheduler hiện tại.
+
+- Mỗi lượt nạp khoảng 420 ngày lịch sử, fit ridge trên các cutoff 16:00 của `QUANTIK_QUANT_TRAINING_DAYS` phiên trước, hiệu chuẩn 20 ngày, dự báo cho cutoff với chi phí `QUANTIK_QUANT_ROUNDTRIP_COST`.
+- Khoá theo cutoff; cutoff đã có lượt COMPLETED trả lại lượt đó.
+- Lượt ở trạng thái WAITING_DATA khi thiếu VNINDEX, lỗi tải vượt 10% universe hoặc độ phủ một sàn dưới 90%.
+- Lưu `quant_shadow_runs` (tham số, `params_hash`, `code_version`, nguồn, phạm vi universe, độ phủ, kết quả fold) và `quant_shadow_picks` (nhóm, hạng, dự báo ròng và dải, điểm rủi ro holder). Không lưu giá. Không đọc hay ghi `published_screenings`.
+
 ## Công bố và nghiệm thu
 
 Một codebase Screening cho nghiên cứu, worker quét và API đọc. Tính forecast và ranking bằng cùng code thuần. Phiên bản gắn với schema factor, model, hiệu chuẩn, quy tắc chi phí và chọn mã. Promotion sau walk-forward, đánh giá holdout và shadow có đủ nhãn đã đáo hạn. Một lần retry giữ nguyên định danh lượt, cutoff và phiên bản.

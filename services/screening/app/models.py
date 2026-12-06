@@ -63,3 +63,35 @@ class PublishedScreening(Base):
     slot: Mapped[str] = mapped_column(String(8), primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("screening_runs.id"), nullable=False)
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class QuantShadowRun(Base):
+    """One shadow evaluation of the quant board at a cutoff. Never published."""
+
+    __tablename__ = "quant_shadow_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    slot: Mapped[str] = mapped_column(String(8), nullable=False)
+    cutoff_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="RUNNING")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class QuantShadowPick(Base):
+    """A forecast and its list membership. Forecasts are model outputs, not prices."""
+
+    __tablename__ = "quant_shadow_picks"
+    __table_args__ = (UniqueConstraint("run_id", "board", "instrument_id", name="uq_quant_shadow_pick"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(ForeignKey("quant_shadow_runs.id"), nullable=False, index=True)
+    board: Mapped[str] = mapped_column(String(8), nullable=False)
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    instrument_id: Mapped[str] = mapped_column(String(16), nullable=False)
+    expected_net_return: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lower_net_return: Mapped[float | None] = mapped_column(Float, nullable=True)
+    upper_net_return: Mapped[float | None] = mapped_column(Float, nullable=True)
+    holder_risk: Mapped[float | None] = mapped_column(Float, nullable=True)

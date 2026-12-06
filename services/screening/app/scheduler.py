@@ -1,6 +1,8 @@
 """Lịch chạy quét lọc theo phiên AM/PM (Asia/Ho_Chi_Minh).
 
-AM trigger 11:30, PM trigger 15:00 on trading days (app.market_calendar). Stdlib-only loop in a daemon
+AM trigger 11:30, PM trigger 15:00 on trading days (app.market_calendar).
+With QUANTIK_QUANT_SHADOW_ENABLED the quant shadow also runs at 09:00, 12:00
+and 16:00 (slots Q09, Q12, Q16); shadow runs never publish. Stdlib-only loop in a daemon
 thread; start_scheduler() is opt-in (main.py does not start it automatically,
 tests never run it).
 """
@@ -17,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 TRIGGERS = (("AM", time(11, 30)), ("PM", time(15, 0)))
+SHADOW_TRIGGERS = (("Q09", time(9, 0)), ("Q12", time(12, 0)), ("Q16", time(16, 0)))
+SHADOW_SLOTS = frozenset(slot for slot, _ in SHADOW_TRIGGERS)
 
 _stop_event = threading.Event()
 _thread: threading.Thread | None = None
@@ -24,6 +28,13 @@ _thread: threading.Thread | None = None
 
 def run_session(slot: str) -> dict:
     """Run one screening session now (used by the scheduler and manually)."""
+    if slot in SHADOW_SLOTS:
+        from app.research.shadow import run_shadow
+
+        logger.info("quant shadow %s starting", slot)
+        summary = run_shadow(slot, datetime.now(TZ))
+        logger.info("quant shadow %s run %s status %s", slot, summary["run_id"], summary["status"])
+        return summary
     from app.pipeline import run_screening
 
     logger.info("screening session %s starting", slot)
@@ -32,7 +43,13 @@ def run_session(slot: str) -> dict:
     return summary
 
 
-def _next_trigger(now: datetime, calendar: TradingCalendar | None = None) -> tuple[datetime, str]:
+def _triggers(shadow: bool) -> tuple[tuple[str, time], ...]:
+    return TRIGGERS + SHADOW_TRIGGERS if shadow else TRIGGERS
+
+
+def _next_trigger(
+    now: datetime, calendar: TradingCalendar | None = None, shadow: bool = False
+) -> tuple[datetime, str]:
     if calendar is None:
         from app.pipeline import calendar_for
 
@@ -42,7 +59,7 @@ def _next_trigger(now: datetime, calendar: TradingCalendar | None = None) -> tup
         day = (now + timedelta(days=day_offset)).date()
         if not calendar.is_trading_day(day):
             continue
-        for slot, at in TRIGGERS:
+        for slot, at in _triggers(shadow):
             when = datetime.combine(day, at, tzinfo=TZ)
             if when > now:
                 candidates.append((when, slot))
@@ -52,9 +69,12 @@ def _next_trigger(now: datetime, calendar: TradingCalendar | None = None) -> tup
 
 
 def _loop() -> None:
+    from app.config import Settings
+
+    shadow = Settings().quant_shadow_enabled
     while not _stop_event.is_set():
         now = datetime.now(TZ)
-        when, slot = _next_trigger(now)
+        when, slot = _next_trigger(now, shadow=shadow)
         wait = max(0.0, (when - now).total_seconds())
         logger.info("next screening trigger %s at %s", slot, when.isoformat())
         if _stop_event.wait(timeout=wait):
