@@ -211,10 +211,10 @@ def test_scoring_short_history_29_bars_does_not_crash():
 def test_pipeline_scoring_crash_is_recorded_not_fatal(monkeypatch):
     real_score = pipeline_module.score_symbol
 
-    def exploding(symbol, bars, index_bars=None):
+    def exploding(symbol, bars, index_bars=None, exchange=None):
         if symbol == "BBB":
             raise ValueError("max() iterable argument is empty")
-        return real_score(symbol, bars, index_bars)
+        return real_score(symbol, bars, index_bars, exchange)
 
     monkeypatch.setattr(pipeline_module, "score_symbol", exploding)
     summary = run_screening(slot="AM", provider=FakeProvider())

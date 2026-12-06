@@ -19,6 +19,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.market_calendar import TradingCalendar, parse_holidays
 from app.db import session_scope
 from app.models import PublishedScreening, ScreeningResult, ScreeningRun
 from app.provider import RetryableProviderError, VnstockProvider
@@ -43,40 +44,35 @@ UNIVERSE_PROVIDER = "provider"
 UNIVERSE_SETTINGS_FALLBACK = "settings_fallback"
 
 
-def _previous_weekday(day: date) -> date:
-    day -= timedelta(days=1)
-    while day.weekday() >= 5:
-        day -= timedelta(days=1)
-    return day
+def calendar_for(settings: Settings | None = None) -> TradingCalendar:
+    settings = settings or Settings()
+    return TradingCalendar(parse_holidays(settings.market_holidays))
 
 
-def expected_session_for(now: datetime, slot: str) -> str:
-    """Most recent trading session whose data should exist at `now` (weekday calendar).
+def expected_session_for(now: datetime, slot: str, calendar: TradingCalendar | None = None) -> str:
+    """Most recent trading session whose data should exist at `now`.
 
     AM runs mid-session, so the expected session is the previous trading day.
     PM/ALL expect today once the market has closed, otherwise the previous day.
     """
+    calendar = calendar or TradingCalendar()
     local = now.astimezone(VN_TZ) if now.tzinfo else now.replace(tzinfo=VN_TZ)
     today = local.date()
-    if slot == "AM":
-        return _previous_weekday(today).isoformat()
-    if today.weekday() < 5 and local.time() >= _MARKET_CLOSE:
+    if slot != "AM" and calendar.is_trading_day(today) and local.time() >= _MARKET_CLOSE:
         return today.isoformat()
-    return _previous_weekday(today).isoformat()
+    return calendar.previous_trading_day(today).isoformat()
 
 
-def count_stale_sessions(data_session: str | None, expected_session: str | None) -> int:
-    """Trading sessions (weekdays) in (data_session, expected_session]."""
+def count_stale_sessions(
+    data_session: str | None,
+    expected_session: str | None,
+    calendar: TradingCalendar | None = None,
+) -> int:
+    """Trading sessions in (data_session, expected_session]."""
     if not data_session or not expected_session or data_session >= expected_session:
         return 0
-    day = date.fromisoformat(data_session)
-    end = date.fromisoformat(expected_session)
-    count = 0
-    while day < end:
-        day += timedelta(days=1)
-        if day.weekday() < 5:
-            count += 1
-    return count
+    calendar = calendar or TradingCalendar()
+    return calendar.sessions_between(date.fromisoformat(data_session), date.fromisoformat(expected_session))
 
 
 def representative_session(last_dates: list[str], coverage: float = DATA_SESSION_COVERAGE) -> str | None:
@@ -101,7 +97,10 @@ def truncate_to_session(bars: list[dict[str, Any]] | None, target_session: str |
 def params_hash(top_n: int, settings: Settings) -> str:
     params = {
         "rules": scoring.RULES,
-        "min_avg_volume_20": scoring.MIN_AVG_VOLUME_20,
+        "min_traded_value_20_vnd": scoring.MIN_TRADED_VALUE_20_VND,
+        "price_limits": scoring.PRICE_LIMITS,
+        "ceiling_lock_fraction": scoring.CEILING_LOCK_FRACTION,
+        "market_holidays": settings.market_holidays,
         "top_n": top_n,
         "max_stale_sessions": settings.max_stale_sessions,
         "data_session_coverage": DATA_SESSION_COVERAGE,
@@ -212,6 +211,8 @@ def _result_payload(scored: dict[str, Any]) -> dict[str, Any]:
         },
         "rejection_reasons": scored.get("rejection_reasons", []),
         "rank_overall_tied": scored.get("rank_overall_tied", False),
+        "exchange": scored.get("exchange"),
+        "ceiling_locked": scored.get("ceiling_locked"),
         "rank_distribution_tied": scored.get("rank_distribution_tied", False),
     }
 
@@ -246,7 +247,7 @@ def run_screening(
     provider = provider or VnstockProvider(settings)
 
     if expected_session is None and now is not None:
-        expected_session = expected_session_for(now, slot)
+        expected_session = expected_session_for(now, slot, calendar_for(settings))
 
     if session is not None:
         return _run(slot, symbols, provider, settings, top_n, session, expected_session)
@@ -292,6 +293,7 @@ def _fetch_and_score(symbols, provider, settings, target_session) -> dict[str, A
     """Phase 2: provider fetch + scoring. No DB access at all."""
     end = date.fromisoformat(target_session) if target_session else None
     universe, universe_source = _resolve_universe(symbols, provider, settings)
+    exchanges = provider.exchanges() if hasattr(provider, "exchanges") else {}
     try:
         index_bars = truncate_to_session(provider.fetch_index_bars(end=end), target_session)
     except Exception as exc:
@@ -313,7 +315,7 @@ def _fetch_and_score(symbols, provider, settings, target_session) -> dict[str, A
         if bars:
             last_dates.append(str(bars[-1].get("date", ""))[:10])
         try:
-            scored_all.append(score_symbol(symbol, bars, index_bars))
+            scored_all.append(score_symbol(symbol, bars, index_bars, exchanges.get(symbol)))
         except Exception as exc:  # one bad symbol must not kill the run
             logger.warning("scoring failed for %s (%s)", symbol, exc)
             failures[symbol] = f"SCORE_ERROR:{type(exc).__name__}"
@@ -325,6 +327,7 @@ def _fetch_and_score(symbols, provider, settings, target_session) -> dict[str, A
         "scored_all": scored_all,
         "failures": failures,
         "last_dates": last_dates,
+        "exchanges": exchanges,
     }
 
 
@@ -363,7 +366,7 @@ def _persist_run(session: Session, run_id: str, slot: str, target_session, fetch
     # FR-SCR-06: flag data older than the expected session; data more than
     # max_stale_sessions behind is not published (WAITING_DATA).
     expected_session = target_session or data_session
-    stale_sessions = count_stale_sessions(data_session, expected_session)
+    stale_sessions = count_stale_sessions(data_session, expected_session, calendar_for(settings))
     stale_reasons = ["DATA_SESSION_BEHIND_EXPECTED"] if stale_sessions else []
     eligible_count = sum(1 for s in scored_all if s["ranking_eligible"])
     # Never publish an empty board: an eligible_count==0 run (e.g. every
@@ -403,6 +406,9 @@ def _persist_run(session: Session, run_id: str, slot: str, target_session, fetch
         "stale_reasons": stale_reasons,
         "publish_blocked_reasons": publish_blocked_reasons,
         "universe_source": universe_source,
+        "exchange_coverage": round(len(fetched.get("exchanges", {})) / len(universe), 4) if universe else 0.0,
+        "ceiling_locked_count": sum(1 for s in scored_all if s.get("ceiling_locked")),
+        "bad_bar_count": sum(1 for s in scored_all if scoring.R_BAD_BAR in s.get("rejection_reasons", [])),
         "fetch_failure_rate": round(failure_rate, 4),
         "params_hash": params_hash(top_n, settings),
         "code_version": _code_version(),

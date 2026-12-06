@@ -1,6 +1,6 @@
 """Lịch chạy quét lọc theo phiên AM/PM (Asia/Ho_Chi_Minh).
 
-AM trigger 11:30, PM trigger 15:00 on weekdays. Stdlib-only loop in a daemon
+AM trigger 11:30, PM trigger 15:00 on trading days (app.market_calendar). Stdlib-only loop in a daemon
 thread; start_scheduler() is opt-in (main.py does not start it automatically,
 tests never run it).
 """
@@ -10,6 +10,8 @@ import logging
 import threading
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
+
+from app.market_calendar import TradingCalendar
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +32,15 @@ def run_session(slot: str) -> dict:
     return summary
 
 
-def _next_trigger(now: datetime) -> tuple[datetime, str]:
+def _next_trigger(now: datetime, calendar: TradingCalendar | None = None) -> tuple[datetime, str]:
+    if calendar is None:
+        from app.pipeline import calendar_for
+
+        calendar = calendar_for()
     candidates: list[tuple[datetime, str]] = []
-    for day_offset in range(0, 8):
+    for day_offset in range(0, 21):  # long enough to cross the Tết closure
         day = (now + timedelta(days=day_offset)).date()
-        if day.weekday() >= 5:  # Sat/Sun: no trading session
+        if not calendar.is_trading_day(day):
             continue
         for slot, at in TRIGGERS:
             when = datetime.combine(day, at, tzinfo=TZ)

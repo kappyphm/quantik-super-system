@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 300
     provider_max_retries: int = 2
     screening_scheduler_enabled: bool = False
+    market_holidays: str = ""  # comma-separated ISO dates announced by the exchanges
+    publication_lag_minutes: int = 30  # assumed EOD publication lag after 15:00 close; re-validate per source
 
     class Config:
         env_prefix = "QUANTIK_"
