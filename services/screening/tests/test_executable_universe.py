@@ -97,7 +97,6 @@ def test_run_records_exchange_and_status_metadata():
     with session_scope() as session:
         run = session.get(ScreeningRun, summary["run_id"])
         assert run.meta["exchange_coverage"] == 1.0
-        assert run.meta["listing_status_source"] == "UNAVAILABLE"
         row = session.query(ScreeningResult).filter_by(run_id=run.id, symbol="AAA").one()
         assert row.payload["exchange"] == "HOSE"
-        assert row.payload["listing_status"] == "STATUS_UNKNOWN"
+        assert "listing_status" not in row.payload  # placeholder removed per review
