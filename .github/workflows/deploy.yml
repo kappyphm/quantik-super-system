@@ -68,6 +68,7 @@ jobs:
           ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
             set -e
             cd /opt/quantik-super
+            export QUANTIK_CODE_VERSION=${{ github.sha }}
             docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env up -d --build
             docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env restart gateway
           "

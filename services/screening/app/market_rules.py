@@ -20,15 +20,6 @@ def normalize_exchange(exchange: str | None) -> str | None:
     return _EXCHANGE_ALIASES.get(str(exchange).strip().upper())
 
 
-def price_unit_vnd(bars: list[dict]) -> float:
-    """VND per price unit. DNSE equity prices arrive in thousand VND (FPT near
-    60.6, not 60600); a median close below 1000 is read as thousand VND."""
-    closes = sorted(float(b["close"]) for b in bars)
-    if not closes:
-        return 1.0
-    return 1000.0 if closes[len(closes) // 2] < 1000 else 1.0
-
-
 def max_abs_daily_move(bars: list[dict]) -> float:
     closes = [float(b["close"]) for b in bars]
     moves = [abs(closes[i] / closes[i - 1] - 1) for i in range(1, len(closes)) if closes[i - 1] > 0]

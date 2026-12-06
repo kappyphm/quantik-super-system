@@ -144,3 +144,16 @@ def test_run_meta_records_provenance():
         assert len(run.meta["params_hash"]) == 16
         assert "code_version" in run.meta
         assert run.meta["fetch_failure_rate"] == 0.0
+
+
+def test_advisory_key_is_64bit_and_distinct():
+    from app.pipeline import _advisory_key
+
+    keys = {
+        _advisory_key("AM", "2026-12-01"),
+        _advisory_key("PM", "2026-12-01"),
+        _advisory_key("AM", "2026-12-02"),
+        _advisory_key("ALL", None),
+    }
+    assert len(keys) == 4
+    assert all(-(2**63) <= k < 2**63 for k in keys)
