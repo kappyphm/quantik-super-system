@@ -417,22 +417,24 @@ function AnalysisContent() {
     SYMBOL_PATTERN.test(initialSymbol) ? initialSymbol : "",
   );
   const autoRanRef = useRef(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState(() => SYMBOL_PATTERN.test(initialSymbol));
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<AnalysisJob[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const historyLoading = !historyLoaded;
 
-  async function loadHistory() {
-    setHistoryLoading(true);
-    try {
-      const response = await listAnalyses(20);
-      setHistory(response.jobs);
-    } catch (err) {
-      if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
-    } finally {
-      setHistoryLoading(false);
-    }
+  function loadHistory() {
+    return listAnalyses(20)
+      .then((response) => {
+        setHistory(response.jobs);
+      })
+      .catch((err: unknown) => {
+        if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
+      })
+      .finally(() => {
+        setHistoryLoaded(true);
+      });
   }
 
   useEffect(() => {
@@ -483,6 +485,10 @@ function AnalysisContent() {
     setError(null);
     setJob(null);
     setSubmitting(true);
+    await submitAnalysis(normalized);
+  }
+
+  async function submitAnalysis(normalized: string) {
     try {
       const response = await createAnalysis(normalized);
       setJob(response);
@@ -497,7 +503,7 @@ function AnalysisContent() {
     if (!ready || autoRanRef.current) return;
     if (!SYMBOL_PATTERN.test(initialSymbol)) return;
     autoRanRef.current = true;
-    void runAnalysis(initialSymbol);
+    void submitAnalysis(initialSymbol);
     // Chỉ chạy một lần khi mở trang với mã trên URL.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, initialSymbol]);

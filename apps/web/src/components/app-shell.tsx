@@ -40,6 +40,20 @@ const NAV_ITEMS = [
 ];
 
 const THEME_KEY = "quantik_theme";
+const THEME_EVENT = "quantik-theme-change";
+
+function readTheme(): "dark" | "light" {
+  return window.localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+}
+
+function subscribeTheme(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(THEME_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(THEME_EVENT, onChange);
+  };
+}
 
 function subscribeAuth(callback: () => void): () => void {
   window.addEventListener("storage", callback);
@@ -178,16 +192,12 @@ export function AppShell({
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const loggedIn = useLoggedIn();
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "dark" as const);
   const [mobile, setMobile] = useState(false);
   const [query, setQuery] = useState("");
-  const [me, setMe] = useState<MeResponse | null>(null);
+  const [fetchedMe, setMe] = useState<MeResponse | null>(null);
+  const me = loggedIn ? fetchedMe : null;
   const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "light" || saved === "dark") setTheme(saved);
-  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -207,10 +217,7 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) {
-      setMe(null);
-      return;
-    }
+    if (!loggedIn) return;
     let cancelled = false;
     getMe()
       .then((response) => {
@@ -228,11 +235,9 @@ export function AppShell({
   }, [loggedIn, router]);
 
   function toggleTheme() {
-    setTheme((value) => {
-      const next = value === "dark" ? "light" : "dark";
-      window.localStorage.setItem(THEME_KEY, next);
-      return next;
-    });
+    const next = theme === "dark" ? "light" : "dark";
+    window.localStorage.setItem(THEME_KEY, next);
+    window.dispatchEvent(new Event(THEME_EVENT));
   }
 
   async function onLogout() {

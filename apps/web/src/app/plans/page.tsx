@@ -117,7 +117,8 @@ export default function PlansPage() {
   const router = useRouter();
   const loggedIn = useLoggedIn();
   const [plans, setPlans] = useState<Plan[] | null>(null);
-  const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null);
+  const [fetchedPlanCode, setCurrentPlanCode] = useState<string | null>(null);
+  const currentPlanCode = loggedIn ? fetchedPlanCode : null;
   const [error, setError] = useState<string | null>(null);
   const [buyingCode, setBuyingCode] = useState<string | null>(null);
 
@@ -136,10 +137,7 @@ export default function PlansPage() {
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) {
-      setCurrentPlanCode(null);
-      return;
-    }
+    if (!loggedIn) return;
     let cancelled = false;
     getMe()
       .then((response) => {

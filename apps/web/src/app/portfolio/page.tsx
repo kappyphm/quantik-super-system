@@ -109,7 +109,11 @@ export default function PortfolioPage() {
   const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({});
   const [quoteErrors, setQuoteErrors] = useState<string[]>([]);
   const [candlesBySymbol, setCandlesBySymbol] = useState<Record<string, MarketCandle[]>>({});
-  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketLoadedKey, setMarketLoadedKey] = useState<string | null>(null);
+  const marketKey = positions && positions.length > 0
+    ? positions.map((position) => position.symbol).join(",")
+    : null;
+  const marketLoading = marketKey !== null && marketLoadedKey !== marketKey;
   const [symbol, setSymbol] = useState("");
   const [quantity, setQuantity] = useState("");
   const [avgCost, setAvgCost] = useState("");
@@ -142,8 +146,8 @@ export default function PortfolioPage() {
   useEffect(() => {
     if (positions === null || positions.length === 0) return;
     let cancelled = false;
-    setMarketLoading(true);
     const symbols = positions.map((position) => position.symbol);
+    const key = symbols.join(",");
     getMarketLatest(symbols)
       .then((response) => {
         if (cancelled) return;
@@ -156,7 +160,7 @@ export default function PortfolioPage() {
         if (!cancelled) setQuoteErrors(symbols);
       })
       .finally(() => {
-        if (!cancelled) setMarketLoading(false);
+        if (!cancelled) setMarketLoadedKey(key);
       });
     Promise.all(
       symbols.map((code) =>
