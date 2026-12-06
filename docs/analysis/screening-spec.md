@@ -24,8 +24,9 @@
 4. Xếp hạng (rank_results): nhóm overall theo (overall_score, điểm MẠNH, điểm TÍCH LŨY, điểm PHÂN PHỐI tăng dần), nhóm distribution theo điểm phân phối; khi bằng điểm, overall ưu tiên giá trị giao dịch 20 phiên cao hơn, distribution ưu tiên giá trị thấp hơn. Dòng vẫn bằng khoá xếp hạng với dòng kề được gắn rank_overall_tied / rank_distribution_tied. Lấy top_n.
 5. data_session là phiên muộn nhất mà ít nhất 80% mã đã có dữ liệu.
 6. Chặn công bố (WAITING_DATA, kèm publish_blocked_reasons) khi: không có mã đủ điều kiện (NO_ELIGIBLE_SYMBOLS); dữ liệu chậm quá max_stale_sessions (DATA_SESSION_BEHIND_EXPECTED); universe lấy từ danh sách dự phòng trong cấu hình (UNIVERSE_FALLBACK); hơn 10% mã lỗi khi lấy dữ liệu, không tính mã không hợp lệ (FETCH_FAILURE_RATE_EXCEEDED); không có dữ liệu VNINDEX (INDEX_UNAVAILABLE); phiên đích cũ hơn run đang công bố (OLDER_THAN_PUBLISHED).
-7. Công bố nguyên tử: ghi screening_results, đặt published_screenings theo slot AM/PM/ALL. run.meta ghi universe_source, fetch_failure_rate, params_hash, code_version.
-8. Snapshot top-300 (snapshot_selection.py): lọc thanh khoản volume trung bình 20 phiên >= 100.000, sắp xếp theo (-điểm MẠNH, -điểm TÍCH LŨY, điểm PHÂN PHỐI, mã), lấy 300 mã làm ứng viên phân tích sâu. Ở hệ mới bước này thuộc screening service nếu còn cần; analysis không phụ thuộc nó nữa.
+7. Giám sát tín hiệu (chỉ slot PM, chỉ khi run được công bố): theo [0011](../decisions/0011-screening-signal-monitoring.md); run.meta.signal_monitor ghi trạng thái từng bảng.
+8. Công bố nguyên tử: ghi screening_results, đặt published_screenings theo slot AM/PM/ALL. run.meta ghi universe_source, fetch_failure_rate, params_hash, code_version.
+9. Snapshot top-300 (snapshot_selection.py): lọc thanh khoản volume trung bình 20 phiên >= 100.000, sắp xếp theo (-điểm MẠNH, -điểm TÍCH LŨY, điểm PHÂN PHỐI, mã), lấy 300 mã làm ứng viên phân tích sâu. Ở hệ mới bước này thuộc screening service nếu còn cần; analysis không phụ thuộc nó nữa.
 
 ## Cấu trúc kết quả board
 Header: run_id, target_session, slot, status, data_session, stale_sessions, stale_reasons, expected_session, latest_attempt. Mỗi dòng: symbol, groups (3 nhóm, mỗi nhóm criteria/true_count/false_count/unavailable_count/coverage_ratio/score/ranking_eligible), assessment, price_summary, overall_score, rejection_reasons, volume_context, units.

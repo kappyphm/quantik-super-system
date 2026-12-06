@@ -22,7 +22,8 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.market_calendar import TradingCalendar, parse_holidays
 from app.db import session_scope
-from app.models import PublishedScreening, ScreeningResult, ScreeningRun
+from app import monitor
+from app.models import PublishedScreening, ScreeningResult, ScreeningRun, SignalMonitor
 from app.provider import RetryableProviderError, VnstockProvider
 from app import scoring
 from app.scoring import rank_results, score_symbol
@@ -278,6 +279,7 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, target_sess
             logger.warning("VNINDEX fetch failed (%s); RS criteria will be UNAVAILABLE", exc)
             index_bars = None
 
+        collector = monitor.CrossSectionCollector(index_bars, score_symbol) if slot == "PM" else None
         scored_all: list[dict[str, Any]] = []
         failures: dict[str, str] = {}
         last_dates: list[str] = []
@@ -294,6 +296,8 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, target_sess
                 last_dates.append(str(bars[-1].get("date", ""))[:10])
             try:
                 scored_all.append(score_symbol(symbol, bars, index_bars, exchanges.get(symbol)))
+                if collector is not None and bars:
+                    collector.add(symbol, bars, exchanges.get(symbol))
             except Exception as exc:  # one bad symbol must not kill the run
                 logger.warning("scoring failed for %s (%s)", symbol, exc)
                 failures[symbol] = f"SCORE_ERROR:{type(exc).__name__}"
@@ -373,6 +377,9 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, target_sess
             "code_version": _code_version(),
         }
 
+        if collector is not None and publish:
+            run.meta = {**run.meta, "signal_monitor": _record_signal_monitor(session, run, collector)}
+
         if publish:
             # Atomic publish: pointer for this slot and for ALL move together.
             for publish_slot in {slot, "ALL"}:
@@ -415,6 +422,45 @@ def _run(slot, symbols, provider, settings, top_n, session: Session, target_sess
         except Exception:
             logger.exception("could not record FAILED run %s", run_id)
         raise
+
+
+def _record_signal_monitor(session: Session, run: ScreeningRun, collector) -> dict[str, Any]:
+    """Store this run's cross-sectional aggregates and return the rolling status
+    per board (informational only; it never blocks publishing)."""
+    status: dict[str, Any] = {}
+    for section in collector.results():
+        sign = monitor.BOARD_SIGNS[section.board]
+        aligned = None if section.rank_ic is None else sign * section.rank_ic
+        session.add(SignalMonitor(
+            run_id=run.id,
+            target_session=run.target_session,
+            board=section.board,
+            horizon=collector.horizon,
+            n=section.n,
+            rank_ic=section.rank_ic,
+            aligned_ic=aligned,
+            quintile_spread=section.quintile_spread,
+        ))
+        session.flush()
+        history = session.execute(
+            select(SignalMonitor.aligned_ic)
+            .join(ScreeningRun, ScreeningRun.id == SignalMonitor.run_id)
+            .where(
+                SignalMonitor.board == section.board,
+                SignalMonitor.horizon == collector.horizon,
+                SignalMonitor.aligned_ic.is_not(None),
+                ScreeningRun.slot == run.slot,
+            )
+            .order_by(SignalMonitor.target_session.desc(), SignalMonitor.created_at.desc())
+            .limit(monitor.ROLLING_WINDOW + monitor.DECAY_PERSISTENCE)
+        ).scalars().all()
+        status[section.board] = {
+            "horizon": collector.horizon,
+            "n": section.n,
+            "rank_ic": section.rank_ic,
+            **monitor.rolling_status(list(reversed(history)), collector.horizon),
+        }
+    return status
 
 
 def get_published_run(session: Session, slot: str) -> ScreeningRun | None:

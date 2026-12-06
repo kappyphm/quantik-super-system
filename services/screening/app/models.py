@@ -63,3 +63,23 @@ class PublishedScreening(Base):
     slot: Mapped[str] = mapped_column(String(8), primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("screening_runs.id"), nullable=False)
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SignalMonitor(Base):
+    """Cross-sectional aggregates of how a board predicted realised returns.
+
+    No per-symbol return or price is stored (docs/decisions/0011)."""
+
+    __tablename__ = "screening_signal_monitor"
+    __table_args__ = (UniqueConstraint("run_id", "board", "horizon", name="uq_signal_monitor_run_board_horizon"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(ForeignKey("screening_runs.id"), nullable=False, index=True)
+    target_session: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)
+    board: Mapped[str] = mapped_column(String(16), nullable=False)
+    horizon: Mapped[int] = mapped_column(Integer, nullable=False)
+    n: Mapped[int] = mapped_column(Integer, nullable=False)
+    rank_ic: Mapped[float | None] = mapped_column(Float, nullable=True)
+    aligned_ic: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quintile_spread: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
