@@ -51,7 +51,10 @@ services:
     env_file:
       - path: .env
         required: false
-    build: ../services/screening
+    build:
+      context: ../services/screening
+      args:
+        QUANTIK_CODE_VERSION: ${QUANTIK_CODE_VERSION:-unknown}
     volumes:
       - ./secrets:/run/secrets:ro
       - ./secrets/vnstock-home/.vnstock:/root/.vnstock
