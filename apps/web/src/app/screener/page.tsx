@@ -19,15 +19,18 @@ import {
   type ScreeningRow,
   type ScreeningRunHeader,
 } from "@/lib/api";
+import { useT, type Translate } from "@/lib/i18n";
 import { formatDateTime, joinReasons, summarizeRecord } from "@/lib/format";
 
-const GROUPS = [
-  { value: "overall", label: "Tổng thể" },
-  { value: "distribution", label: "Phân phối" },
-  { value: "strong", label: "Mạnh" },
-  { value: "accumulation", label: "Tích luỹ" },
-  { value: "all", label: "Tất cả" },
-];
+function groups(t: Translate) {
+  return [
+    { value: "overall", label: t("Tổng thể", "Overall") },
+    { value: "distribution", label: t("Phân phối", "Distribution") },
+    { value: "strong", label: t("Mạnh", "Strong") },
+    { value: "accumulation", label: t("Tích luỹ", "Accumulation") },
+    { value: "all", label: t("Tất cả", "All") },
+  ];
+}
 
 function isQuotaError(err: unknown): boolean {
   return err instanceof ApiError && err.code === "SCREENING_QUOTA_EXCEEDED";
@@ -36,6 +39,7 @@ function isQuotaError(err: unknown): boolean {
 export default function ScreenerPage() {
   const router = useRouter();
   const ready = useRequireAuth();
+  const t = useT();
   const [activated, setActivated] = useState(false);
   const [checkingLatest, setCheckingLatest] = useState(true);
   const [group, setGroup] = useState("overall");
@@ -125,7 +129,7 @@ export default function ScreenerPage() {
 
   if (!ready) {
     return (
-      <AppShell title="Quét toàn sàn">
+      <AppShell title={t("Quét toàn sàn", "Market screener")}>
         <LoginRequired />
       </AppShell>
     );
@@ -133,27 +137,29 @@ export default function ScreenerPage() {
 
   if (!activated) {
     return (
-      <AppShell title="Quét toàn sàn">
+      <AppShell title={t("Quét toàn sàn", "Market screener")}>
         <div className="flex flex-col gap-6">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Hai bảng xếp hạng theo bản quét gần nhất đã công bố.
+            {t("Hai bảng xếp hạng theo bản quét gần nhất đã công bố.", "Two rankings from the latest published scan.")}
           </p>
-          {checkingLatest ? <p>Đang tải...</p> : null}
+          {checkingLatest ? <p>{t("Đang tải...", "Loading...")}</p> : null}
           {!checkingLatest && noRun ? (
-            <p>Chưa có phiên quét nào được công bố.</p>
+            <p>{t("Chưa có phiên quét nào được công bố.", "No scan has been published yet.")}</p>
           ) : null}
           {error ? <ErrorNotice message={error} /> : null}
           {!checkingLatest && !noRun ? (
           <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
             <p className="text-xs font-semibold tracking-wide text-orange-600">
-              PHÂN TÍCH TOÀN THỊ TRƯỜNG
+              {t("PHÂN TÍCH TOÀN THỊ TRƯỜNG", "WHOLE-MARKET ANALYSIS")}
             </p>
             <h2 className="mt-2 text-2xl font-semibold">
-              Khai mở góc nhìn toàn sàn.
+              {t("Khai mở góc nhìn toàn sàn.", "Unlock the whole-market view.")}
             </h2>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Khám phá các mã nổi bật, các mã cần thận trọng và các chỉ số
-              đánh giá.
+              {t(
+                "Khám phá các mã nổi bật, các mã cần thận trọng và các chỉ số đánh giá.",
+                "Explore standout tickers, tickers to watch carefully and their scoring metrics.",
+              )}
             </p>
             <button
               type="button"
@@ -163,7 +169,7 @@ export default function ScreenerPage() {
               }}
               className="mt-4 rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
             >
-              Kích hoạt kết quả
+              {t("Kích hoạt kết quả", "Activate results")}
             </button>
           </section>
           ) : null}
@@ -173,14 +179,14 @@ export default function ScreenerPage() {
   }
 
   return (
-    <AppShell title="Quét toàn sàn">
+    <AppShell title={t("Quét toàn sàn", "Market screener")}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Hai bảng xếp hạng theo bản quét gần nhất đã công bố.
+          {t("Hai bảng xếp hạng theo bản quét gần nhất đã công bố.", "Two rankings from the latest published scan.")}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
-          {GROUPS.map((item) => (
+          {groups(t).map((item) => (
             <button
               key={item.value}
               type="button"
@@ -198,41 +204,44 @@ export default function ScreenerPage() {
 
         {quotaExhausted ? (
           <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
-            <h2 className="font-semibold">Bạn đã dùng hết lượt quét lọc hôm nay.</h2>
+            <h2 className="font-semibold">{t("Bạn đã dùng hết lượt quét lọc hôm nay.", "You have used all of today's screener views.")}</h2>
             <p className="mt-1 text-sm">
-              Nâng cấp gói để xem thêm kết quả quét toàn sàn.
+              {t("Nâng cấp gói để xem thêm kết quả quét toàn sàn.", "Upgrade your plan to see more screener results.")}
             </p>
             <Link
               href="/plans"
               className="mt-3 inline-block rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
             >
-              Xem các gói phân tích
+              {t("Xem các gói phân tích", "View analysis plans")}
             </Link>
           </section>
         ) : null}
 
         {error ? <ErrorNotice message={error} /> : null}
-        {loading ? <p>Đang tải...</p> : null}
-        {!loading && noRun ? <p>Chưa có phiên quét nào được công bố.</p> : null}
+        {loading ? <p>{t("Đang tải...", "Loading...")}</p> : null}
+        {!loading && noRun ? <p>{t("Chưa có phiên quét nào được công bố.", "No scan has been published yet.")}</p> : null}
 
         {!loading && header ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Phiên dữ liệu: {header.data_session ?? "-"} · Phiên mục tiêu:{" "}
-            {header.target_session ?? "-"} · {header.eligible_count}/
-            {header.symbol_count} mã đạt điều kiện · Trạng thái: {header.status}{" "}
-            · Cập nhật: {formatDateTime(header.latest_attempt)}
+            {t("Phiên dữ liệu", "Data session")}: {header.data_session ?? "-"} ·{" "}
+            {t("Phiên mục tiêu", "Target session")}: {header.target_session ?? "-"} ·{" "}
+            {header.eligible_count}/{header.symbol_count} {t("mã đạt điều kiện", "tickers eligible")} ·{" "}
+            {t("Trạng thái", "Status")}: {header.status} · {t("Cập nhật", "Updated")}:{" "}
+            {formatDateTime(header.latest_attempt)}
           </p>
         ) : null}
 
         {!loading && header && header.stale_sessions > 0 ? (
           <p className="text-sm text-amber-600 dark:text-amber-400">
-            Dữ liệu đang chậm {header.stale_sessions} phiên so với phiên mục
-            tiêu {header.expected_session ?? "-"}.
+            {t(
+              `Dữ liệu đang chậm ${header.stale_sessions} phiên so với phiên mục tiêu ${header.expected_session ?? "-"}.`,
+              `Data is ${header.stale_sessions} session(s) behind the target session ${header.expected_session ?? "-"}.`,
+            )}
           </p>
         ) : null}
 
         {!loading && !noRun && header && rows.length === 0 && !quotaExhausted ? (
-          <p>Phiên quét này chưa có kết quả.</p>
+          <p>{t("Phiên quét này chưa có kết quả.", "This scan has no results yet.")}</p>
         ) : null}
 
         {!loading && rows.length > 0 ? (
@@ -240,13 +249,13 @@ export default function ScreenerPage() {
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                  <th className="px-2 py-2 font-medium">Hạng</th>
-                  <th className="px-2 py-2 font-medium">Mã</th>
-                  <th className="px-2 py-2 font-medium">Điểm tổng</th>
-                  <th className="px-2 py-2 font-medium">Đánh giá</th>
-                  <th className="px-2 py-2 font-medium">Giá</th>
-                  <th className="px-2 py-2 font-medium">Đạt điều kiện cứng</th>
-                  <th className="px-2 py-2 font-medium">Lý do loại</th>
+                  <th className="px-2 py-2 font-medium">{t("Hạng", "Rank")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Mã", "Ticker")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Điểm tổng", "Total score")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Đánh giá", "Assessment")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Giá", "Price")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Đạt điều kiện cứng", "Passes hard filters")}</th>
+                  <th className="px-2 py-2 font-medium">{t("Lý do loại", "Rejection reasons")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -265,7 +274,7 @@ export default function ScreenerPage() {
                     <td className="px-2 py-2">{row.overall_score}</td>
                     <td className="px-2 py-2">{row.assessment}</td>
                     <td className="px-2 py-2">{summarizeRecord(row.price_summary)}</td>
-                    <td className="px-2 py-2">{row.hard_pass ? "Có" : "Không"}</td>
+                    <td className="px-2 py-2">{row.hard_pass ? t("Có", "Yes") : t("Không", "No")}</td>
                     <td className="px-2 py-2">{joinReasons(row.rejection_reasons)}</td>
                   </tr>
                 ))}
@@ -277,46 +286,46 @@ export default function ScreenerPage() {
         {selected ? (
           <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{selected.symbol} · Chi tiết screening</h2>
+              <h2 className="font-semibold">{selected.symbol} · {t("Chi tiết screening", "Screening details")}</h2>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
                 className="text-sm underline"
               >
-                Đóng
+                {t("Đóng", "Close")}
               </button>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
               <div>
-                <dt className="text-zinc-500">Điểm tổng</dt>
+                <dt className="text-zinc-500">{t("Điểm tổng", "Total score")}</dt>
                 <dd>{selected.overall_score}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Đánh giá</dt>
+                <dt className="text-zinc-500">{t("Đánh giá", "Assessment")}</dt>
                 <dd>{selected.assessment}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Hạng tổng thể</dt>
+                <dt className="text-zinc-500">{t("Hạng tổng thể", "Overall rank")}</dt>
                 <dd>{selected.rank_overall ?? "-"}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Hạng phân phối</dt>
+                <dt className="text-zinc-500">{t("Hạng phân phối", "Distribution rank")}</dt>
                 <dd>{selected.rank_distribution ?? "-"}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Đạt điều kiện cứng</dt>
-                <dd>{selected.hard_pass ? "Có" : "Không"}</dd>
+                <dt className="text-zinc-500">{t("Đạt điều kiện cứng", "Passes hard filters")}</dt>
+                <dd>{selected.hard_pass ? t("Có", "Yes") : t("Không", "No")}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Giá</dt>
+                <dt className="text-zinc-500">{t("Giá", "Price")}</dt>
                 <dd>{summarizeRecord(selected.price_summary)}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Bối cảnh khối lượng</dt>
+                <dt className="text-zinc-500">{t("Bối cảnh khối lượng", "Volume context")}</dt>
                 <dd>{summarizeRecord(selected.volume_context)}</dd>
               </div>
               <div>
-                <dt className="text-zinc-500">Lý do loại</dt>
+                <dt className="text-zinc-500">{t("Lý do loại", "Rejection reasons")}</dt>
                 <dd>{joinReasons(selected.rejection_reasons) || "-"}</dd>
               </div>
             </dl>
@@ -324,7 +333,7 @@ export default function ScreenerPage() {
               href={`/analysis?symbol=${encodeURIComponent(selected.symbol)}`}
               className="mt-4 inline-block rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
             >
-              Mở Quant để phân tích chuyên sâu
+              {t("Mở Quant để phân tích chuyên sâu", "Open Quant for in-depth analysis")}
             </Link>
           </section>
         ) : null}
