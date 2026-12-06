@@ -80,6 +80,25 @@ Chạy fixture tổng hợp từ thư mục services/screening bằng lệnh sau
 
     python -m unittest discover -s tests -p 'test_quant_*.py' -v
 
+### Chạy đánh giá walk-forward
+
+`app/research/evaluation.run_study` ghép adapter, factor, điểm rủi ro holder và lõi nghiên cứu cho một dãy cutoff, chấm từng cutoff khi nhãn đã đáo hạn. Mã mua không khớp nhận lợi suất tiền mặt bằng 0. Nhóm ngày cuối (mặc định 20%) là holdout, báo cáo riêng.
+
+| Chỉ số | Cách tính |
+| --- | --- |
+| mean_rank_ic | Trung bình Spearman giữa dự báo ròng và lợi suất ròng thực hiện, theo cutoff |
+| interval_coverage | Tỷ lệ lợi suất thực hiện nằm trong dải 10%–90% |
+| mean_excess_vs_equal_weight, excess_ci_95 | Nhóm Tốt trừ rổ đồng trọng số các mã đủ điều kiện mua; khoảng 95% bootstrap theo khối 5 ngày |
+| mean_excess_vs_momentum | Nhóm Tốt trừ 5 mã có rs_20 cao nhất trong các mã đủ điều kiện |
+| mean_avoid_minus_universe | Nhóm Tránh trừ trung bình toàn universe |
+| abstain_rate | Tỷ lệ cutoff có mô hình nhưng nhóm Tốt rỗng |
+
+Chạy trên dữ liệu nguồn, giá chỉ nằm trong bộ nhớ, chỉ ghi báo cáo tổng hợp:
+
+    python -m app.research.backtest --start 2023-01-01 --end 2025-12-31 --listing-history listings.csv --cost 0.004 --out report.json
+
+Không có `--listing-history` thì universe chỉ gồm mã đang niêm yết (`CURRENT_ONLY`) và kết quả lệch lên do thiếu mã đã hủy.
+
 ## Công bố và nghiệm thu
 
 Một codebase Screening cho nghiên cứu, worker quét và API đọc. Tính forecast và ranking bằng cùng code thuần. Phiên bản gắn với schema factor, model, hiệu chuẩn, quy tắc chi phí và chọn mã. Promotion sau walk-forward, đánh giá holdout và shadow có đủ nhãn đã đáo hạn. Một lần retry giữ nguyên định danh lượt, cutoff và phiên bản.
