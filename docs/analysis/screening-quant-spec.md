@@ -22,6 +22,17 @@ Universe được dựng theo thời điểm, gồm các mã chuyển sàn và h
 
 Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ nhớ. Metadata lineage, thống kê tổng hợp và điểm đã công bố được lưu theo phạm vi ADR. Digest manifest chỉ giúp xác minh input khi có thể tải lại đúng vintage. Nguồn chỉ cấp lịch sử mới nhất được dùng cho khảo sát tái dựng, với trạng thái riêng so với backtest đúng vintage.
 
+### Adapter dữ liệu point-in-time
+
+`app/research/data.py` nạp danh sách niêm yết và nến ngày một lần cho mỗi lượt, giữ trong bộ nhớ.
+
+- Nến ngày khả dụng lúc 15:00 cộng độ trễ công bố của nguồn, mặc định 30 phút. Cutoff 16:00 thấy nến của ngày, cutoff 09:00 và 12:00 chỉ thấy nến phiên trước. `bars_as_of(mã, cutoff)` chỉ trả nến có `known_at` không muộn hơn cutoff.
+- Giá quy về VND. Nến bị loại kèm mã lý do khi trùng phiên mâu thuẫn, rơi vào ngày không giao dịch, giá không dương, OHLC không nhất quán, khối lượng âm hoặc biến động vượt biên độ sàn của ngày đó.
+- Trạng thái phiên trong thời gian niêm yết: `TRADED`, `NO_TRADE` (khối lượng 0) và `MISSING` (nguồn không có nến). Chưa có nguồn tạm ngừng giao dịch nên tạm ngừng và thiếu nguồn cùng mang `MISSING`.
+- Universe theo cutoff dựa trên các giai đoạn niêm yết. Mã hủy niêm yết có ngày hủy. Mã chuyển sàn có một bản ghi cho mỗi giai đoạn, biên độ giá theo sàn của từng ngày.
+- `listing_coverage` ghi phạm vi của nguồn niêm yết. `VnstockAdapter` chỉ có danh sách hiện tại nên mang `CURRENT_ONLY`, phù hợp khảo sát tái dựng. `ListingHistoryAdapter` nhận lịch sử niêm yết từ bộ dữ liệu được cấp và mang `POINT_IN_TIME`, là điều kiện của backtest.
+- Mã lỗi khi tải được ghi trong `failed`, các mã khác vẫn nạp. `coverage(cutoff)` trả tỷ lệ mã có phiên mới nhất theo từng sàn.
+
 ## Mô hình và quy tắc chọn
 
 Ký hiệu F(t) là thông tin khả dụng tại cutoff, X(i,t) là vector factor. Mỗi họ factor có định nghĩa, đơn vị, độ phủ, kiểm soát thiếu và giả thuyết kinh tế. Bắt đầu với sức mạnh tương đối, reversal, biến động, liquidity và bối cảnh thị trường. Factor doanh nghiệp và vi cấu trúc có cổng riêng theo độ phủ và thời điểm công bố.
