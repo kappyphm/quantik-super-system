@@ -50,7 +50,7 @@ Nhãn là lợi suất gộp từ lần mua khả thi đến giá đóng cửa s
 
 ### Điểm rủi ro holder
 
-`app/research/holder_risk.py`, phiên bản `holder-freq-v1`. Với mỗi phiên bắt đầu trong 250 phiên gần nhất mà toàn bộ cửa sổ giữ 10 phiên đã khả dụng tại cutoff, sự kiện là giá đóng cửa giảm từ 10% trở lên so với phiên bắt đầu, hoặc có phiên khóa sàn (giá thấp nhất bằng cao nhất ở biên độ giảm). Điểm là tỷ lệ cửa sổ có sự kiện, cần ít nhất 60 cửa sổ. Đây là tần suất thực nghiệm của chính mã; mức độ khớp với xác suất ngoài mẫu được đo trong walk-forward. `decision_evidence` trả cờ đủ điều kiện mua và điểm rủi ro cho mọi mã niêm yết tại cutoff.
+`app/research/holder_risk.py`, phiên bản `holder-freq-v1`. Với mỗi phiên bắt đầu trong 250 phiên gần nhất mà toàn bộ cửa sổ giữ 10 phiên đã khả dụng tại cutoff, sự kiện là giá đóng cửa giảm từ 10% trở lên so với phiên bắt đầu, hoặc có phiên khóa sàn (giá thấp nhất bằng cao nhất ở biên độ giảm). Điểm là tỷ lệ cửa sổ có sự kiện, cần ít nhất 60 cửa sổ. Đây là tần suất thực nghiệm của chính mã; mức độ khớp với xác suất ngoài mẫu được đo trong walk-forward. Các cửa sổ bắt đầu mỗi phiên nên chồng lấp 9/10 với cửa sổ kề: 250 cửa sổ tương ứng khoảng 25 khối độc lập, ngưỡng 60 cửa sổ yếu hơn con số danh nghĩa, và điểm không được đọc như xác suất. Sụt giảm đo theo giá đóng cửa, bỏ qua giá thấp trong phiên, nên rủi ro người nắm giữ bị đánh giá thấp hơn thực tế; đây là giới hạn của `holder-freq-v1`. `decision_evidence` trả cờ đủ điều kiện mua và điểm rủi ro cho mọi mã niêm yết tại cutoff.
 
 ## Mô hình và quy tắc chọn
 
