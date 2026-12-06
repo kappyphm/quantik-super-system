@@ -62,7 +62,8 @@ def test_study_reports_development_and_holdout_separately():
     cutoffs = [datetime.combine(day, time(16), tzinfo=VN_TZ) for day in DAYS[100:185]]
     report = ev.run_study(snap, bench, cutoffs, roundtrip_cost=0.003, horizon=5, calibration_days=10)
     assert report.listing_coverage == d.CURRENT_ONLY
-    assert report.development.cutoffs + report.holdout.cutoffs == len(cutoffs)
+    assert report.gate_evidence is False
+    assert report.development.cutoffs + report.holdout.cutoffs == len(cutoffs) - 5  # embargo of one horizon
     assert 0 < report.holdout.cutoffs < report.development.cutoffs
     assert all(s.holdout for s in report.scores[-report.holdout.cutoffs:])
     assert report.development.ready > 0

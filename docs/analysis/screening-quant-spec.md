@@ -82,13 +82,13 @@ Chạy fixture tổng hợp từ thư mục services/screening bằng lệnh sau
 
 ### Chạy đánh giá walk-forward
 
-`app/research/evaluation.run_study` ghép adapter, factor, điểm rủi ro holder và lõi nghiên cứu cho một dãy cutoff, chấm từng cutoff khi nhãn đã đáo hạn. Mã mua không khớp nhận lợi suất tiền mặt bằng 0. Nhóm ngày cuối (mặc định 20%) là holdout, báo cáo riêng.
+`app/research/evaluation.run_study` ghép adapter, factor, điểm rủi ro holder và lõi nghiên cứu cho một dãy cutoff, chấm từng cutoff khi nhãn đã đáo hạn. Mã mua không khớp nhận lợi suất tiền mặt bằng 0. Nhóm ngày cuối (mặc định 20%) là holdout, báo cáo riêng. Các cutoff phát triển trong khoảng một horizon trước ranh giới holdout bị loại (embargo) để cửa sổ nhãn không chạm vào holdout. `gate_evidence` chỉ đúng khi universe là `POINT_IN_TIME`; báo cáo trên `CURRENT_ONLY` thiên lệch lên do survivorship và không dùng làm bằng chứng gate.
 
 | Chỉ số | Cách tính |
 | --- | --- |
 | mean_rank_ic | Trung bình Spearman giữa dự báo ròng và lợi suất ròng thực hiện, theo cutoff |
 | interval_coverage | Tỷ lệ lợi suất thực hiện nằm trong dải 10%–90% |
-| mean_excess_vs_equal_weight, excess_ci_95 | Nhóm Tốt trừ rổ đồng trọng số các mã đủ điều kiện mua; khoảng 95% bootstrap theo khối 5 ngày |
+| mean_excess_vs_equal_weight, excess_ci_95 | Nhóm Tốt trừ rổ đồng trọng số các mã đủ điều kiện mua; khoảng 95% bootstrap theo khối dài bằng horizon (tối thiểu 5 ngày) |
 | mean_excess_vs_momentum | Nhóm Tốt trừ 5 mã có rs_20 cao nhất trong các mã đủ điều kiện |
 | mean_avoid_minus_universe | Nhóm Tránh trừ trung bình toàn universe |
 | abstain_rate | Tỷ lệ cutoff có mô hình nhưng nhóm Tốt rỗng |
