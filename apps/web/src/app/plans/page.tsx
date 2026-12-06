@@ -12,12 +12,8 @@ import {
   type Plan,
 } from "@/lib/api";
 import { formatVnd } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
-const PLAN_FEATURES = [
-  "Quét toàn sàn: 5 mã tốt nhất, 5 mã nên tránh",
-  "Báo cáo Quant: kết luận, vùng giá, rủi ro",
-  "Hạn mức lượt phân tích đặt lại lúc 00:00 giờ Việt Nam",
-];
 
 function PlanCard({
   plan,
@@ -34,6 +30,12 @@ function PlanCard({
 }) {
   const paid = plan.price_vnd > 0;
   const isCurrent = currentPlanCode === plan.code;
+  const t = useT();
+  const features = [
+    t("Quét toàn sàn: 5 mã tốt nhất, 5 mã nên tránh", "Market screener: top 5 picks and 5 to avoid"),
+    t("Báo cáo Quant: kết luận, vùng giá, rủi ro", "Quant report: verdict, price zones, risks"),
+    t("Hạn mức lượt phân tích đặt lại lúc 00:00 giờ Việt Nam", "Analysis limits reset at 00:00 Vietnam time"),
+  ];
   return (
     <article
       className={`panel relative p-6 ${
@@ -42,44 +44,44 @@ function PlanCard({
     >
       {paid ? (
         <span className="absolute -top-px right-6 rounded-b-md bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[#172016]">
-          Đề xuất
+          {t("Đề xuất", "Recommended")}
         </span>
       ) : null}
       {isCurrent ? (
         <span className="absolute -top-px left-6 rounded-b-md bg-[var(--raised)] px-3 py-1 text-xs font-semibold text-[var(--positive)]">
-          Gói hiện tại
+          {t("Gói hiện tại", "Current plan")}
         </span>
       ) : null}
-      <span className="eyebrow">{plan.duration_days} NGÀY</span>
+      <span className="eyebrow">{plan.duration_days} {t("NGÀY", "DAYS")}</span>
       <h2 className="my-2.5 text-[19px] font-semibold">{plan.name}</h2>
       <strong
         className={`mt-5 mb-1 block text-[clamp(32px,4vw,44px)] font-semibold tracking-[-0.02em] ${
           paid ? "text-[var(--accent)]" : "text-[var(--text)]"
         }`}
       >
-        {paid ? formatVnd(plan.price_vnd) : "Miễn phí"}
+        {paid ? formatVnd(plan.price_vnd) : t("Miễn phí", "Free")}
       </strong>
       {paid ? (
         <p className="text-sm text-[var(--muted)]">
-          ≈ {formatVnd(Math.round(plan.price_vnd / Math.max(1, plan.duration_days) / 100) * 100)}/ngày
+          ≈ {formatVnd(Math.round(plan.price_vnd / Math.max(1, plan.duration_days) / 100) * 100)}/{t("ngày", "day")}
         </p>
       ) : null}
       <dl className="facts">
         <div>
-          <dt>Lượt phân tích mỗi ngày</dt>
+          <dt>{t("Lượt phân tích mỗi ngày", "Analyses per day")}</dt>
           <dd>{plan.analysis_quota}</dd>
         </div>
         <div>
-          <dt>Lượt quét lọc mỗi ngày</dt>
+          <dt>{t("Lượt quét lọc mỗi ngày", "Screener views per day")}</dt>
           <dd>{plan.screening_quota}</dd>
         </div>
         <div>
-          <dt>Phân tích chạy cùng lúc</dt>
+          <dt>{t("Phân tích chạy cùng lúc", "Concurrent analyses")}</dt>
           <dd>{plan.active_limit}</dd>
         </div>
       </dl>
       <ul className="my-4 list-none space-y-2 p-0 text-sm leading-6">
-        {PLAN_FEATURES.map((feature) => (
+        {features.map((feature) => (
           <li key={feature} className="flex gap-2">
             <span aria-hidden="true" className="text-[var(--positive)]">
               ✓
@@ -90,9 +92,9 @@ function PlanCard({
       </ul>
       {!paid ? (
         <>
-          <p className="my-3 leading-7">Cấp tự động cho tài khoản mới, không cần thanh toán.</p>
+          <p className="my-3 leading-7">{t("Cấp tự động cho tài khoản mới, không cần thanh toán.", "Granted automatically to new accounts, no payment needed.")}</p>
           <Link href={loggedIn ? "/account" : "/login"} className="btn-secondary">
-            {loggedIn ? "Xem quyền sử dụng của tôi" : "Đăng nhập để bắt đầu"}
+            {loggedIn ? t("Xem quyền sử dụng của tôi", "View my entitlements") : t("Đăng nhập để bắt đầu", "Sign in to start")}
           </Link>
         </>
       ) : loggedIn ? (
@@ -102,11 +104,11 @@ function PlanCard({
           disabled={buyingCode !== null}
           onClick={() => onBuy(plan)}
         >
-          {buyingCode === plan.code ? "Đang tạo đơn…" : "Tiếp tục thanh toán"}
+          {buyingCode === plan.code ? t("Đang tạo đơn…", "Creating order…") : t("Tiếp tục thanh toán", "Continue to payment")}
         </button>
       ) : (
         <Link href="/login" className="btn-primary w-full">
-          Đăng nhập để mua
+          {t("Đăng nhập để mua", "Sign in to buy")}
         </Link>
       )}
     </article>
@@ -116,8 +118,10 @@ function PlanCard({
 export default function PlansPage() {
   const router = useRouter();
   const loggedIn = useLoggedIn();
+  const t = useT();
   const [plans, setPlans] = useState<Plan[] | null>(null);
-  const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null);
+  const [fetchedPlanCode, setCurrentPlanCode] = useState<string | null>(null);
+  const currentPlanCode = loggedIn ? fetchedPlanCode : null;
   const [error, setError] = useState<string | null>(null);
   const [buyingCode, setBuyingCode] = useState<string | null>(null);
 
@@ -136,10 +140,7 @@ export default function PlansPage() {
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) {
-      setCurrentPlanCode(null);
-      return;
-    }
+    if (!loggedIn) return;
     let cancelled = false;
     getMe()
       .then((response) => {
@@ -168,19 +169,19 @@ export default function PlansPage() {
 
   return (
     <AppShell
-      title="Gói phân tích"
-      description="Gói có hiệu lực theo thời hạn, giới hạn số yêu cầu mỗi ngày. Mua tiếp sẽ nối sau các kỳ đã mua."
+      title={t("Gói phân tích", "Analysis plans")}
+      description={t("Gói có hiệu lực theo thời hạn, giới hạn số yêu cầu mỗi ngày. Mua tiếp sẽ nối sau các kỳ đã mua.", "Plans last for a fixed term with a daily request limit. A new purchase starts after the terms you already own.")}
     >
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice message={error} /> : null}
-        {plans === null && !error ? <p role="status">Đang tải…</p> : null}
+        {plans === null && !error ? <p role="status">{t("Đang tải…", "Loading…")}</p> : null}
         {plans !== null && plans.length === 0 ? (
           <section className="panel p-6">
-            <h2 className="mb-3 text-lg font-semibold">Gói dịch vụ đang được cập nhật</h2>
-            <p className="leading-7">Hiện chưa có gói được công bố. Danh sách sẽ xuất hiện tại đây khi gói được mở bán.</p>
-            <p className="leading-7">Các gói bạn đã mua vẫn được quản lý trong tài khoản.</p>
+            <h2 className="mb-3 text-lg font-semibold">{t("Gói dịch vụ đang được cập nhật", "Plans are being updated")}</h2>
+            <p className="leading-7">{t("Hiện chưa có gói được công bố. Danh sách sẽ xuất hiện tại đây khi gói được mở bán.", "No plans are published yet. They will appear here once they go on sale.")}</p>
+            <p className="leading-7">{t("Các gói bạn đã mua vẫn được quản lý trong tài khoản.", "Plans you already bought are still managed in your account.")}</p>
             <Link href="/account" className="text-link">
-              Xem tài khoản và các kỳ gói →
+              {t("Xem tài khoản và các kỳ gói →", "View account and plan terms →")}
             </Link>
           </section>
         ) : null}

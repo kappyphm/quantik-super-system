@@ -24,6 +24,7 @@ import {
   type PortfolioPosition,
 } from "@/lib/api";
 import { formatDate, formatVnd } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 // Provider quotes VN equity prices in thousand VND; portfolio cost basis is VND.
 const PRICE_TO_VND = 1000;
@@ -104,12 +105,17 @@ function pnlClass(value: number | null): string {
 export default function PortfolioPage() {
   const router = useRouter();
   const ready = useRequireAuth();
+  const t = useT();
   const [positions, setPositions] = useState<PortfolioPosition[] | null>(null);
   const [totalCostBasis, setTotalCostBasis] = useState(0);
   const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({});
   const [quoteErrors, setQuoteErrors] = useState<string[]>([]);
   const [candlesBySymbol, setCandlesBySymbol] = useState<Record<string, MarketCandle[]>>({});
-  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketLoadedKey, setMarketLoadedKey] = useState<string | null>(null);
+  const marketKey = positions && positions.length > 0
+    ? positions.map((position) => position.symbol).join(",")
+    : null;
+  const marketLoading = marketKey !== null && marketLoadedKey !== marketKey;
   const [symbol, setSymbol] = useState("");
   const [quantity, setQuantity] = useState("");
   const [avgCost, setAvgCost] = useState("");
@@ -142,8 +148,8 @@ export default function PortfolioPage() {
   useEffect(() => {
     if (positions === null || positions.length === 0) return;
     let cancelled = false;
-    setMarketLoading(true);
     const symbols = positions.map((position) => position.symbol);
+    const key = symbols.join(",");
     getMarketLatest(symbols)
       .then((response) => {
         if (cancelled) return;
@@ -156,7 +162,7 @@ export default function PortfolioPage() {
         if (!cancelled) setQuoteErrors(symbols);
       })
       .finally(() => {
-        if (!cancelled) setMarketLoading(false);
+        if (!cancelled) setMarketLoadedKey(key);
       });
     Promise.all(
       symbols.map((code) =>
@@ -225,12 +231,17 @@ export default function PortfolioPage() {
     const qty = Number.parseInt(simQuantity, 10);
     if (!code || !Number.isFinite(qty) || qty <= 0 || positions === null) return null;
     const quote = quotes[code];
-    if (!quote) return { error: `Chưa có giá hiện tại cho mã ${code}.` };
+    if (!quote) return { error: t(`Chưa có giá hiện tại cho mã ${code}.`, `No current price for ${code} yet.`) };
     const existing = positions.find((position) => position.symbol === code);
     const currentQty = existing?.quantity ?? 0;
     const currentCost = existing?.avg_cost_vnd ?? 0;
     if (simAction === "sell" && qty > currentQty) {
-      return { error: `Chỉ đang nắm giữ ${currentQty.toLocaleString("vi-VN")} cổ phiếu ${code}.` };
+      return {
+        error: t(
+          `Chỉ đang nắm giữ ${currentQty.toLocaleString("vi-VN")} cổ phiếu ${code}.`,
+          `You only hold ${currentQty.toLocaleString("en-US")} shares of ${code}.`,
+        ),
+      };
     }
     const nextQty = simAction === "buy" ? currentQty + qty : currentQty - qty;
     const nextAvgCost =
@@ -250,7 +261,7 @@ export default function PortfolioPage() {
       nextWeightPct: nextTotalValue > 0 ? (nextValue / nextTotalValue) * 100 : 0,
       nextTotalValue,
     };
-  }, [simSymbol, simQuantity, simAction, positions, quotes, totalCurrentValue]);
+  }, [simSymbol, simQuantity, simAction, positions, quotes, totalCurrentValue, t]);
 
   function startEdit(position: PortfolioPosition) {
     setEditingSymbol(position.symbol);
@@ -274,7 +285,7 @@ export default function PortfolioPage() {
     const cost = Number.parseInt(avgCost || "0", 10);
     const code = symbol.trim().toUpperCase();
     if (!code || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
-      setError("Nhập mã, số lượng dương và giá vốn trung bình hợp lệ.");
+      setError(t("Nhập mã, số lượng dương và giá vốn trung bình hợp lệ.", "Enter a ticker, a positive quantity and a valid average cost."));
       return;
     }
     setSaving(true);
@@ -323,37 +334,37 @@ export default function PortfolioPage() {
 
   if (!ready) {
     return (
-      <AppShell title="Danh mục">
+      <AppShell title={t("Danh mục", "Portfolio")}>
         <LoginRequired />
       </AppShell>
     );
   }
 
   return (
-    <AppShell title="Danh mục">
+    <AppShell title={t("Danh mục", "Portfolio")}>
       <p className="eyebrow">QUANTIK / PORTFOLIO LAB</p>
       <PageHeading
         title="Portfolio Intelligence"
-        description="Hiểu nguồn rủi ro. Kiểm chứng kịch bản. Chủ động với danh mục."
+        description={t("Hiểu nguồn rủi ro. Kiểm chứng kịch bản. Chủ động với danh mục.", "Understand your risk sources. Test scenarios. Stay ahead of your portfolio.")}
       />
       <div className="flex flex-col gap-6">
         {error ? <ErrorNotice message={error} /> : null}
-        {loading ? <p>Đang tải...</p> : null}
+        {loading ? <p>{t("Đang tải...", "Loading...")}</p> : null}
 
         {positions !== null && positions.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-3">
             <section className="panel p-5">
-              <p className="text-sm text-[var(--muted)]">Tổng vốn đã bỏ</p>
+              <p className="text-sm text-[var(--muted)]">{t("Tổng vốn đã bỏ", "Total invested")}</p>
               <p className="mt-1 text-2xl font-semibold">{formatVnd(totalCostBasis)}</p>
             </section>
             <section className="panel p-5">
-              <p className="text-sm text-[var(--muted)]">Giá trị hiện tại</p>
+              <p className="text-sm text-[var(--muted)]">{t("Giá trị hiện tại", "Current value")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 {hasQuotes ? formatVnd(Math.round(totalCurrentValue)) : "-"}
               </p>
             </section>
             <section className="panel p-5">
-              <p className="text-sm text-[var(--muted)]">Lãi/lỗ chưa thực hiện</p>
+              <p className="text-sm text-[var(--muted)]">{t("Lãi/lỗ chưa thực hiện", "Unrealized P/L")}</p>
               <p className={`mt-1 text-2xl font-semibold ${pnlClass(hasQuotes ? totalPnl : null)}`}>
                 {hasQuotes
                   ? `${formatVnd(Math.round(totalPnl))} (${formatPct(totalPnlPct)})`
@@ -364,28 +375,28 @@ export default function PortfolioPage() {
         ) : null}
 
         {positions !== null ? (
-          <Panel title="Vị thế nắm giữ">
+          <Panel title={t("Vị thế nắm giữ", "Positions")}>
             <div className="flex flex-col gap-4 p-5">
               {positions.length === 0 ? (
-                <p>Chưa có vị thế nào. Thêm mã bạn đang nắm giữ ở biểu mẫu bên dưới.</p>
+                <p>{t("Chưa có vị thế nào. Thêm mã bạn đang nắm giữ ở biểu mẫu bên dưới.", "No positions yet. Add the tickers you hold using the form below.")}</p>
               ) : (
                 <>
-                  {marketLoading ? <p className="text-sm">Đang lấy giá thị trường...</p> : null}
+                  {marketLoading ? <p className="text-sm">{t("Đang lấy giá thị trường...", "Fetching market prices...")}</p> : null}
                   {quoteErrors.length > 0 ? (
-                    <p className="text-sm">Chưa lấy được giá cho: {quoteErrors.join(", ")}.</p>
+                    <p className="text-sm">{t("Chưa lấy được giá cho", "Could not get prices for")}: {quoteErrors.join(", ")}.</p>
                   ) : null}
                   <div className="overflow-x-auto">
                     <table className="data-table">
                       <thead>
                         <tr>
-                          <th>Mã</th>
-                          <th>Số lượng</th>
-                          <th>Giá vốn TB</th>
-                          <th>Giá hiện tại</th>
-                          <th>Giá trị hiện tại</th>
-                          <th>Lãi/lỗ</th>
-                          <th>Tỷ trọng</th>
-                          <th>Ghi chú</th>
+                          <th>{t("Mã", "Ticker")}</th>
+                          <th>{t("Số lượng", "Quantity")}</th>
+                          <th>{t("Giá vốn TB", "Avg cost")}</th>
+                          <th>{t("Giá hiện tại", "Current price")}</th>
+                          <th>{t("Giá trị hiện tại", "Current value")}</th>
+                          <th>{t("Lãi/lỗ", "P/L")}</th>
+                          <th>{t("Tỷ trọng", "Weight")}</th>
+                          <th>{t("Ghi chú", "Notes")}</th>
                           <th></th>
                         </tr>
                       </thead>
@@ -443,7 +454,7 @@ export default function PortfolioPage() {
                                   onClick={() => startEdit(position)}
                                   className="text-link disabled:opacity-50"
                                 >
-                                  Sửa
+                                  {t("Sửa", "Edit")}
                                 </button>
                                 <button
                                   type="button"
@@ -451,7 +462,7 @@ export default function PortfolioPage() {
                                   onClick={() => handleRemovePosition(position.symbol)}
                                   className="text-link disabled:opacity-50"
                                 >
-                                  Xoá
+                                  {t("Xoá", "Delete")}
                                 </button>
                               </div>
                             </td>
@@ -464,7 +475,7 @@ export default function PortfolioPage() {
               )}
               <form onSubmit={handleSavePosition} className="flex flex-wrap items-end gap-3">
                 <label className="field">
-                  Mã cổ phiếu
+                  {t("Mã cổ phiếu", "Ticker")}
                   <input
                     value={symbol}
                     onChange={(event) => setSymbol(event.target.value)}
@@ -474,7 +485,7 @@ export default function PortfolioPage() {
                   />
                 </label>
                 <label className="field">
-                  Số lượng
+                  {t("Số lượng", "Quantity")}
                   <input
                     value={quantity}
                     onChange={(event) => setQuantity(event.target.value)}
@@ -483,7 +494,7 @@ export default function PortfolioPage() {
                   />
                 </label>
                 <label className="field">
-                  Giá vốn trung bình (VND)
+                  {t("Giá vốn trung bình (VND)", "Average cost (VND)")}
                   <input
                     value={avgCost}
                     onChange={(event) => setAvgCost(event.target.value)}
@@ -492,7 +503,7 @@ export default function PortfolioPage() {
                   />
                 </label>
                 <button type="submit" disabled={saving} className="btn-primary">
-                  {saving ? "Đang lưu..." : editingSymbol ? "Lưu vị thế" : "Thêm vị thế"}
+                  {saving ? t("Đang lưu...", "Saving...") : editingSymbol ? t("Lưu vị thế", "Save position") : t("Thêm vị thế", "Add position")}
                 </button>
                 {editingSymbol ? (
                   <button
@@ -500,7 +511,7 @@ export default function PortfolioPage() {
                     onClick={cancelEdit}
                     className="btn-secondary"
                   >
-                    Huỷ sửa
+                    {t("Huỷ sửa", "Cancel edit")}
                   </button>
                 ) : null}
               </form>
@@ -509,7 +520,7 @@ export default function PortfolioPage() {
         ) : null}
 
         {positions !== null && positions.length > 0 ? (
-          <Panel title="Mô phỏng danh mục">
+          <Panel title={t("Mô phỏng danh mục", "Portfolio simulation")}>
             <div className="flex flex-col gap-4 p-5">
               {chart ? (
                 <>
@@ -517,7 +528,7 @@ export default function PortfolioPage() {
                     viewBox={`0 0 ${chart.width} ${chart.height}`}
                     className="w-full max-w-2xl text-[var(--positive)]"
                     role="img"
-                    aria-label="Đường giá trị danh mục theo phiên"
+                    aria-label={t("Đường giá trị danh mục theo phiên", "Portfolio value by session")}
                   >
                     <polyline
                       points={chart.points}
@@ -528,17 +539,18 @@ export default function PortfolioPage() {
                   </svg>
                   {stats ? (
                     <p className="text-sm">
-                      {stats.sessions} phiên · Thay đổi kỳ: {formatPct(stats.periodReturnPct)} ·
-                      Sụt giảm tối đa: {stats.maxDrawdownPct.toFixed(2)}%
+                      {stats.sessions} {t("phiên", "sessions")} · {t("Thay đổi kỳ", "Period change")}:{" "}
+                      {formatPct(stats.periodReturnPct)} · {t("Sụt giảm tối đa", "Max drawdown")}:{" "}
+                      {stats.maxDrawdownPct.toFixed(2)}%
                     </p>
                   ) : null}
                 </>
               ) : (
-                <p className="text-sm">Đang tải dữ liệu nến để dựng đường giá trị...</p>
+                <p className="text-sm">{t("Đang tải dữ liệu nến để dựng đường giá trị...", "Loading candles to build the value curve...")}</p>
               )}
               <div className="flex flex-wrap items-end gap-3">
                 <label className="field">
-                  Mã
+                  {t("Mã", "Ticker")}
                   <input
                     value={simSymbol}
                     onChange={(event) => setSimSymbol(event.target.value)}
@@ -547,17 +559,17 @@ export default function PortfolioPage() {
                   />
                 </label>
                 <label className="field">
-                  Thao tác
+                  {t("Thao tác", "Action")}
                   <select
                     value={simAction}
                     onChange={(event) => setSimAction(event.target.value as "buy" | "sell")}
                   >
-                    <option value="buy">Mua thêm</option>
-                    <option value="sell">Bán bớt</option>
+                    <option value="buy">{t("Mua thêm", "Buy more")}</option>
+                    <option value="sell">{t("Bán bớt", "Sell some")}</option>
                   </select>
                 </label>
                 <label className="field">
-                  Số lượng
+                  {t("Số lượng", "Quantity")}
                   <input
                     value={simQuantity}
                     onChange={(event) => setSimQuantity(event.target.value)}
@@ -570,13 +582,14 @@ export default function PortfolioPage() {
                 <p className="text-sm">{simulation.error}</p>
               ) : simulation ? (
                 <p className="text-sm">
-                  {simulation.code} tại {formatVnd(Math.round(simulation.price))}:{" "}
+                  {simulation.code} {t("tại", "at")} {formatVnd(Math.round(simulation.price))}:{" "}
                   {simulation.currentQty.toLocaleString("vi-VN")} →{" "}
-                  {simulation.nextQty.toLocaleString("vi-VN")} cổ phiếu, giá vốn TB mới{" "}
-                  {formatVnd(simulation.nextAvgCost)}, giá trị vị thế{" "}
-                  {formatVnd(Math.round(simulation.nextValue))} ({simulation.nextWeightPct.toFixed(1)}%
-                  danh mục), tổng giá trị danh mục {formatVnd(Math.round(simulation.nextTotalValue))}.
-                  Kết quả chỉ để tham khảo, không được lưu.
+                  {simulation.nextQty.toLocaleString("vi-VN")} {t("cổ phiếu, giá vốn TB mới", "shares, new avg cost")}{" "}
+                  {formatVnd(simulation.nextAvgCost)}, {t("giá trị vị thế", "position value")}{" "}
+                  {formatVnd(Math.round(simulation.nextValue))} ({simulation.nextWeightPct.toFixed(1)}%{" "}
+                  {t("danh mục", "of portfolio")}), {t("tổng giá trị danh mục", "total portfolio value")}{" "}
+                  {formatVnd(Math.round(simulation.nextTotalValue))}.{" "}
+                  {t("Kết quả chỉ để tham khảo, không được lưu.", "For reference only; not saved.")}
                 </p>
               ) : null}
             </div>

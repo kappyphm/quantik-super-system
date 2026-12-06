@@ -30,16 +30,34 @@ import {
   logoutSession,
   type MeResponse,
 } from "@/lib/api";
+import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
+import { LocaleToggle } from "@/components/locale-toggle";
 
-const NAV_ITEMS = [
-  { href: "/screener", label: "Quét toàn sàn", icon: SlidersHorizontal },
-  { href: "/analysis", label: "Phân tích Quant", icon: Sparkles },
-  { href: "/portfolio", label: "Portfolio Intelligence", icon: Sparkles },
-  { href: "/plans", label: "Gói phân tích", icon: SlidersHorizontal },
-  { href: "/account", label: "Tài khoản", icon: LayoutDashboard },
-];
+function navItems(t: Translate) {
+  return [
+    { href: "/screener", label: t("Quét toàn sàn", "Market screener"), icon: SlidersHorizontal },
+    { href: "/analysis", label: t("Phân tích Quant", "Quant analysis"), icon: Sparkles },
+    { href: "/portfolio", label: "Portfolio Intelligence", icon: Sparkles },
+    { href: "/plans", label: t("Gói phân tích", "Plans"), icon: SlidersHorizontal },
+    { href: "/account", label: t("Tài khoản", "Account"), icon: LayoutDashboard },
+  ];
+}
 
 const THEME_KEY = "quantik_theme";
+const THEME_EVENT = "quantik-theme-change";
+
+function readTheme(): "dark" | "light" {
+  return window.localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+}
+
+function subscribeTheme(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(THEME_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(THEME_EVENT, onChange);
+  };
+}
 
 function subscribeAuth(callback: () => void): () => void {
   window.addEventListener("storage", callback);
@@ -85,16 +103,20 @@ export function ErrorNotice({ message }: { message: string }) {
 }
 
 export function LoginRequired() {
+  const t = useT();
   return (
     <section className="panel p-6">
       <h1 className="mb-3 text-[32px] leading-tight font-semibold tracking-[-1px]">
-        Cần đăng nhập
+        {t("Cần đăng nhập", "Sign in required")}
       </h1>
       <p className="mb-5 leading-7">
-        Đăng nhập để quản lý tài khoản và mua gói phân tích.
+        {t(
+          "Đăng nhập để quản lý tài khoản và mua gói phân tích.",
+          "Sign in to manage your account and buy an analysis plan.",
+        )}
       </p>
       <Link href="/login" className="btn-primary">
-        Đăng nhập
+        {t("Đăng nhập", "Sign in")}
       </Link>
     </section>
   );
@@ -150,18 +172,18 @@ export function Panel({
   );
 }
 
-function currentLabel(pathname: string): string {
+function currentLabel(pathname: string, t: Translate): string {
   if (pathname.startsWith("/account") || pathname.startsWith("/orders")) {
-    return "Tài khoản";
+    return t("Tài khoản", "Account");
   }
-  return NAV_ITEMS.find((item) => item.href === pathname)?.label ?? "QuanTik";
+  return navItems(t).find((item) => item.href === pathname)?.label ?? "QuanTik";
 }
 
-function contextLabel(pathname: string): string {
-  if (pathname === "/portfolio") return "Danh mục";
-  if (pathname === "/screener") return "Kết quả định kỳ";
-  if (pathname === "/analysis") return "Yêu cầu phân tích";
-  return "Tài khoản";
+function contextLabel(pathname: string, t: Translate): string {
+  if (pathname === "/portfolio") return t("Danh mục", "Portfolio");
+  if (pathname === "/screener") return t("Kết quả định kỳ", "Scheduled results");
+  if (pathname === "/analysis") return t("Yêu cầu phân tích", "Analysis requests");
+  return t("Tài khoản", "Account");
 }
 
 export function AppShell({
@@ -178,16 +200,14 @@ export function AppShell({
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const loggedIn = useLoggedIn();
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const t = useT();
+  useDocumentLang();
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "dark" as const);
   const [mobile, setMobile] = useState(false);
   const [query, setQuery] = useState("");
-  const [me, setMe] = useState<MeResponse | null>(null);
+  const [fetchedMe, setMe] = useState<MeResponse | null>(null);
+  const me = loggedIn ? fetchedMe : null;
   const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "light" || saved === "dark") setTheme(saved);
-  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -207,10 +227,7 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) {
-      setMe(null);
-      return;
-    }
+    if (!loggedIn) return;
     let cancelled = false;
     getMe()
       .then((response) => {
@@ -228,11 +245,9 @@ export function AppShell({
   }, [loggedIn, router]);
 
   function toggleTheme() {
-    setTheme((value) => {
-      const next = value === "dark" ? "light" : "dark";
-      window.localStorage.setItem(THEME_KEY, next);
-      return next;
-    });
+    const next = theme === "dark" ? "light" : "dark";
+    window.localStorage.setItem(THEME_KEY, next);
+    window.dispatchEvent(new Event(THEME_EVENT));
   }
 
   async function onLogout() {
@@ -248,14 +263,14 @@ export function AppShell({
     router.push(`/analysis?symbol=${encodeURIComponent(symbol)}`);
   }
 
-  const current = currentLabel(pathname);
+  const current = currentLabel(pathname, t);
 
   return (
     <div className="terminal min-h-screen" data-theme={theme}>
       {mobile ? (
         <button
           type="button"
-          aria-label="Đóng menu"
+          aria-label={t("Đóng menu", "Close menu")}
           onClick={() => setMobile(false)}
           className="fixed inset-0 z-[39] border-0 bg-black/60 min-[701px]:hidden"
         />
@@ -268,15 +283,15 @@ export function AppShell({
       >
         <Link
           href="/"
-          aria-label="QuanTik — Trang chủ"
+          aria-label={t("QuanTik — Trang chủ", "QuanTik — Home")}
           className="flex items-center gap-[11px] px-3 text-[25px] font-semibold tracking-[-1px]"
         >
           <span>
             Quan<span className="text-[var(--accent)]">Tik</span>
           </span>
         </Link>
-        <nav aria-label="Điều hướng chính" className="mt-6 flex flex-col gap-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        <nav aria-label={t("Điều hướng chính", "Main navigation")} className="mt-6 flex flex-col gap-1">
+          {navItems(t).map(({ href, label, icon: Icon }) => {
             const active =
               pathname === href ||
               (href === "/account" &&
@@ -302,7 +317,7 @@ export function AppShell({
         </nav>
         <div className="mt-auto grid gap-6 px-3 pt-6 text-sm text-[var(--muted)]">
           <Link href="/" className="flex items-center gap-2.5">
-            Trang chủ <ArrowUpRight size={17} />
+            {t("Trang chủ", "Home")} <ArrowUpRight size={17} />
           </Link>
           <span>© 2026 QuanTik</span>
         </div>
@@ -312,7 +327,7 @@ export function AppShell({
           <div className="flex items-center gap-3 max-[900px]:hidden max-[700px]:flex">
             <button
               type="button"
-              aria-label={mobile ? "Đóng menu" : "Mở menu"}
+              aria-label={mobile ? t("Đóng menu", "Close menu") : t("Mở menu", "Open menu")}
               aria-expanded={mobile}
               aria-controls="terminal-navigation"
               onClick={() => setMobile((value) => !value)}
@@ -332,14 +347,14 @@ export function AppShell({
           >
             <Search size={18} />
             <label className="sr-only" htmlFor="global-search">
-              Tra cứu mã cổ phiếu
+              {t("Tra cứu mã cổ phiếu", "Look up a ticker")}
             </label>
             <input
               id="global-search"
               ref={searchRef}
               value={query}
               onChange={(event) => setQuery(event.target.value.toUpperCase())}
-              placeholder="Tìm mã cổ phiếu"
+              placeholder={t("Tìm mã cổ phiếu", "Search ticker")}
               autoComplete="off"
               className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--text)] outline-none"
             />
@@ -350,26 +365,27 @@ export function AppShell({
           <div className="flex shrink-0 items-center gap-3.5 max-[700px]:ml-auto">
             <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-              {contextLabel(pathname)}
+              {contextLabel(pathname, t)}
             </span>
             {loggedIn ? (
               <span className="flex items-center gap-3 text-sm">
                 <Link href="/account" className="max-w-40 truncate hover:underline">
-                  {me?.account.display_name || me?.account.email || "Tài khoản"}
+                  {me?.account.display_name || me?.account.email || t("Tài khoản", "Account")}
                 </Link>
                 <button type="button" onClick={onLogout} className="hover:underline">
-                  Đăng xuất
+                  {t("Đăng xuất", "Sign out")}
                 </button>
               </span>
             ) : (
               <Link href="/login" className="text-sm text-[var(--accent)]">
-                Đăng nhập
+                {t("Đăng nhập", "Sign in")}
               </Link>
             )}
+            <LocaleToggle />
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Chuyển chế độ sáng" : "Chuyển chế độ tối"}
+              aria-label={theme === "dark" ? t("Chuyển chế độ sáng", "Switch to light mode") : t("Chuyển chế độ tối", "Switch to dark mode")}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
             >
               {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
