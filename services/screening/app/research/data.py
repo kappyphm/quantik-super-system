@@ -88,6 +88,11 @@ def bar_known_at(session: date, lag: timedelta = DEFAULT_PUBLICATION_LAG) -> dat
     return datetime.combine(session, SESSION_CLOSE, tzinfo=VN_TZ) + lag
 
 
+def _price_unit(rows: Sequence[Mapping]) -> float:
+    closes = sorted(float(r["close"]) for r in rows)
+    return 1000.0 if closes and closes[len(closes) // 2] < 1000 else 1.0
+
+
 def clean_bars(
     instrument_id: str,
     rows: Sequence[Mapping],
@@ -96,14 +101,14 @@ def clean_bars(
     calendar: TradingCalendar,
     lag: timedelta = DEFAULT_PUBLICATION_LAG,
 ) -> tuple[list[Bar], list[BarIssue]]:
-    """Stamp availability on bars already in VND (the provider converts with the
-    source-declared price unit), and drop bars that cannot be
+    """Normalise prices to VND, stamp availability and drop bars that cannot be
     real sessions. ``exchange`` may map sessions to the exchange of the day for
     an instrument that moved. Returns the kept bars in session order and the issues."""
     issues: list[BarIssue] = []
     by_session: dict[date, list[Mapping]] = {}
     for row in rows:
         by_session.setdefault(date.fromisoformat(str(row["date"])[:10]), []).append(row)
+    unit = _price_unit(rows)
     kept: list[Bar] = []
     for session in sorted(by_session):
         group = by_session[session]
@@ -114,7 +119,7 @@ def clean_bars(
         if not calendar.is_trading_day(session):
             issues.append(BarIssue(instrument_id, session, NON_TRADING_DAY))
             continue
-        o, h, lo, c = (float(row[k]) for k in ("open", "high", "low", "close"))
+        o, h, lo, c = (float(row[k]) * unit for k in ("open", "high", "low", "close"))
         volume = float(row["volume"])
         if not all(isfinite(v) and v > 0 for v in (o, h, lo, c)):
             issues.append(BarIssue(instrument_id, session, INVALID_PRICE))
@@ -127,10 +132,7 @@ def clean_bars(
             continue
         day_exchange = exchange.get(session) if isinstance(exchange, Mapping) else exchange
         limit = PRICE_LIMITS.get(normalize_exchange(day_exchange) or "", WIDEST_PRICE_LIMIT)
-        # Only a bar from the immediately preceding session bounds the move; after a
-        # gap (suspension, dropped bar) several sessions of drift are not one limit.
-        prev = kept[-1] if kept and kept[-1].session == calendar.previous_trading_day(session) else None
-        if prev is not None and abs(c / prev.close - 1) > limit + PRICE_LIMIT_EPS:
+        if kept and abs(c / kept[-1].close - 1) > limit + PRICE_LIMIT_EPS:
             issues.append(BarIssue(instrument_id, session, BEYOND_PRICE_LIMIT))
             continue
         kept.append(Bar(session, o, h, lo, c, volume, bar_known_at(session, lag)))
