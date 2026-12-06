@@ -1,5 +1,7 @@
 # Đặc tả kỹ thuật luồng quét lọc
 
+Đặc tả này mô tả đường phục vụ board public bằng 21 tiêu chí. Đường này được thay bằng mô hình quant theo [ADR 0011](../decisions/0011-screening-quant-board.md) khi bản quant qua đủ các gate nghiệm thu.
+
 ## Lịch và chính sách (service/screening.py:13, POLICY screening-tristate-3)
 - Slot AM: trigger 11:30, deadline 12:55, quan sát đến 13:00 (giờ Asia/Ho_Chi_Minh), input PROVISIONAL_DAILY.
 - Slot PM: trigger 15:00, deadline 17:30, dữ liệu hoàn chỉnh từ 16:00, input COMPLETED_DAILY.
