@@ -160,15 +160,6 @@ def normalize_exchange(exchange: str | None) -> str | None:
     return _EXCHANGE_ALIASES.get(str(exchange).strip().upper())
 
 
-def price_unit_vnd(bars: list[dict]) -> float:
-    """VND per price unit. DNSE equity prices arrive in thousand VND (FPT near
-    60.6, not 60600); a median close below 1000 is read as thousand VND."""
-    closes = sorted(float(b["close"]) for b in bars)
-    if not closes:
-        return 1.0
-    return 1000.0 if closes[len(closes) // 2] < 1000 else 1.0
-
-
 def max_abs_daily_move(bars: list[dict]) -> float:
     closes = [float(b["close"]) for b in bars]
     moves = [abs(closes[i] / closes[i - 1] - 1) for i in range(1, len(closes)) if closes[i - 1] > 0]
@@ -474,7 +465,9 @@ def score_symbol(
     vol_avg20 = features["vol_avg20"]
     traded_value = None
     if vol_avg20 is not None:
-        traded_value = features["close"] * price_unit_vnd(bars) * vol_avg20
+        # Bars are VND by provider contract (provider normalizes using the
+        # source-declared price_unit); never infer the unit from prices.
+        traded_value = features["close"] * vol_avg20
     features["traded_value_20_vnd"] = traded_value
     hard_pass = traded_value is not None and traded_value >= MIN_TRADED_VALUE_20_VND
     bad_bar = has_bad_bar(bars, exchange)
