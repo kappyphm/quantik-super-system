@@ -65,10 +65,25 @@ def test_cutoffs_see_only_bars_known_by_then():
     assert [b.session for b in snap.bars_as_of("AAA", at(last, 16))] == days
 
 
-def test_thousand_vnd_prices_are_normalised():
-    bars, issues = d.clean_bars("AAA", [row(MON, 60.6)], exchange="HOSE", calendar=CAL)
+def test_prices_are_taken_as_vnd_without_unit_guessing():
+    # Rows are VND by adapter contract (provider normalizes from the
+    # source-declared unit). A penny stock at 400 VND must stay 400, never
+    # be scaled x1000 by a magnitude heuristic.
+    bars, issues = d.clean_bars("PNY", [row(MON, 400)], exchange="UPCOM", calendar=CAL)
+    assert not issues and bars[0].close == pytest.approx(400)
+    assert bars[0].traded_value == pytest.approx(400 * 10_000)
+    bars, issues = d.clean_bars("AAA", [row(MON, 60_600)], exchange="HOSE", calendar=CAL)
     assert not issues and bars[0].close == pytest.approx(60_600)
-    assert bars[0].traded_value == pytest.approx(60_600 * 10_000)
+
+
+def test_price_limit_check_skips_gaps_but_flags_adjacent_sessions():
+    a, b, c = sessions(MON, 3)
+    # +20% after a missing session: accumulated move, not a one-session move.
+    bars, issues = d.clean_bars("AAA", [row(a, 10_000), row(c, 12_000)], exchange="HOSE", calendar=CAL)
+    assert [bar.session for bar in bars] == [a, c] and not issues
+    # The same +20% on the immediately following session is beyond the limit.
+    _, issues = d.clean_bars("AAA", [row(a, 10_000), row(b, 12_000)], exchange="HOSE", calendar=CAL)
+    assert [i.code for i in issues] == [d.BEYOND_PRICE_LIMIT]
 
 
 @pytest.mark.parametrize(

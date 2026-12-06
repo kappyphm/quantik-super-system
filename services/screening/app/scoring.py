@@ -43,7 +43,6 @@ from app.market_rules import (  # noqa: F401  (re-exported for the serving path)
     is_ceiling_locked,
     max_abs_daily_move,
     normalize_exchange,
-    price_unit_vnd,
 )
 
 TRUE = "TRUE"
@@ -436,7 +435,9 @@ def score_symbol(
     vol_avg20 = features["vol_avg20"]
     traded_value = None
     if vol_avg20 is not None:
-        traded_value = features["close"] * price_unit_vnd(bars) * vol_avg20
+        # Bars are VND by provider contract (provider normalizes using the
+        # source-declared price_unit); never infer the unit from prices.
+        traded_value = features["close"] * vol_avg20
     features["traded_value_20_vnd"] = traded_value
     hard_pass = traded_value is not None and traded_value >= MIN_TRADED_VALUE_20_VND
     bad_bar = has_bad_bar(bars, exchange)
