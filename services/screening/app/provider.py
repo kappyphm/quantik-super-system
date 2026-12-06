@@ -77,11 +77,32 @@ def _is_auth_error(exc: BaseException) -> bool:
     return any(m in text for m in markers)
 
 
+# Provider-declared price units (verified against live DNSE responses:
+# equity ohlcv carries attrs price_unit="thousand_vnd", index "point").
+# Bars are normalized to VND (equities) / points (index) here so every
+# downstream consumer works in one unit. Never infer the unit from prices.
+_PRICE_UNIT_FACTORS = {"thousand_vnd": 1000.0, "vnd": 1.0, "point": 1.0}
+
+
+def _price_factor(raw: Any) -> float:
+    attrs = getattr(raw, "attrs", None)
+    if not isinstance(attrs, dict) or not attrs:
+        return 1.0  # plain list/dict input is already normalized
+    unit = attrs.get("price_unit")
+    if unit is None:
+        raise RetryableProviderError("VNSTOCK_BAD_RESPONSE", "provider response missing price_unit")
+    factor = _PRICE_UNIT_FACTORS.get(str(unit).lower())
+    if factor is None:
+        raise RetryableProviderError("VNSTOCK_BAD_RESPONSE", f"unknown price_unit: {unit!r}")
+    return factor
+
+
 def _normalize_bars(raw: Any, lookback: int) -> list[dict[str, Any]]:
-    """Normalize vnstock output (DataFrame or list of dicts) to bar dicts."""
+    """Normalize vnstock output (DataFrame or list of dicts) to bar dicts in VND."""
     rows: list[dict[str, Any]] = []
     if raw is None:
         return rows
+    factor = _price_factor(raw)
     if hasattr(raw, "to_dict"):  # pandas DataFrame
         records = raw.to_dict("records")
     elif isinstance(raw, list):
@@ -94,10 +115,10 @@ def _normalize_bars(raw: Any, lookback: int) -> list[dict[str, Any]]:
             rows.append(
                 {
                     "date": str(date)[:10],
-                    "open": float(rec["open"]),
-                    "high": float(rec["high"]),
-                    "low": float(rec["low"]),
-                    "close": float(rec["close"]),
+                    "open": float(rec["open"]) * factor,
+                    "high": float(rec["high"]) * factor,
+                    "low": float(rec["low"]) * factor,
+                    "close": float(rec["close"]) * factor,
                     "volume": float(rec["volume"]),
                 }
             )
