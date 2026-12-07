@@ -6,8 +6,9 @@
 3. Tài khoản, gói sử dụng, quota: giữ nguyên chính sách hiện tại.
 4. Thanh toán qua PayOS.
 5. Frontend giữ giao diện sát production hiện tại; trang chủ đóng băng.
+6. Phòng giao dịch phái sinh VN30F cho gói Pro (quyết định 0011).
 
 ## Ngoài phạm vi (giai đoạn đầu)
 - Dashboard/charts dữ liệu mẫu: cắt hoặc nối API thật ở giai đoạn sau, quyết định riêng.
-- Phái sinh tĩnh: giữ nguyên trạng thái Pro-gated hiện tại, không phát triển thêm.
+- Chứng quyền có bảo đảm (quyết định 0010).
 - Snapshot dùng chung và tiền xử lý chung giữa 2 hệ: bỏ hẳn.

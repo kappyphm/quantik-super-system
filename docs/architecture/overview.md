@@ -3,7 +3,8 @@
 ## Hai hệ tách biệt
 - Screening service: lịch chạy định kỳ, kho dữ liệu riêng, công bố board theo run_id.
 - Analysis service: on-demand theo mã, không phụ thuộc snapshot của screening, cache ngắn hạn, single-flight theo mã, báo cáo lưu bền, dữ liệu trung gian không giữ.
-- Web app gọi 2 API riêng; không trộn dữ liệu 2 hệ ở client.
+- Futures service: phòng phái sinh VN30F cho gói Pro, tín hiệu tính ở backend, không lưu giá, DB riêng.
+- Web app gọi API riêng của từng service; không trộn dữ liệu 2 hệ ở client.
 
 ## Ranh giới
 - Không dùng chung DB/bảng giữa 2 service.

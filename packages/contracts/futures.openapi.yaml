@@ -1,0 +1,237 @@
+openapi: 3.1.0
+info:
+  title: QuanTik Futures API
+  version: 0.1.0
+  description: Phòng phái sinh VN30F cho gói QuanTik Pro. Mọi endpoint yêu cầu Bearer token của tài khoản Pro còn hiệu lực.
+servers:
+  - url: /api/v1/futures
+security:
+  - bearer: []
+paths:
+  /contracts:
+    get:
+      summary: Danh sách hợp đồng VN30F đang niêm yết
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Contract" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotPro" }
+  /quotes/{symbol}:
+    get:
+      summary: Báo giá hiện tại và basis của một hợp đồng
+      parameters:
+        - $ref: "#/components/parameters/Symbol"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Quote" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotPro" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /strategies:
+    get:
+      summary: Chiến lược đã kiểm định và trạng thái edge
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Strategy" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotPro" }
+  /signals/today:
+    get:
+      summary: Tín hiệu phiên hiện tại của mọi chiến lược đang active trên F1M
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Signal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotPro" }
+  /backtests:
+    post:
+      summary: Tạo một lần backtest (bất đồng bộ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BacktestRequest" }
+      responses:
+        "202":
+          description: Đã nhận
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BacktestRun" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotPro" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/QuotaExceeded" }
+  /backtests/{run_id}:
+    get:
+      summary: Trạng thái và kết quả backtest
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BacktestRun" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotPro" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    Symbol:
+      name: symbol
+      in: path
+      required: true
+      description: Mã hợp đồng cụ thể, ví dụ 41I1GC000
+      schema: { type: string, pattern: "^41I1[A-Z0-9]{5}$" }
+  responses:
+    Unauthorized: { description: Thiếu hoặc sai token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotPro: { description: Tài khoản không có gói Pro còn hiệu lực, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Không tìm thấy, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Invalid: { description: Tham số không hợp lệ, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    QuotaExceeded: { description: Hết hạn mức backtest, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    Contract:
+      type: object
+      required: [symbol, alias, expiry, days_to_expiry]
+      properties:
+        symbol: { type: string }
+        alias: { type: string, enum: [F1M, F2M, F1Q, F2Q] }
+        expiry: { type: string, format: date }
+        days_to_expiry: { type: integer }
+    Quote:
+      type: object
+      required: [symbol, as_of, last, vn30, basis]
+      properties:
+        symbol: { type: string }
+        as_of: { type: string, format: date-time }
+        last: { type: number, description: Điểm }
+        change_pct: { type: number }
+        vn30: { type: number }
+        basis: { type: number, description: last - vn30 }
+        days_to_expiry: { type: integer }
+        limit_up: { type: number }
+        limit_down: { type: number }
+    EdgeHealth:
+      type: object
+      required: [status, window_sessions, expectancy_pts, nw_t]
+      properties:
+        status: { type: string, enum: [active, paused] }
+        window_sessions: { type: integer }
+        expectancy_pts: { type: number }
+        nw_t: { type: number }
+        reason: { type: string, nullable: true }
+        as_of: { type: string, format: date }
+    Strategy:
+      type: object
+      required: [id, name, rule, health]
+      properties:
+        id: { type: string, enum: [orb15] }
+        name: { type: string }
+        rule: { type: string }
+        health: { $ref: "#/components/schemas/EdgeHealth" }
+    Signal:
+      type: object
+      required: [strategy_id, symbol, session_date, state]
+      properties:
+        strategy_id: { type: string }
+        symbol: { type: string }
+        session_date: { type: string, format: date }
+        state: { type: string, enum: [forming_range, waiting, long, short, exited, no_trade, paused] }
+        range_high: { type: number, nullable: true }
+        range_low: { type: number, nullable: true }
+        entry_time: { type: string, format: date-time, nullable: true }
+        entry_price: { type: number, nullable: true }
+        stop_level: { type: number, nullable: true }
+        exit_time: { type: string, format: date-time, nullable: true }
+        exit_price: { type: number, nullable: true }
+        pnl_pts: { type: number, nullable: true }
+        updated_at: { type: string, format: date-time }
+    BacktestRequest:
+      type: object
+      required: [strategy_id, start, end]
+      properties:
+        strategy_id: { type: string, enum: [orb15] }
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        slippage_ticks: { type: integer, minimum: 0, maximum: 3, default: 1 }
+        contracts: { type: integer, minimum: 1, maximum: 10, default: 1 }
+    Trade:
+      type: object
+      required: [session_date, side, entry_time, entry_price, exit_time, exit_price, pnl_vnd, exit_reason]
+      properties:
+        session_date: { type: string, format: date }
+        side: { type: string, enum: [long, short] }
+        entry_time: { type: string, format: date-time }
+        entry_price: { type: number }
+        exit_time: { type: string, format: date-time }
+        exit_price: { type: number }
+        pnl_pts: { type: number }
+        pnl_vnd: { type: integer }
+        exit_reason: { type: string, enum: [opposite_side, session_close] }
+    BacktestStats:
+      type: object
+      properties:
+        trades: { type: integer }
+        win_rate: { type: number }
+        expectancy_pts: { type: number }
+        sharpe: { type: number }
+        nw_t: { type: number }
+        max_drawdown_vnd: { type: integer }
+        net_pnl_vnd: { type: integer }
+        by_year:
+          type: array
+          items:
+            type: object
+            properties:
+              year: { type: integer }
+              net_pnl_vnd: { type: integer }
+              sharpe: { type: number }
+    BacktestRun:
+      type: object
+      required: [run_id, status, request, created_at]
+      properties:
+        run_id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, done, failed] }
+        request: { $ref: "#/components/schemas/BacktestRequest" }
+        created_at: { type: string, format: date-time }
+        error: { type: string, nullable: true }
+        stats: { $ref: "#/components/schemas/BacktestStats" }
+        trades:
+          type: array
+          items: { $ref: "#/components/schemas/Trade" }
+        equity:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              equity_vnd: { type: integer }
