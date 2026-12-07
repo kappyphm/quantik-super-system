@@ -80,6 +80,10 @@ Dữ liệu đầu vào là chuỗi nến ngày của hợp đồng gần nhất
 - DNSE ký HMAC từng request nên `DNSE_API_KEY` và `DNSE_API_SECRET` phải có trong biến môi trường của tiến trình; thiếu thì báo `DNSE_CREDENTIAL_MISSING`. Mạng phải cho phép `openapi.dnse.com.vn`.
 - Chạy: `python -m app.futures.run --underlying VN30 --start 2023-01-01` (hoặc `VN100`, có từ 10/10/2025). In tóm tắt gồm hợp đồng gần nhất, basis so với chỉ số, ATR, biến động, tín hiệu hôm nay, khối lượng gợi ý, kết quả backtest và 10 giao dịch gần nhất. Các tham số `--capital`, `--rate`, `--margin`, `--holidays`, `--out`.
 
+## API
+
+`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Cần access token; trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại nếu nạp thất bại. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn.
+
 ## Nguồn
 
 - HNX, sản phẩm giao dịch: https://hnx.vn/vi-vn/huong-dan/chi-tiet-thu-tuc-36-65.html

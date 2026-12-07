@@ -23,6 +23,10 @@ Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT
 - GET /api/v1/screenings/{run_id}/symbols/{symbol} -> ScreeningDetail.
 Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc.
 
+## Hợp đồng tương lai chỉ số
+- GET /api/v1/futures/{underlying}?start=&capital= (underlying VN30 hoặc VN100) -> FuturesSummary: hợp đồng gần nhất và ngày đáo hạn, basis so với chỉ số, ATR, biến động, tín hiệu xu hướng, khối lượng gợi ý theo vốn, kết quả backtest và 10 giao dịch gần nhất. Cần access token, trừ 1 quota analysis, hoàn lại khi không nạp được dữ liệu.
+Mã lỗi: UNKNOWN_UNDERLYING, INVALID_RANGE, QUOTA_EXCEEDED, DNSE_CREDENTIAL_MISSING, PROVIDER_ERROR, NO_DATA.
+
 ## Thị trường, danh mục, gói
 - GET /api/v1/instruments?cursor=&exchange=HOSE|HNX|UPCOM.
 - GET market/latest, market/candles qua proxy FE (api-proxy allowlist); GET|PUT portfolio (portfolio_api.py).

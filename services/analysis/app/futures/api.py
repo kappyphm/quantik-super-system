@@ -1,0 +1,67 @@
+"""HTTP route for the VN30 / VN100 futures summary.
+
+GET /api/v1/futures/{underlying}?start=YYYY-MM-DD&capital=VND
+
+The request needs a valid access token and consumes one ``analysis`` quota
+unit through identity, like an analysis request; the unit is refunded when the
+market data cannot be loaded. Data is fetched for the request and kept in
+memory only.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
+
+from app.identity_client import IdentityClient, IdentityUnavailable, QuotaExceeded
+
+from .contracts import CONTRACTS
+from .data import FuturesDataError
+
+QUOTA_KIND = "analysis"
+DEFAULT_HISTORY_DAYS = 3 * 365
+MAX_HISTORY_DAYS = 10 * 365
+
+
+def build_router(
+    require_account_id: Callable[..., str],
+    identity: IdentityClient,
+    summarize: Callable[..., dict],
+) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/api/v1/futures/{underlying}")
+    def futures_summary(
+        underlying: str,
+        start: date | None = Query(default=None, description="first session, default three years back"),
+        capital: float = Query(default=1_000_000_000.0, gt=0, le=1e13, description="capital in VND for sizing"),
+        account_id: str = Depends(require_account_id),
+    ):
+        code = underlying.upper()
+        if code not in CONTRACTS:
+            return JSONResponse(status_code=404, content={"code": "UNKNOWN_UNDERLYING"})
+        end = date.today()
+        start = start or end - timedelta(days=DEFAULT_HISTORY_DAYS)
+        if start >= end or (end - start).days > MAX_HISTORY_DAYS:
+            return JSONResponse(status_code=422, content={"code": "INVALID_RANGE"})
+        try:
+            consumed = identity.consume(account_id, QUOTA_KIND)
+        except QuotaExceeded as exc:
+            payload = dict(exc.payload or {})
+            payload.setdefault("code", "QUOTA_EXCEEDED")
+            return JSONResponse(status_code=403, content=payload)
+        except IdentityUnavailable:
+            return JSONResponse(status_code=503, content={"code": "IDENTITY_UNAVAILABLE"})
+        try:
+            return summarize(code, start, end, capital_vnd=capital)
+        except FuturesDataError as exc:
+            try:
+                identity.refund(account_id, QUOTA_KIND, consumed.get("date"))
+            except IdentityUnavailable:
+                pass
+            return JSONResponse(status_code=503, content={"code": exc.code})
+
+    return router
