@@ -107,7 +107,6 @@ header strong{display:flex;align-items:center;gap:9px}header img{object-fit:cove
     return max(spot - strike, 0)  # Payoff Call tại đáo hạn</textarea><button class="save" id="save">Lưu bản nháp</button> <small id="msg"></small></section><div id="lab" hidden><div class="grid"><section class="panel plot"><div class="panelhead"><h2>Bề mặt giá quyền chọn</h2><small id="kind">CALL</small></div><small>Giá lý thuyết theo giá cơ sở và biến động</small><canvas id="surface" role="img" aria-label="Bề mặt ba chiều thể hiện giá mô hình theo giá đầu vào và biến động"></canvas><div class="legend">Giá thấp <span class="scale"></span> Giá cao</div></section><section class="panel"><h2>Tham số định giá</h2><label>Sản phẩm<select id="model">
 <option value="index">Quyền chọn chỉ số VN30</option>
 <option value="future">Quyền chọn trên futures</option>
-<option value="warrant">Chứng quyền mua HOSE</option>
 </select></label><p class="pricing-note" id="product-note"></p>
 <div class="row"><label id="side-label">Loại quyền chọn<select id="side"><option>Call</option><option>Put</option></select></label><label>Giá thực hiện<input id="strike" type="number" min="0.1" max="10000000" step="any" value="1820"></label></div>
 <label><span id="asset">Chỉ số VN30</span><input type="number" id="spot" min="0.1" max="10000000" step="any" value="1822.3"></label>

@@ -12,14 +12,12 @@
 <body><header><a href="./?tab=options"><img src="quantik-logo.jpg" width="30" height="30" alt=""> QuanTik · Mở công cụ định giá</a></header>
 <main>
 <h1>12 phương pháp định giá</h1>
-<p>Với thị trường Việt Nam, chọn công thức theo tài sản cơ sở, quyền thực hiện và giá dùng để thanh toán. Chứng quyền mua HOSE dùng bình quân 5 giá đóng cửa trước đáo hạn. Sản phẩm quyền chọn chỉ số VN30 được HNX giới thiệu ở giai đoạn chuẩn bị. Giá trong QuanTik là giá lý thuyết theo đầu vào thủ công.</p>
+<p>Với thị trường Việt Nam, chọn công thức theo tài sản cơ sở, quyền thực hiện và giá dùng để thanh toán. Sản phẩm quyền chọn chỉ số VN30 được HNX giới thiệu ở giai đoạn chuẩn bị. Giá trong QuanTik là giá lý thuyết theo đầu vào thủ công.</p>
 <div class="panel scroll model-list"><table>
 <thead><tr><th scope="col">Phương pháp</th><th scope="col">Ứng dụng với sản phẩm Việt Nam</th><th scope="col">Đầu vào cần có</th></tr></thead>
 <tbody>
-<tr><td>Bình quân số học · Khớp hai mômen <span class="tag">Có thể chạy</span></td><td>Định giá tham chiếu chứng quyền mua HOSE. Tính cả giá đã chốt và giá còn chưa chốt.</td><td>Giá cổ phiếu, strike, tỷ lệ chuyển đổi, lịch 5 phiên, giá đã chốt, lãi suất, cổ tức và biến động.</td></tr>
 <tr><td>Black–Scholes–Merton <span class="tag">Có thể chạy</span></td><td>Giá tham chiếu cho quyền chọn chỉ số VN30 kiểu châu Âu trong kịch bản minh họa.</td><td>Chỉ số, strike, kỳ hạn, lãi suất, cổ tức, biến động.</td></tr>
 <tr><td>Black–76 <span class="tag">Có thể chạy</span></td><td>Kịch bản nghiên cứu quyền chọn có hợp đồng tương lai làm tài sản cơ sở.</td><td>Giá futures tương ứng, strike, kỳ hạn, lãi suất và biến động.</td></tr>
-<tr><td>Monte Carlo · Bình quân 5 phiên <span class="tag">Có thể chạy</span></td><td>Kiểm chứng định giá chứng quyền bằng cách mô phỏng đúng lịch chưa chốt và chiết khấu kỳ vọng chi trả.</td><td>Bộ đầu vào của chứng quyền và số đường mô phỏng. Báo sai số Monte Carlo.</td></tr>
 <tr><td>Cây nhị phân CRR</td><td>Đối chiếu quyền chọn vanilla. Có thể mô hình hóa thực hiện sớm nếu hợp đồng cho phép.</td><td>Điều khoản thực hiện, số bước thời gian, lãi suất, cổ tức và biến động.</td></tr>
 <tr><td>Sai phân hữu hạn</td><td>Giải PDE để kiểm chứng định giá vanilla hoặc hợp đồng có điều kiện biên đặc thù.</td><td>Động học giá, điều kiện biên, lưới giá và thời gian.</td></tr>
 <tr><td>Heston</td><td>Định giá và nghiên cứu độ lệch IV của quyền chọn chỉ số khi có chuỗi báo giá đủ sâu.</td><td>Bid/ask theo strike và kỳ hạn để hiệu chỉnh 5 tham số dưới xác suất trung hòa rủi ro.</td></tr>
