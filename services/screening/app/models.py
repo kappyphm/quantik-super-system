@@ -95,3 +95,26 @@ class QuantShadowPick(Base):
     lower_net_return: Mapped[float | None] = mapped_column(Float, nullable=True)
     upper_net_return: Mapped[float | None] = mapped_column(Float, nullable=True)
     holder_risk: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class QuantBoardPublication(Base):
+    """A shadow run promoted to a public quant board. Written only by the internal
+    promote endpoint, never by the shadow worker. ``board_id`` is the shadow run id."""
+
+    __tablename__ = "quant_board_publications"
+
+    board_id: Mapped[str] = mapped_column(ForeignKey("quant_shadow_runs.id"), primary_key=True)
+    slot: Mapped[str] = mapped_column(String(8), nullable=False)
+    cutoff_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class QuantPublishedBoard(Base):
+    """Public pointer per slot (09, 12, 16) and LATEST. Advances only by cutoff."""
+
+    __tablename__ = "quant_published_boards"
+
+    slot: Mapped[str] = mapped_column(String(8), primary_key=True)
+    board_id: Mapped[str] = mapped_column(ForeignKey("quant_board_publications.board_id"), nullable=False)
+    cutoff_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

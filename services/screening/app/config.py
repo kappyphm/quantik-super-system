@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     screening_scheduler_enabled: bool = False
     market_holidays: str = ""  # comma-separated ISO dates announced by the exchanges
     quant_shadow_enabled: bool = False  # run the quant board at 09:00, 12:00, 16:00 without publishing
+    quant_public_enabled: bool = False  # allow the internal promote endpoint to publish quant boards
     quant_roundtrip_cost: float = 0.004  # fees, tax and slippage as a return fraction
     quant_training_days: int = 120  # trading days of daily cutoffs used to fit each shadow model
     publication_lag_minutes: int = 30  # assumed EOD publication lag after 15:00 close; re-validate per source

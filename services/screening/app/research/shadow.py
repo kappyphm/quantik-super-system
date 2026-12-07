@@ -1,5 +1,5 @@
 """Shadow runs of the quant board. Results are stored for evaluation only; the
-public board pointer is never touched (docs/decisions/0011-screening-quant-board.md)."""
+public board pointer is never touched (docs/decisions/0012-screening-quant-board.md)."""
 
 from __future__ import annotations
 
@@ -15,8 +15,9 @@ from app.config import Settings
 from app.db import session_scope
 from app.market_calendar import TradingCalendar, parse_holidays
 from app.models import QuantShadowPick, QuantShadowRun
-from app.research.data import MarketDataAdapter, VnstockAdapter, clean_bars, load_snapshot
-from app.research.factors import FACTOR_VERSION, HORIZON, build_samples
+from app.market_rules import normalize_exchange
+from app.research.data import MarketDataAdapter, VnstockAdapter, clean_bars, exchange_on, load_snapshot
+from app.research.factors import FACTOR_NAMES, FACTOR_VERSION, HORIZON, build_samples
 from app.research.holder_risk import RISK_VERSION, decision_evidence
 from app.research.model import VN_TZ, ModelConfig
 from app.research.ranking import RankingPolicy
@@ -27,6 +28,15 @@ MIN_EXCHANGE_COVERAGE = 0.9
 MAX_FETCH_FAILURE_RATE = 0.10
 CALIBRATION_DAYS = 20
 HISTORY_CALENDAR_DAYS = 420
+MAX_DRIVERS = 3
+
+
+def top_drivers(contributions: tuple[float, ...], limit: int = MAX_DRIVERS) -> list[dict]:
+    """Factors with the largest absolute coefficient x standardised value."""
+    if not contributions:
+        return []
+    named = sorted(zip(FACTOR_NAMES, contributions, strict=True), key=lambda item: (-abs(item[1]), item[0]))
+    return [{"factor": name, "contribution": value} for name, value in named[:limit]]
 
 
 def shadow_params(settings: Settings) -> dict:
@@ -136,7 +146,10 @@ def run_shadow(
         roundtrip_cost=settings.quant_roundtrip_cost,
     )
     forecasts = {p.instrument_id: p.forecast for p in research.fold.forecasts}
+    contributions = {p.instrument_id: p.contributions for p in research.fold.forecasts}
     risks = {e.instrument_id: e.holder_risk for e in evidence}
+    cutoff_day = cutoff.date()
+    pick_details = {}
     for board, picks in (("GOOD", research.board.good), ("AVOID", research.board.avoid)):
         for rank, pick in enumerate(picks, start=1):
             fc = forecasts.get(pick.instrument_id)
@@ -147,11 +160,20 @@ def run_shadow(
                 upper_net_return=fc.upper_net_return if fc else None,
                 holder_risk=risks.get(pick.instrument_id),
             ))
+            pick_details[pick.instrument_id] = {
+                "exchange": normalize_exchange(exchange_on(snapshot.listings.get(pick.instrument_id, ()), cutoff_day)),
+                "drivers": top_drivers(contributions.get(pick.instrument_id, ())) if fc else [],
+            }
+    watermark = max(
+        (bars[-1].session for i in universe if (bars := snapshot.bars_as_of(i, cutoff))), default=None
+    )
     meta.update({
         "fold_status": str(research.fold.status), "train_count": research.fold.train_count,
         "calibration_count": research.fold.calibration_count, "forecasts": len(forecasts),
         "good": [p.instrument_id for p in research.board.good],
         "avoid": [p.instrument_id for p in research.board.avoid],
+        "pick_details": pick_details,
+        "data_watermark": watermark.isoformat() if watermark else None,
     })
     run.meta, run.status, run.finished_at = meta, "COMPLETED", datetime.now(timezone.utc)
     return {"run_id": run.id, "status": run.status, "good": meta["good"], "avoid": meta["avoid"]}

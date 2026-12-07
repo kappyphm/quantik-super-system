@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Quantik Screening",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/health": {
@@ -242,6 +242,119 @@
           }
         }
       }
+    },
+    "/api/v2/screenings/latest": {
+      "get": {
+        "summary": "Latest quant board header",
+        "description": "Header of the latest published quant board for a slot. Does not consume quota. `board` is null when no board has been published for the slot.",
+        "operationId": "quant_latest_api_v2_screenings_latest_get",
+        "parameters": [
+          {
+            "name": "slot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "09",
+                "12",
+                "16",
+                "LATEST"
+              ],
+              "default": "LATEST",
+              "title": "Slot"
+            }
+          },
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-Account-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuantLatest"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/screenings/{board_id}": {
+      "get": {
+        "summary": "Quant board",
+        "description": "Published quant board: up to five Good and five Avoid picks. Consumes screening quota once per board per account, as the v1 board does. 404 when the board is not published; 402 SCREENING_QUOTA_EXCEEDED when quota is exhausted.",
+        "operationId": "quant_board_api_v2_screenings__board_id__get",
+        "parameters": [
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Board Id"
+            }
+          },
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "anonymous",
+              "title": "X-Account-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuantBoard"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Quota exceeded (SCREENING_QUOTA_EXCEEDED)"
+          },
+          "404": {
+            "description": "Board not found or not published"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -334,6 +447,249 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "QuantModelVersion": {
+        "type": "object",
+        "title": "QuantModelVersion",
+        "required": [
+          "factor_version",
+          "risk_version",
+          "params_hash",
+          "code_version"
+        ],
+        "properties": {
+          "factor_version": {
+            "type": "string"
+          },
+          "risk_version": {
+            "type": "string"
+          },
+          "params_hash": {
+            "type": "string"
+          },
+          "code_version": {
+            "type": "string"
+          }
+        }
+      },
+      "QuantBoardHeader": {
+        "type": "object",
+        "title": "QuantBoardHeader",
+        "required": [
+          "board_id",
+          "slot",
+          "cutoff_at",
+          "published_at",
+          "data_watermark",
+          "model",
+          "listing_coverage",
+          "good_count",
+          "avoid_count"
+        ],
+        "properties": {
+          "board_id": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "09",
+              "12",
+              "16"
+            ]
+          },
+          "cutoff_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Decision cutoff, Asia/Ho_Chi_Minh"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data_watermark": {
+            "type": "string",
+            "format": "date",
+            "description": "Latest trading session whose bars were available at the cutoff"
+          },
+          "model": {
+            "$ref": "#/components/schemas/QuantModelVersion"
+          },
+          "listing_coverage": {
+            "type": "string",
+            "enum": [
+              "POINT_IN_TIME",
+              "CURRENT_ONLY"
+            ]
+          },
+          "horizon_sessions": {
+            "type": "integer",
+            "description": "Forecast horizon in trading sessions from the feasible entry"
+          },
+          "roundtrip_cost": {
+            "type": "number",
+            "description": "Cost deducted from forecasts, as a return fraction"
+          },
+          "good_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "avoid_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          }
+        }
+      },
+      "QuantDriver": {
+        "type": "object",
+        "title": "QuantDriver",
+        "required": [
+          "factor",
+          "contribution"
+        ],
+        "properties": {
+          "factor": {
+            "type": "string",
+            "description": "Factor name, e.g. rs_20"
+          },
+          "contribution": {
+            "type": "number",
+            "description": "Coefficient times standardised value, in return units"
+          }
+        }
+      },
+      "QuantPick": {
+        "type": "object",
+        "title": "QuantPick",
+        "required": [
+          "rank",
+          "symbol",
+          "exchange",
+          "expected_net_return",
+          "lower_net_return",
+          "upper_net_return",
+          "holder_risk",
+          "drivers"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,16}$"
+          },
+          "exchange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HOSE",
+              "HNX",
+              "UPCOM",
+              null
+            ]
+          },
+          "expected_net_return": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Forecast return after cost over the horizon; null for an Avoid pick without a forecast"
+          },
+          "lower_net_return": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Lower edge of the 10%-90% residual band"
+          },
+          "upper_net_return": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Upper edge of the 10%-90% residual band"
+          },
+          "holder_risk": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Empirical share of past holding windows with a large loss or a floor lock"
+          },
+          "drivers": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/QuantDriver"
+            },
+            "description": "Largest absolute factor contributions; empty for Avoid picks without a forecast"
+          }
+        }
+      },
+      "QuantBoard": {
+        "type": "object",
+        "title": "QuantBoard",
+        "required": [
+          "header",
+          "good",
+          "avoid"
+        ],
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/QuantBoardHeader"
+          },
+          "good": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/QuantPick"
+            }
+          },
+          "avoid": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/QuantPick"
+            }
+          }
+        }
+      },
+      "QuantLatest": {
+        "type": "object",
+        "title": "QuantLatest",
+        "required": [
+          "slot",
+          "board",
+          "unlocked"
+        ],
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuantBoardHeader"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unlocked": {
+            "type": "boolean",
+            "description": "Whether the account already consumed quota for this board"
+          }
+        }
       }
     }
   }

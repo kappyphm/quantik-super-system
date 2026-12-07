@@ -122,6 +122,16 @@ class RidgeModel:
         expected_net = _estimate(values, self.means, self.scales, self.intercept, self.coefficients) - roundtrip_cost
         return Forecast(expected_net, expected_net + self.lower_residual, expected_net + self.upper_residual)
 
+    def contributions(self, observation: FeatureObservation) -> tuple[float, ...]:
+        """Coefficient times standardised value per factor, in return units."""
+        values = observation.values
+        if values is None:
+            return ()
+        if len(values) != len(self.coefficients):
+            raise ValueError("inference feature width differs from the trained model")
+        standardized = _standardize(values, self.means, self.scales)
+        return tuple(value * coefficient for value, coefficient in zip(standardized, self.coefficients, strict=True))
+
 
 def validate_cost(roundtrip_cost: float) -> None:
     if not isfinite(roundtrip_cost) or roundtrip_cost < 0:

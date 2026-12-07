@@ -106,11 +106,19 @@ Không có `--listing-history` thì universe chỉ gồm mã đang niêm yết (
 - Mỗi lượt nạp khoảng 420 ngày lịch sử, fit ridge trên các cutoff 16:00 của `QUANTIK_QUANT_TRAINING_DAYS` phiên trước, hiệu chuẩn 20 ngày, dự báo cho cutoff với chi phí `QUANTIK_QUANT_ROUNDTRIP_COST`.
 - Khoá theo cutoff; cutoff đã có lượt COMPLETED trả lại lượt đó.
 - Lượt ở trạng thái WAITING_DATA khi thiếu VNINDEX, lỗi tải vượt 10% universe hoặc độ phủ một sàn dưới 90%.
-- Lưu `quant_shadow_runs` (tham số, `params_hash`, `code_version`, nguồn, phạm vi universe, độ phủ, kết quả fold) và `quant_shadow_picks` (nhóm, hạng, dự báo ròng và dải, điểm rủi ro holder). Không lưu giá. Không đọc hay ghi `published_screenings`.
+- Lưu `quant_shadow_runs` (tham số, `params_hash`, `code_version`, nguồn, phạm vi universe, độ phủ, kết quả fold, `data_watermark`, sàn và tối đa ba factor đóng góp lớn nhất của mỗi mã được chọn) và `quant_shadow_picks` (nhóm, hạng, dự báo ròng và dải, điểm rủi ro holder). Đóng góp của một factor là hệ số ridge nhân giá trị chuẩn hoá, đơn vị lợi suất. Không lưu giá. Không đọc hay ghi `published_screenings`, `quant_board_publications` và `quant_published_boards`.
 
 ## Công bố và nghiệm thu
 
 Một codebase Screening cho nghiên cứu, worker quét và API đọc. Tính forecast và ranking bằng cùng code thuần. Phiên bản gắn với schema factor, model, hiệu chuẩn, quy tắc chi phí và chọn mã. Promotion sau walk-forward, đánh giá holdout và shadow có đủ nhãn đã đáo hạn. Một lần retry giữ nguyên định danh lượt, cutoff và phiên bản.
+
+Board quant được công bố có kiểm soát qua `POST /internal/screening/quant/promote` (header `X-Internal-Token`, thân `{"run_id": ...}`):
+
+- Endpoint chỉ hoạt động khi `QUANTIK_QUANT_PUBLIC_ENABLED=true`, mặc định `false` trả 403 `QUANT_PUBLIC_DISABLED`. Bật cờ và gọi promote là thao tác của người duyệt sau khi gate được nghiệm thu, không phần mềm nào tự gọi.
+- Chỉ nhận lượt shadow ở trạng thái COMPLETED (404 `SHADOW_RUN_NOT_FOUND`, 409 `SHADOW_RUN_NOT_COMPLETED`). `board_id` là `run_id` của lượt shadow.
+- Bản ghi công bố (`quant_board_publications`) và con trỏ public (`quant_published_boards`, slot `09`, `12`, `16` và `LATEST`) ghi trong một giao dịch, khoá advisory trên Postgres. Con trỏ slot phải tiến theo cutoff, nếu không trả 409 `POINTER_WOULD_REGRESS` và không ghi gì. `LATEST` chỉ đổi khi cutoff mới hơn. Promote lại một board đã công bố trả kết quả cũ.
+- `GET /api/v2/screenings/latest` trả header board theo slot, không trừ quota. `GET /api/v2/screenings/{board_id}` trả board đã công bố, trừ quota một lần mỗi board mỗi tài khoản qua Identity với `reference=board_id`, 404 khi board chưa công bố, 402 `SCREENING_QUOTA_EXCEEDED` khi hết quota.
+- Board v1 và 21 tiêu chí tiếp tục chạy song song đến khi người duyệt nghiệm thu đủ gate.
 
 Khi tích hợp live, kết quả, membership và con trỏ board cập nhật trong cùng giao dịch có fencing token. Con trỏ chỉ tiến theo thứ tự cutoff. Slot thiếu độ phủ giữ board hợp lệ gần nhất cùng timestamp và trạng thái. Smoke, backtest và shadow không cập nhật con trỏ public. Thay đổi API board cần PR hợp đồng riêng được duyệt trước khi tích hợp.
 

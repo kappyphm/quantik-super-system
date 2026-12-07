@@ -19,6 +19,7 @@ class FoldStatus(StrEnum):
 class FoldPrediction:
     instrument_id: str
     forecast: Forecast
+    contributions: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,9 @@ def run_walk_forward(
             for instrument_id, row in sorted(observations.items()):
                 forecast = model.predict(row.observation, as_of=cutoff, roundtrip_cost=roundtrip_cost)
                 if forecast is not None:
-                    forecasts.append(FoldPrediction(instrument_id, forecast))
+                    forecasts.append(FoldPrediction(
+                        instrument_id, forecast, model.contributions(row.observation)
+                    ))
             status = FoldStatus.READY if forecasts else FoldStatus.NO_FORECAST
             folds.append(FoldResult(
                 cutoff, status, model.train_count, model.calibration_count, len(observations), tuple(forecasts)
