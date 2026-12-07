@@ -192,3 +192,21 @@ def test_plan_reader_errors():
     reader, _ = _reader(500)
     with pytest.raises(IdentityUnavailable):
         reader("Bearer x")
+
+
+def test_compute_failure_refunds_quota(monkeypatch, make_client):
+    def broken(*args, **kwargs):
+        raise ValueError("bad spot")
+
+    monkeypatch.setattr(run_module, "fetch_front_month", broken)
+    ctx = make_client()
+    resp = ctx["client"].get("/api/v1/futures/VN30", headers=ctx["headers"])
+    assert resp.status_code == 503 and resp.json()["code"] == "FUTURES_UNAVAILABLE"
+    assert len(ctx["identity"].refund_calls) == 1 and ctx["identity"].used == 0
+
+
+def test_repeat_request_is_served_from_cache_but_still_consumes_quota(live):
+    for _ in range(2):
+        assert live["client"].get("/api/v1/futures/VN30", headers=live["headers"]).status_code == 200
+    assert len(live["seen"]) == 1
+    assert len(live["identity"].consume_calls) == 2

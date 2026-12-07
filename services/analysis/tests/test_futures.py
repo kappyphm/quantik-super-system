@@ -234,3 +234,49 @@ def test_backtest_reports_summary_statistics():
     assert result.sharpe is None or math.isfinite(result.sharpe)
     assert len(result.equity_curve) == result.sessions
     assert result.final_equity_vnd == pytest.approx(result.equity_curve[-1])
+
+
+def test_cached_summary_single_flight_and_expiry():
+    import threading
+    from datetime import date as _d
+
+    from app.futures.run import CachedSummary
+
+    calls, now = [], [0.0]
+    gate = threading.Event()
+
+    def slow(underlying, start, end, *, holidays, capital_vnd):
+        calls.append(holidays)
+        gate.wait(1)
+        return {"u": underlying}
+
+    cache = CachedSummary(slow, holidays=frozenset({_d(2024, 4, 18)}), ttl_seconds=10, clock=lambda: now[0])
+    args = ("VN30", _d(2024, 1, 1), _d(2024, 6, 1))
+    threads = [threading.Thread(target=cache, args=args, kwargs={"capital_vnd": 1e9}) for _ in range(4)]
+    for t in threads:
+        t.start()
+    gate.set()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1 and calls[0] == frozenset({_d(2024, 4, 18)})
+    now[0] = 11
+    cache(*args, capital_vnd=1e9)
+    assert len(calls) == 2
+
+
+def test_holiday_on_third_thursday_moves_last_trading_day():
+    from datetime import date as _d
+
+    from app.futures.contracts import ExpiryCalendar, parse_holidays
+
+    cal = ExpiryCalendar(parse_holidays("2024-04-18, not-a-date"))
+    assert cal.series(_d(2024, 4, 1))["F1M"] == _d(2024, 4, 17)
+    assert ExpiryCalendar().series(_d(2024, 4, 1))["F1M"] == _d(2024, 4, 18)
+
+
+def test_backtest_on_no_bars_does_not_crash():
+    from app.futures.backtest import run_backtest
+    from app.futures.contracts import VN30
+
+    result = run_backtest([], VN30, capital_vnd=1e9)
+    assert result.sessions == 0 and result.trades == ()

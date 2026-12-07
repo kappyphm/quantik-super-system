@@ -11,15 +11,62 @@ from __future__ import annotations
 
 import argparse
 import json
+import threading
+import time
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from .backtest import run_backtest
-from .contracts import CONTRACTS, ExpiryCalendar
+from .contracts import CONTRACTS, ExpiryCalendar, parse_holidays
 from .data import fetch_front_month, fetch_index_closes
 from .pricing import basis
 from .risk import CostModel, size_position
 from .signals import TrendParams, atr, realized_vol, trend_signals
+
+
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+
+
+def vn_today() -> date:
+    """Market date in Asia/Ho_Chi_Minh, whatever the server clock zone is."""
+    return datetime.now(VN_TZ).date()
+
+
+class CachedSummary:
+    """Summaries kept in process memory for a short time, keyed by request. One
+    caller computes a missing key while concurrent callers for it wait, so a
+    burst of requests fetches the provider once."""
+
+    def __init__(self, summarize_fn, *, holidays: frozenset[date], ttl_seconds: float = 1200.0,
+                 clock=time.monotonic):
+        self._fn = summarize_fn
+        self._holidays = holidays
+        self._ttl = ttl_seconds
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._entries: dict[tuple, tuple[float, dict]] = {}
+        self._key_locks: dict[tuple, threading.Lock] = {}
+
+    def __call__(self, underlying: str, start: date, end: date, *, capital_vnd: float) -> dict:
+        key = (underlying, start, end, capital_vnd)
+        with self._lock:
+            hit = self._entries.get(key)
+            if hit and self._clock() < hit[0]:
+                return hit[1]
+            key_lock = self._key_locks.setdefault(key, threading.Lock())
+        with key_lock:
+            with self._lock:
+                hit = self._entries.get(key)
+                if hit and self._clock() < hit[0]:
+                    return hit[1]
+            value = self._fn(underlying, start, end, holidays=self._holidays, capital_vnd=capital_vnd)
+            now = self._clock()
+            with self._lock:
+                self._entries = {k: v for k, v in self._entries.items() if v[0] > now}
+                self._entries[key] = (now + self._ttl, value)
+                self._key_locks.pop(key, None)
+            return value
 
 
 def summarize(underlying: str, start: date, end: date, *, holidays: frozenset[date] = frozenset(),
@@ -63,14 +110,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--underlying", choices=sorted(CONTRACTS), required=True)
     parser.add_argument("--start", type=date.fromisoformat, required=True)
-    parser.add_argument("--end", type=date.fromisoformat, default=date.today())
+    parser.add_argument("--end", type=date.fromisoformat, default=vn_today())
     parser.add_argument("--capital", type=float, default=1_000_000_000.0)
     parser.add_argument("--rate", type=float, default=0.04, help="risk-free rate for fair value")
     parser.add_argument("--margin", type=float, default=0.17, help="VSDC initial margin rate")
     parser.add_argument("--holidays", default="", help="comma-separated ISO dates")
     parser.add_argument("--out")
     args = parser.parse_args(argv)
-    holidays = frozenset(date.fromisoformat(d.strip()) for d in args.holidays.split(",") if d.strip())
+    holidays = parse_holidays(args.holidays)
     summary = summarize(args.underlying, args.start, args.end, holidays=holidays, capital_vnd=args.capital,
                         rate=args.rate, costs=CostModel(initial_margin_rate=args.margin))
     text = json.dumps(summary, ensure_ascii=False, indent=2)

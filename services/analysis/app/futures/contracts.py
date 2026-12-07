@@ -10,8 +10,11 @@ trading day when it is a holiday.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import date, timedelta
+
+logger = logging.getLogger(__name__)
 
 FIXED_HOLIDAYS = ((1, 1), (4, 30), (5, 1), (9, 2))
 QUARTER_MONTHS = (3, 6, 9, 12)
@@ -36,6 +39,20 @@ class ContractSpec:
 VN30 = ContractSpec("VN30", "41I1")
 VN100 = ContractSpec("VN100", "41I2")
 CONTRACTS = {"VN30": VN30, "VN100": VN100}
+
+
+def parse_holidays(raw: str | None) -> frozenset[date]:
+    """Comma-separated ISO dates; an entry that is not a date is logged and skipped."""
+    days = set()
+    for item in (raw or "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            days.add(date.fromisoformat(item))
+        except ValueError:
+            logger.error("ignoring invalid market holiday %r (expected YYYY-MM-DD)", item)
+    return frozenset(days)
 
 
 class ExpiryCalendar:

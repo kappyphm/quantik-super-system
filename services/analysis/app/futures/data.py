@@ -87,8 +87,13 @@ def _vnstock():
 
 
 def _call(fetch):
+    from app.market import MarketDataError, throttle_provider
+
     try:
+        throttle_provider()
         return fetch()
+    except MarketDataError as exc:
+        raise FuturesDataError(exc.code, exc.detail) from exc
     except FuturesDataError:
         raise
     except Exception as exc:  # provider errors come in many types

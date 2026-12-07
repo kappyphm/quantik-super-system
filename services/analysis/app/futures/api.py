@@ -5,13 +5,14 @@ GET /api/v1/futures/{underlying}?start=YYYY-MM-DD&capital=VND
 The request needs a valid access token from an account on the Pro plan
 (checked with identity before any quota is used), then consumes one
 ``analysis`` quota unit through identity, like an analysis request; the unit
-is refunded when the market data cannot be loaded. Data is fetched for the request and kept in
+is refunded whenever the summary cannot be produced. Data is fetched for the request and kept in
 memory only.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+import logging
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Header, Query
@@ -22,6 +23,9 @@ from app.identity_client import IdentityClient, IdentityUnavailable, QuotaExceed
 from .access import ALLOWED_PLAN_CODES, NotAuthorized
 from .contracts import CONTRACTS
 from .data import FuturesDataError
+from .run import vn_today
+
+logger = logging.getLogger(__name__)
 
 QUOTA_KIND = "analysis"
 DEFAULT_HISTORY_DAYS = 3 * 365
@@ -47,7 +51,7 @@ def build_router(
         code = underlying.upper()
         if code not in CONTRACTS:
             return JSONResponse(status_code=404, content={"code": "UNKNOWN_UNDERLYING"})
-        end = date.today()
+        end = vn_today()
         start = start or end - timedelta(days=DEFAULT_HISTORY_DAYS)
         if start >= end or (end - start).days > MAX_HISTORY_DAYS:
             return JSONResponse(status_code=422, content={"code": "INVALID_RANGE"})
@@ -69,11 +73,14 @@ def build_router(
             return JSONResponse(status_code=503, content={"code": "IDENTITY_UNAVAILABLE"})
         try:
             return summarize(code, start, end, capital_vnd=capital)
-        except FuturesDataError as exc:
+        except Exception as exc:  # any failure after the quota was taken gives it back
             try:
                 identity.refund(account_id, QUOTA_KIND, consumed.get("date"))
             except IdentityUnavailable:
                 pass
-            return JSONResponse(status_code=503, content={"code": exc.code})
+            if isinstance(exc, FuturesDataError):
+                return JSONResponse(status_code=503, content={"code": exc.code})
+            logger.exception("futures summary failed for %s", code)
+            return JSONResponse(status_code=503, content={"code": "FUTURES_UNAVAILABLE"})
 
     return router

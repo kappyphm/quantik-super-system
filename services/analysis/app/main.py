@@ -37,7 +37,8 @@ from app.pipeline import QUOTA_KIND, run_analysis_job
 from app.security import verify_access_token
 from app.futures.api import build_router as build_futures_router
 from app.futures.access import PlanReader
-from app.futures.run import summarize as futures_summary
+from app.futures.contracts import parse_holidays
+from app.futures.run import CachedSummary, summarize as futures_summary
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}$")
 
@@ -469,7 +470,10 @@ def create_app(
         return report_view(report)
 
     app.include_router(build_futures_router(
-        require_account_id, identity, futures_summary_fn or futures_summary, futures_plan_fn or PlanReader(settings)))
+        require_account_id, identity,
+        futures_summary_fn or CachedSummary(futures_summary, holidays=parse_holidays(settings.market_holidays),
+                                            ttl_seconds=settings.futures_cache_ttl_seconds),
+        futures_plan_fn or PlanReader(settings)))
 
     return app
 
