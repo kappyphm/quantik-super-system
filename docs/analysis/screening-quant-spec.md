@@ -115,9 +115,13 @@ Một codebase Screening cho nghiên cứu, worker quét và API đọc. Tính f
 Board quant được công bố có kiểm soát qua `POST /internal/screening/quant/promote` (header `X-Internal-Token`, thân `{"run_id": ...}`):
 
 - Endpoint chỉ hoạt động khi `QUANTIK_QUANT_PUBLIC_ENABLED=true`, mặc định `false` trả 403 `QUANT_PUBLIC_DISABLED`. Bật cờ và gọi promote là thao tác của người duyệt sau khi gate được nghiệm thu, không phần mềm nào tự gọi.
+- Endpoint nội bộ, không thuộc OpenAPI public. So khớp token bằng phép so sánh thời gian hằng.
 - Chỉ nhận lượt shadow ở trạng thái COMPLETED (404 `SHADOW_RUN_NOT_FOUND`, 409 `SHADOW_RUN_NOT_COMPLETED`). `board_id` là `run_id` của lượt shadow.
+- Lượt shadow phải có đủ `data_watermark`, `pick_details`, `listing_coverage` trong meta và `fold_status = READY`, nếu không trả 409 `SHADOW_RUN_INCOMPLETE`.
+- Universe phải là `listing_coverage = POINT_IN_TIME`; universe `CURRENT_ONLY` mang survivorship bias (ADR 0012) nên trả 409 `UNIVERSE_NOT_POINT_IN_TIME`.
 - Bản ghi công bố (`quant_board_publications`) và con trỏ public (`quant_published_boards`, slot `09`, `12`, `16` và `LATEST`) ghi trong một giao dịch, khoá advisory trên Postgres. Con trỏ slot phải tiến theo cutoff, nếu không trả 409 `POINTER_WOULD_REGRESS` và không ghi gì. `LATEST` chỉ đổi khi cutoff mới hơn. Promote lại một board đã công bố trả kết quả cũ.
-- `GET /api/v2/screenings/latest` trả header board theo slot, không trừ quota. `GET /api/v2/screenings/{board_id}` trả board đã công bố, trừ quota một lần mỗi board mỗi tài khoản qua Identity với `reference=board_id`, 404 khi board chưa công bố, 402 `SCREENING_QUOTA_EXCEEDED` khi hết quota.
+- `GET /api/v2/screenings/latest` trả header board theo slot, không trừ quota. `GET /api/v2/screenings/{board_id}` trả board đã công bố, trừ quota một lần mỗi board mỗi tài khoản qua Identity với `reference=board_id` sau khi đã đọc xong board và đóng phiên DB, chỉ trả board khi trừ quota thành công, 404 khi board chưa công bố, 402 `SCREENING_QUOTA_EXCEEDED` khi hết quota.
+- Mỗi danh sách Tốt và Tránh tối đa 5 mã; `good_count` và `avoid_count` trong header đếm đúng danh sách đã cắt.
 - Board v1 và 21 tiêu chí tiếp tục chạy song song đến khi người duyệt nghiệm thu đủ gate.
 
 Khi tích hợp live, kết quả, membership và con trỏ board cập nhật trong cùng giao dịch có fencing token. Con trỏ chỉ tiến theo thứ tự cutoff. Slot thiếu độ phủ giữ board hợp lệ gần nhất cùng timestamp và trạng thái. Smoke, backtest và shadow không cập nhật con trỏ public. Thay đổi API board cần PR hợp đồng riêng được duyệt trước khi tích hợp.

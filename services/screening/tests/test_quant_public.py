@@ -2,6 +2,7 @@
 import json
 import random
 import re
+from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from sqlalchemy import select
 import app.main as main_module
 from app.db import session_scope
 from app.models import QuantBoardPublication, QuantPublishedBoard, QuantShadowPick, QuantShadowRun
+from app.research import data as d
 from app.research.model import VN_TZ
 from tests.test_quant_shadow import DAYS, TODAY, Adapter, run as run_shadow_fixture
 
@@ -80,6 +82,8 @@ def validate(instance, schema, path="$"):
 class TrendingAdapter(Adapter):
     """Five persistent drift buckets, so the shadow board has Good picks with forecasts."""
 
+    listing_coverage = d.POINT_IN_TIME
+
     def __init__(self, n=25):
         super().__init__(n)
         for k in range(n):
@@ -101,21 +105,33 @@ def client():
     return TestClient(main_module.app)
 
 
-def fake_run(day_offset=0, slot="Q16", status="COMPLETED"):
+DROP = object()
+
+
+def fake_run(day_offset=0, slot="Q16", status="COMPLETED", meta=None, good=1, avoid=0):
     at = {"Q09": time(9), "Q12": time(12), "Q16": time(16)}[slot]
     cutoff = datetime.combine(TODAY + timedelta(days=day_offset), at, tzinfo=VN_TZ)
+    run_meta = {
+        "params": {"factor_version": "pit-v1", "risk_version": "r1", "horizon": 10, "roundtrip_cost": 0.004},
+        "params_hash": "abc", "code_version": "test", "listing_coverage": d.POINT_IN_TIME,
+        "fold_status": "READY", "data_watermark": cutoff.date().isoformat(),
+        "pick_details": {"AAA": {"exchange": "HOSE", "drivers": [{"factor": "rs_20", "contribution": 0.01}]}},
+    }
+    for key, value in (meta or {}).items():
+        if value is DROP:
+            run_meta.pop(key)
+        else:
+            run_meta[key] = value
     with session_scope() as s:
-        run = QuantShadowRun(slot=slot, cutoff_at=cutoff, status=status, meta={
-            "params": {"factor_version": "pit-v1", "risk_version": "r1", "horizon": 10, "roundtrip_cost": 0.004},
-            "params_hash": "abc", "code_version": "test", "listing_coverage": "CURRENT_ONLY",
-            "data_watermark": cutoff.date().isoformat(),
-            "pick_details": {"AAA": {"exchange": "HOSE", "drivers": [{"factor": "rs_20", "contribution": 0.01}]}},
-        })
+        run = QuantShadowRun(slot=slot, cutoff_at=cutoff, status=status, meta=run_meta)
         s.add(run)
         s.flush()
-        s.add(QuantShadowPick(run_id=run.id, board="GOOD", rank=1, instrument_id="AAA",
-                              expected_net_return=0.02, lower_net_return=-0.01, upper_net_return=0.05,
-                              holder_risk=0.1))
+        for board, count in (("GOOD", good), ("AVOID", avoid)):
+            for rank in range(1, count + 1):
+                symbol = "AAA" if (board, rank) == ("GOOD", 1) else f"{board[0]}{rank:02d}"
+                s.add(QuantShadowPick(run_id=run.id, board=board, rank=rank, instrument_id=symbol,
+                                      expected_net_return=0.02, lower_net_return=-0.01, upper_net_return=0.05,
+                                      holder_risk=0.1))
         return run.id
 
 
@@ -150,6 +166,78 @@ def test_promote_requires_completed_run(client, public, status):
     assert resp.json()["detail"] == "SHADOW_RUN_NOT_COMPLETED"
     assert pointers() == {}
     assert promote(client, "missing").status_code == 404
+
+
+@pytest.mark.parametrize("meta", [
+    {"data_watermark": DROP},
+    {"data_watermark": None},
+    {"pick_details": DROP},
+    {"listing_coverage": DROP},
+    {"fold_status": DROP},
+    {"fold_status": "NO_FORECAST"},
+    {"fold_status": "INSUFFICIENT_HISTORY"},
+])
+def test_promote_rejects_incomplete_shadow_run(client, public, meta):
+    run_id = fake_run(meta=meta)
+    resp = promote(client, run_id)
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "SHADOW_RUN_INCOMPLETE"
+    assert pointers() == {}
+    with session_scope() as s:
+        assert s.get(QuantBoardPublication, run_id) is None
+
+
+def test_promote_rejects_current_only_universe(client, public):
+    run_id = fake_run(meta={"listing_coverage": d.CURRENT_ONLY})
+    resp = promote(client, run_id)
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "UNIVERSE_NOT_POINT_IN_TIME"
+    assert pointers() == {}
+    with session_scope() as s:
+        assert s.get(QuantBoardPublication, run_id) is None
+
+
+def test_real_current_only_shadow_run_cannot_be_promoted(client, public):
+    summary = run_shadow_fixture()
+    assert summary["status"] == "COMPLETED"
+    resp = promote(client, summary["run_id"])
+    assert resp.status_code == 409 and resp.json()["detail"] == "UNIVERSE_NOT_POINT_IN_TIME"
+    assert pointers() == {}
+
+
+def test_counts_match_capped_lists(client, public, monkeypatch):
+    board_id = fake_run(good=7, avoid=6)
+    assert promote(client, board_id).status_code == 200
+    header = client.get("/api/v2/screenings/latest").json()["board"]
+    assert header["good_count"] == 5 and header["avoid_count"] == 5
+    monkeypatch.setattr(main_module, "consume_screening", lambda *a, **k: True)
+    body = client.get(f"/api/v2/screenings/{board_id}").json()
+    validate(body, {"$ref": "#/components/schemas/QuantBoard"})
+    assert body["header"]["good_count"] == len(body["good"]) == 5
+    assert body["header"]["avoid_count"] == len(body["avoid"]) == 5
+    assert [p["rank"] for p in body["good"]] == [1, 2, 3, 4, 5]
+
+
+def test_board_charges_after_session_closed(client, public, monkeypatch):
+    board_id = fake_run()
+    promote(client, board_id)
+    open_sessions = []
+    real_scope = main_module.session_scope
+
+    @contextmanager
+    def tracked(*a, **k):
+        open_sessions.append(1)
+        try:
+            with real_scope(*a, **k) as session:
+                yield session
+        finally:
+            open_sessions.pop()
+
+    seen = []
+    monkeypatch.setattr(main_module, "session_scope", tracked)
+    monkeypatch.setattr(main_module, "consume_screening", lambda *a, **k: seen.append(len(open_sessions)) or True)
+    assert client.get(f"/api/v2/screenings/{board_id}").status_code == 200
+    assert seen == [0]
 
 
 def test_pointer_only_moves_forward(client, public):

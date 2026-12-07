@@ -12,6 +12,7 @@ Endpoints:
 """
 from __future__ import annotations
 
+import hmac
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -182,9 +183,16 @@ def quant_board(board_id: str, x_account_id: str = Header(default="anonymous")):
         # Not published -> 404 before any quota charge.
         if found is None:
             raise HTTPException(status_code=404, detail="BOARD_NOT_FOUND")
-        if not consume_screening(x_account_id, settings, reference=board_id):
-            raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
-        return board_body(session, *found)
+        body = board_body(session, *found)
+    # Charge only after the DB session is closed; return the body only when charged.
+    if not consume_screening(x_account_id, settings, reference=board_id):
+        raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
+    return body
+
+
+def _token_ok(token: str) -> bool:
+    expected = settings.internal_token
+    return bool(expected) and hmac.compare_digest(token.encode(), expected.encode())
 
 
 class PromoteRequest(BaseModel):
@@ -193,7 +201,7 @@ class PromoteRequest(BaseModel):
 
 @app.post("/internal/screening/quant/promote")
 def internal_quant_promote(body: PromoteRequest, x_internal_token: str = Header(default="")):
-    if not settings.internal_token or x_internal_token != settings.internal_token:
+    if not _token_ok(x_internal_token):
         raise HTTPException(status_code=401, detail="INVALID_INTERNAL_TOKEN")
     if not settings.quant_public_enabled:
         raise HTTPException(status_code=403, detail="QUANT_PUBLIC_DISABLED")
@@ -212,7 +220,7 @@ class RunRequest(BaseModel):
 
 @app.post("/internal/screening/run")
 def internal_run(body: RunRequest, x_internal_token: str = Header(default="")):
-    if not settings.internal_token or x_internal_token != settings.internal_token:
+    if not _token_ok(x_internal_token):
         raise HTTPException(status_code=401, detail="INVALID_INTERNAL_TOKEN")
     try:
         summary = run_screening(slot=body.slot, symbols=body.symbols, settings=settings, now=datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")), expected_session=body.expected_session)

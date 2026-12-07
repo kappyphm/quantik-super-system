@@ -14,11 +14,15 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models import QuantBoardPublication, QuantPublishedBoard, QuantShadowPick, QuantShadowRun
+from app.research.data import POINT_IN_TIME
 from app.research.model import VN_TZ
+from app.research.walk_forward import FoldStatus
 
 PUBLIC_SLOTS = {"Q09": "09", "Q12": "12", "Q16": "16"}
 LATEST = "LATEST"
 POINTER_SLOTS = ("09", "12", "16", LATEST)
+MAX_PICKS = 5
+REQUIRED_META = ("data_watermark", "pick_details", "listing_coverage")
 
 
 class PromotionError(Exception):
@@ -51,6 +55,12 @@ def promote_board(session: Session, run_id: str, now: datetime) -> dict:
     slot = PUBLIC_SLOTS.get(run.slot)
     if slot is None:
         raise PromotionError(409, "SHADOW_SLOT_NOT_PUBLIC")
+    meta = run.meta or {}
+    if any(meta.get(key) is None for key in REQUIRED_META) or meta.get("fold_status") != FoldStatus.READY:
+        raise PromotionError(409, "SHADOW_RUN_INCOMPLETE")
+    # A current-only universe carries survivorship bias (ADR 0012).
+    if meta["listing_coverage"] != POINT_IN_TIME:
+        raise PromotionError(409, "UNIVERSE_NOT_POINT_IN_TIME")
     cutoff = _vn(run.cutoff_at)
 
     existing = session.get(QuantBoardPublication, run_id)
@@ -103,21 +113,24 @@ def get_published(session: Session, board_id: str) -> tuple[QuantShadowRun, Quan
     return run, publication
 
 
-def board_header(session: Session, run: QuantShadowRun, publication: QuantBoardPublication) -> dict:
+def _board_picks(session: Session, run: QuantShadowRun) -> dict[str, list[QuantShadowPick]]:
+    picks = session.scalars(select(QuantShadowPick).where(QuantShadowPick.run_id == run.id)
+                            .order_by(QuantShadowPick.board, QuantShadowPick.rank)).all()
+    return {board: [p for p in picks if p.board == board][:MAX_PICKS] for board in ("GOOD", "AVOID")}
+
+
+def board_header(session: Session, run: QuantShadowRun, publication: QuantBoardPublication,
+                 picks: dict[str, list[QuantShadowPick]] | None = None) -> dict:
     meta = run.meta or {}
     params = meta.get("params") or {}
     cutoff = _vn(run.cutoff_at)
-    counts = {
-        board: len(session.scalars(select(QuantShadowPick.id).where(
-            QuantShadowPick.run_id == run.id, QuantShadowPick.board == board)).all())
-        for board in ("GOOD", "AVOID")
-    }
+    picks = picks if picks is not None else _board_picks(session, run)
     header = {
         "board_id": run.id,
         "slot": publication.slot,
         "cutoff_at": cutoff.isoformat(),
         "published_at": _vn(publication.published_at).isoformat(),
-        "data_watermark": meta.get("data_watermark") or cutoff.date().isoformat(),
+        "data_watermark": meta.get("data_watermark"),
         "model": {
             "factor_version": str(params.get("factor_version", "")),
             "risk_version": str(params.get("risk_version", "")),
@@ -125,8 +138,8 @@ def board_header(session: Session, run: QuantShadowRun, publication: QuantBoardP
             "code_version": str(meta.get("code_version", "unknown")),
         },
         "listing_coverage": meta.get("listing_coverage"),
-        "good_count": counts["GOOD"],
-        "avoid_count": counts["AVOID"],
+        "good_count": len(picks["GOOD"]),
+        "avoid_count": len(picks["AVOID"]),
     }
     if params.get("horizon") is not None:
         header["horizon_sessions"] = int(params["horizon"])
@@ -152,10 +165,9 @@ def _pick(pick: QuantShadowPick, details: dict) -> dict:
 
 def board_body(session: Session, run: QuantShadowRun, publication: QuantBoardPublication) -> dict:
     details = (run.meta or {}).get("pick_details") or {}
-    picks = session.scalars(select(QuantShadowPick).where(QuantShadowPick.run_id == run.id)
-                            .order_by(QuantShadowPick.board, QuantShadowPick.rank)).all()
+    picks = _board_picks(session, run)
     return {
-        "header": board_header(session, run, publication),
-        "good": [_pick(p, details) for p in picks if p.board == "GOOD"][:5],
-        "avoid": [_pick(p, details) for p in picks if p.board == "AVOID"][:5],
+        "header": board_header(session, run, publication, picks),
+        "good": [_pick(p, details) for p in picks["GOOD"]],
+        "avoid": [_pick(p, details) for p in picks["AVOID"]],
     }
