@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     # Day 2 additions (all QUANTIK_-prefixed):
     environment: str = "development"
     identity_url: str = "http://identity:8000"
+    jwt_public_key_path: str = ""
+    jwt_public_key: str = ""
+    jwt_issuer: str = "quantik-identity"
+    jwt_audience: str = "quantik"
     vnstock_api_key: str = ""
     screening_symbols: str = ""  # comma-separated fallback universe for smoke runs
     top_n: int = 70
@@ -38,6 +42,8 @@ class Settings(BaseSettings):
             problems.append("QUANTIK_INTERNAL_TOKEN is required")
         if not self.identity_url:
             problems.append("QUANTIK_IDENTITY_URL is required")
+        if not (self.jwt_public_key or self.jwt_public_key_path):
+            problems.append("QUANTIK_JWT_PUBLIC_KEY or QUANTIK_JWT_PUBLIC_KEY_PATH is required")
         return problems
 
     def enforce_runtime_config(self) -> None:

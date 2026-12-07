@@ -21,7 +21,8 @@ Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT
 - GET /api/v1/screenings/{run_id}/board -> ScreeningBoard (1 lần gọi, FE ưu tiên).
 - GET /api/v1/screenings/{run_id}/results?group=OVERALL|DISTRIBUTION -> ScreeningPage (fallback).
 - GET /api/v1/screenings/{run_id}/symbols/{symbol} -> ScreeningDetail.
-Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc.
+Tài khoản trừ quota lấy từ claim sub của access token trong header Authorization (RS256, cùng khoá công khai với Analysis); không có token thì là anonymous. Header X-Account-Id do client gửi không được dùng và bị cổng xoá.
+Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc; TOKEN_INVALID (401) khi có Authorization nhưng token không hợp lệ.
 
 ## Thị trường, danh mục, gói
 - GET /api/v1/instruments?cursor=&exchange=HOSE|HNX|UPCOM.

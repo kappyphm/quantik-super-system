@@ -88,10 +88,6 @@ async function request<T>(
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  const accountId = getAccountId();
-  if (accountId && !headers.has("X-Account-Id")) {
-    headers.set("X-Account-Id", accountId);
-  }
 
   let response: Response;
   try {

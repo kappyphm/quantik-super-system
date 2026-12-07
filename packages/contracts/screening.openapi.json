@@ -67,6 +67,16 @@
               "default": "ALL",
               "title": "Slot"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -87,6 +97,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "TOKEN_INVALID: Authorization có mặt nhưng token không hợp lệ. Tài khoản lấy từ claim sub của access token; không có token thì là anonymous."
           }
         }
       }
@@ -106,13 +119,13 @@
             }
           },
           {
-            "name": "x-account-id",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
               "type": "string",
-              "default": "anonymous",
-              "title": "X-Account-Id"
+              "default": "",
+              "title": "Authorization"
             }
           }
         ],
@@ -134,6 +147,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "TOKEN_INVALID: Authorization có mặt nhưng token không hợp lệ. Tài khoản lấy từ claim sub của access token; không có token thì là anonymous."
           }
         }
       }
@@ -163,13 +179,13 @@
             }
           },
           {
-            "name": "x-account-id",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
               "type": "string",
-              "default": "anonymous",
-              "title": "X-Account-Id"
+              "default": "",
+              "title": "Authorization"
             }
           }
         ],
@@ -191,6 +207,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "TOKEN_INVALID: Authorization có mặt nhưng token không hợp lệ. Tài khoản lấy từ claim sub của access token; không có token thì là anonymous."
           }
         }
       }
