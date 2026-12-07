@@ -12,16 +12,18 @@ import {
   useRequireAuth,
 } from "@/components/app-shell";
 import { errorMessage, getMe, type MeResponse } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { formatDate, formatVnd } from "@/lib/format";
 
-const USAGE_LABELS: Record<string, string> = {
-  analysis: "Phân tích",
-  screening: "Quét lọc",
-};
 
 export default function AccountPage() {
   const router = useRouter();
   const ready = useRequireAuth();
+  const t = useT();
+  const usageLabels: Record<string, string> = {
+    analysis: t("phan_tich"),
+    screening: t("quet_loc"),
+  };
   const [me, setMe] = useState<MeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +46,7 @@ export default function AccountPage() {
 
   if (!ready) {
     return (
-      <AppShell title="Tài khoản">
+      <AppShell title={t("tai_khoan")}>
         <LoginRequired />
       </AppShell>
     );
@@ -52,67 +54,67 @@ export default function AccountPage() {
 
   return (
     <AppShell
-      title="Tài khoản"
+      title={t("tai_khoan")}
       actions={
         <Link href="/plans" className="btn-primary">
-          Xem các gói
+          {t("xem_cac_goi")}
         </Link>
       }
     >
       <div className="flex flex-col gap-5">
         {error ? <ErrorNotice message={error} /> : null}
-        {me === null && !error ? <p role="status">Đang tải…</p> : null}
+        {me === null && !error ? <p role="status">{t("dang_tai_2")}</p> : null}
 
         {me ? (
           <>
             <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
-              <Panel title="Thông tin tài khoản">
+              <Panel title={t("thong_tin_tai_khoan")}>
                 <div className="p-6">
                   <h2 className="my-2.5 text-[19px] font-semibold">
-                    {me.account.display_name || "Tài khoản của bạn"}
+                    {me.account.display_name || t("tai_khoan_cua_ban")}
                   </h2>
                   <dl className="facts">
                     <div>
                       <dt>Email</dt>
-                      <dd>{me.account.email ?? "Chưa có email được xác minh"}</dd>
+                      <dd>{me.account.email ?? t("chua_co_email_duoc_xac_minh")}</dd>
                     </div>
                     <div>
-                      <dt>Tên hiển thị</dt>
-                      <dd>{me.account.display_name ?? "Chưa bổ sung"}</dd>
+                      <dt>{t("ten_hien_thi")}</dt>
+                      <dd>{me.account.display_name ?? t("chua_bo_sung")}</dd>
                     </div>
                     <div>
-                      <dt>Phương thức đăng nhập</dt>
-                      <dd>{me.account.is_demo ? "Mã demo" : "Google"}</dd>
+                      <dt>{t("phuong_thuc_dang_nhap")}</dt>
+                      <dd>{me.account.is_demo ? t("ma_demo") : "Google"}</dd>
                     </div>
                   </dl>
                   <details>
-                    <summary className="cursor-pointer text-sm">Mã tài khoản</summary>
+                    <summary className="cursor-pointer text-sm">{t("ma_tai_khoan")}</summary>
                     <code className="text-xs break-all">{me.account.id}</code>
                   </details>
                 </div>
               </Panel>
 
-              <Panel title="Quyền sử dụng">
+              <Panel title={t("quyen_su_dung")}>
                 <div className="p-6">
                   <h2 className="my-2.5 text-[19px] font-semibold">{me.plan.name}</h2>
                   <dl className="facts">
                     <div>
-                      <dt>Giá gói</dt>
+                      <dt>{t("gia_goi")}</dt>
                       <dd>
-                        {me.plan.price_vnd === 0 ? "Miễn phí" : formatVnd(me.plan.price_vnd)}
+                        {me.plan.price_vnd === 0 ? t("mien_phi") : formatVnd(me.plan.price_vnd)}
                       </dd>
                     </div>
                     <div>
-                      <dt>Gói có hiệu lực đến</dt>
+                      <dt>{t("goi_co_hieu_luc_den")}</dt>
                       <dd>
                         {me.subscription
                           ? formatDate(me.subscription.valid_until)
-                          : "Không có gói trả phí đang hiệu lực"}
+                          : t("khong_co_goi_tra_phi_dang_hieu_luc")}
                       </dd>
                     </div>
                     {Object.entries(me.usage).map(([kind, usage]) => (
                       <div key={kind}>
-                        <dt>{USAGE_LABELS[kind] ?? kind} còn lại hôm nay</dt>
+                        <dt>{t("usage_remaining_today", { label: usageLabels[kind] ?? kind })}</dt>
                         <dd>
                           {usage.remaining}/{usage.limit}
                         </dd>
@@ -120,8 +122,7 @@ export default function AccountPage() {
                     ))}
                   </dl>
                   <p className="text-sm leading-7 text-[var(--muted)]">
-                    Mỗi yêu cầu được nhận thành công tính vào hạn mức ngày. Đặt lại
-                    lúc 00:00 giờ Việt Nam.
+                    {t("moi_yeu_cau_duoc_nhan_thanh_cong_tinh_vao_han_mu")}
                   </p>
                 </div>
               </Panel>
@@ -129,10 +130,10 @@ export default function AccountPage() {
 
             <div className="flex flex-wrap items-center gap-3">
               <Link href="/account/orders" className="btn-secondary">
-                Lịch sử đơn hàng
+                {t("lich_su_don_hang")}
               </Link>
               <Link href="/account/payments" className="btn-secondary">
-                Lịch sử giao dịch
+                {t("lich_su_giao_dich")}
               </Link>
             </div>
           </>

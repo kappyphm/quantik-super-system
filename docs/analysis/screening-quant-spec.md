@@ -35,7 +35,7 @@ Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ 
 
 ### Factor và nhãn
 
-`app/research/factors.py` tính từ nến đã khả dụng tại cutoff, phiên bản `pit-v1`, cần ít nhất 61 phiên trùng với VNINDEX.
+`app/research/factors.py` tính từ nến đã khả dụng tại cutoff. Phiên bản đang dùng là `pit-v2`, cần ít nhất 121 phiên trùng với VNINDEX. `pit-v1` gồm 7 factor đầu, cần 61 phiên, giữ lại để so sánh trong walk-forward.
 
 | Factor | Định nghĩa |
 | --- | --- |
@@ -45,6 +45,14 @@ Market data, nhãn từng mã và danh mục mô phỏng chỉ dùng trong bộ 
 | log_value_20 | Log giá trị giao dịch trung bình 20 phiên (VND) |
 | amihud_20 | Trung bình \|lợi suất ngày\| trên giá trị giao dịch tính bằng tỷ VND, 20 phiên |
 | market_return_20, market_volatility_20 | Lợi suất và độ lệch chuẩn VNINDEX 20 phiên |
+| momentum_120_20 | Lợi suất từ 120 phiên trước đến 20 phiên trước: động lượng trung hạn, bỏ tháng gần nhất để tách khỏi reversal ngắn hạn |
+| high_120_gap | Giá đóng cửa chia giá đóng cửa cao nhất 120 phiên trừ 1: khoảng cách tới đỉnh gần |
+| idio_vol_60 | Độ lệch chuẩn phần dư mô hình thị trường (alpha + beta × lợi suất VNINDEX) trên 60 lợi suất ngày |
+| max_return_20 | Lợi suất ngày lớn nhất trong 20 phiên: nhu cầu kiểu xổ số |
+| value_trend_5_60 | Log của giá trị giao dịch trung bình 5 phiên chia 60 phiên: dòng tiền vào gần đây |
+| trend_quality_60 | R² hồi quy log giá đóng cửa theo thời gian trên 60 phiên, mang dấu của độ dốc: xu hướng đều hay giật cục |
+
+Với `pit-v2`, mỗi factor riêng của mã được thay bằng điểm rank-Gaussian trong các mã có quan sát tại cùng cutoff: hạng trung bình khi bằng nhau, quy về phân vị chuẩn tắc (hạng − 0,5)/n. Phép biến đổi chặn ngoại lai, đưa factor về cùng thang qua các cutoff, chỉ dùng dữ liệu của cutoff đó nên không gây look-ahead. Hai factor thị trường giống nhau cho mọi mã nên giữ giá trị gốc; chúng cho phép mô hình điều chỉnh mức lợi suất kỳ vọng theo bối cảnh thị trường. Nhãn giữ lợi suất tuyệt đối vì nhóm Tốt yêu cầu dự báo ròng dương sau chi phí.
 
 Nhãn là lợi suất gộp từ lần mua khả thi đến giá đóng cửa sau 10 phiên. Lần mua khả thi: cutoff trước 09:15 mua giá mở cửa cùng ngày, cutoff trong phiên mua giá đóng cửa cùng ngày, cutoff sau 15:00 mua giá mở cửa phiên kế tiếp. Phiên không có khối lượng hoặc khóa trần (giá thấp nhất bằng cao nhất ở biên độ) không khớp, nhãn mang lợi suất rỗng. Lệnh không khớp không được thử lại ở phiên kế tiếp: quyết định của cutoff đó là không tạo vị thế, nên mã chỉ kẹt một phiên cũng mang nhãn rỗng và làm tăng tỉ lệ abstain. Giá khớp cutoff trong phiên là giá đóng cửa xác định ở phiên ATC kết thúc 14:45; dùng giá này làm giá khớp là giả định lạc quan nhẹ. Nhãn khả dụng khi nến phiên thoát được công bố. Cờ đủ điều kiện mua yêu cầu giá trị giao dịch trung bình 20 phiên từ 1 tỷ VND và phiên gần nhất không khóa trần. `build_samples` quét lại toàn bộ nến của mã ở mỗi cutoff; thời gian chạy walk-forward trên lịch sử dài phải được đo khi chạy dữ liệu thật.
 
@@ -58,7 +66,7 @@ Ký hiệu F(t) là thông tin khả dụng tại cutoff, X(i,t) là vector fact
 
 Ví dụ sức mạnh tương đối là **RS(20) = return(20) − beta × benchmark_return(20)**. Beta được tính trên dữ liệu quá khứ. Dự báo kỳ chính 10 phiên tính từ lần mua khả thi, kỳ 5 và 20 để kiểm độ nhạy. Huấn luyện bằng nhãn lợi suất gộp trên giao dịch khớp. Dùng mô hình chi phí để suy ra dự báo ròng, tính phí, thuế, trượt giá và impact một lần trong mỗi phép đo. Timestamp khả dụng của nhãn phải muộn hơn thời điểm tạo tín hiệu và đến trước hoặc đúng cutoff huấn luyện. Tình huống kẹt bán giữ nguyên vị thế trong sổ mô phỏng và định giá lại theo chính sách đã khóa.
 
-Mô hình khởi điểm là ridge với intercept độc lập khỏi hệ số phạt. Fit scaling và hệ số bằng tập train. Nhãn train phải khả dụng trước hoặc đúng cutoff đầu tiên của tập hiệu chuẩn. Phân vị phần dư dùng nhãn hiệu chuẩn đã khả dụng tại cutoff đánh giá. Mỗi nguồn phải xác nhận thứ tự khả dụng khi hai sự kiện đồng timestamp. Gradient-boosted trees là ứng viên so sánh sau khi có benchmark ngoài mẫu. Mô hình xác suất khớp cần dữ liệu thực thi phù hợp. Với dữ liệu OHLCV, dùng các kịch bản khớp bảo thủ.
+Mô hình là ridge với intercept độc lập khỏi hệ số phạt. Fit scaling và hệ số bằng tập train. Cấu hình board (`RECOMMENDED_MODEL_CONFIG`) đặt trọng số mỗi dòng train giảm một nửa sau mỗi 60 ngày giao dịch tính lùi từ ngày train gần nhất (trọng số chuẩn hoá trung bình 1, áp vào trung bình, độ lệch chuẩn, intercept và hệ phương trình chuẩn). Hệ số phạt chọn trong lưới 0,3; 1; 3; 10; 30; 100: fit trên 80% ngày train đầu, chấm bằng rank IC trung bình theo cutoff trên 20% ngày train cuối, rồi fit lại toàn bộ tập train với hệ số đã chọn. Khi chọn, dòng train trong cửa sổ trong có nhãn khả dụng sau cutoff đầu tiên của phần kiểm tra bị loại (purge). Ma trận Gram tính một lần cho mọi hệ số phạt; một lần fit cỡ 1.500 mã × 120 ngày mất khoảng 7 giây so với 4,4 giây khi dùng hệ số phạt cố định. Hệ số phạt đã chọn ghi trong `RidgeModel.ridge`. Nhãn train phải khả dụng trước hoặc đúng cutoff đầu tiên của tập hiệu chuẩn. Phân vị phần dư dùng nhãn hiệu chuẩn đã khả dụng tại cutoff đánh giá. Mỗi nguồn phải xác nhận thứ tự khả dụng khi hai sự kiện đồng timestamp. Gradient-boosted trees là ứng viên so sánh sau khi có benchmark ngoài mẫu. Mô hình xác suất khớp cần dữ liệu thực thi phù hợp. Với dữ liệu OHLCV, dùng các kịch bản khớp bảo thủ.
 
 Gọi F là biến nhị phân khớp lệnh, R là lợi suất ròng khi khớp và Rc là lợi suất tiền mặt. Kết quả chính sách là **X = F × R + (1 − F) × Rc**. Nhóm Tốt yêu cầu kỳ vọng ròng khi khớp dương, khả năng mua và rủi ro trong giới hạn. Xếp theo lợi ích ròng điều chỉnh khả năng khớp và tổn thất đuôi. So chính sách xếp lợi suất tuyệt đối với chính sách xếp lợi suất vượt chuẩn đã co ước lượng khi dữ liệu theo ngành mỏng. Giữ tối đa năm mã sau giới hạn tập trung đã đăng ký.
 
@@ -97,13 +105,15 @@ Chạy trên dữ liệu nguồn, giá chỉ nằm trong bộ nhớ, chỉ ghi b
 
     python -m app.research.backtest --start 2023-01-01 --end 2025-12-31 --listing-history listings.csv --cost 0.004 --out report.json
 
+`--factor-version pit-v1|pit-v2` (mặc định `pit-v2`) và `--model recommended|plain` (`plain`: ridge 1,0 cố định, trọng số đều) cho phép so bản hiện tại với bản trước trên cùng lịch sử và holdout. `--warmup-days` mặc định 200 ngày lịch để đủ 121 phiên trước cutoff đầu tiên.
+
 Không có `--listing-history` thì universe chỉ gồm mã đang niêm yết (`CURRENT_ONLY`) và kết quả lệch lên do thiếu mã đã hủy.
 
 ### Worker shadow
 
 `app/research/shadow.run_shadow` chạy board quant tại cutoff 09:00, 12:00 và 16:00 (slot Q09, Q12, Q16) khi `QUANTIK_QUANT_SHADOW_ENABLED=true`, cùng vòng lịch với scheduler hiện tại.
 
-- Mỗi lượt nạp khoảng 420 ngày lịch sử, fit ridge trên các cutoff 16:00 của `QUANTIK_QUANT_TRAINING_DAYS` phiên trước, hiệu chuẩn 20 ngày, dự báo cho cutoff với chi phí `QUANTIK_QUANT_ROUNDTRIP_COST`.
+- Mỗi lượt nạp khoảng 480 ngày lịch sử, fit ridge trên các cutoff 16:00 của `QUANTIK_QUANT_TRAINING_DAYS` phiên trước, hiệu chuẩn 20 ngày, dự báo cho cutoff với chi phí `QUANTIK_QUANT_ROUNDTRIP_COST`.
 - Khoá theo cutoff; cutoff đã có lượt COMPLETED trả lại lượt đó.
 - Lượt ở trạng thái WAITING_DATA khi thiếu VNINDEX, lỗi tải vượt 10% universe hoặc độ phủ một sàn dưới 90%.
 - Lưu `quant_shadow_runs` (tham số, `params_hash`, `code_version`, nguồn, phạm vi universe, độ phủ, kết quả fold) và `quant_shadow_picks` (nhóm, hạng, dự báo ròng và dải, điểm rủi ro holder). Không lưu giá. Không đọc hay ghi `published_screenings`.

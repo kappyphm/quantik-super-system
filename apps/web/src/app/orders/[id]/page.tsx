@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoadingText } from "@/components/loading-text";
 import OrderDetail from "./order-detail";
 
 async function OrderDetailSection({
@@ -19,7 +20,7 @@ export default function Page({
     <Suspense
       fallback={
         <main className="mx-auto w-full max-w-5xl px-4 py-8">
-          <p>Đang tải...</p>
+          <LoadingText />
         </main>
       }
     >
