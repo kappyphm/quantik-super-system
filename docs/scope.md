@@ -7,6 +7,7 @@
 4. Thanh toán qua PayOS.
 5. Frontend giữ giao diện sát production hiện tại; trang chủ đóng băng.
 6. Lõi tính toán phân tích hợp đồng tương lai chỉ số VN30 và VN100 trong Analysis (ADR 0013).
+7. Định giá chứng quyền có bảo đảm niêm yết trên HOSE trong Analysis (ADR 0014).
 
 ## Ngoài phạm vi (giai đoạn đầu)
 - Dashboard/charts dữ liệu mẫu: cắt hoặc nối API thật ở giai đoạn sau, quyết định riêng.

@@ -27,6 +27,11 @@ Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc.
 - GET /api/v1/futures/{underlying}?start=&capital= (underlying VN30 hoặc VN100) -> FuturesSummary: hợp đồng gần nhất và ngày đáo hạn, basis so với chỉ số, ATR, biến động, tín hiệu xu hướng, khối lượng gợi ý theo vốn, kết quả backtest, 10 giao dịch gần nhất và tối đa 250 phiên giá gần nhất (không lưu). Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), trừ 1 quota analysis, hoàn lại khi không nạp được dữ liệu.
 Mã lỗi: UNKNOWN_UNDERLYING, INVALID_RANGE, QUOTA_EXCEEDED, DNSE_CREDENTIAL_MISSING, PROVIDER_ERROR, NO_DATA.
 
+## Chứng quyền có bảo đảm
+- GET /api/v1/warrants/{symbol}?rate=&vol= (mã CW dạng C + 7 ký tự) -> WarrantSummary: điều khoản, giá CW gần nhất, giá đóng cửa cơ sở, cửa sổ thanh toán 5 phiên, giá lý thuyết theo bình quân 5 phiên và Black-Scholes, biến động hàm ý, Greeks, premium, hoà vốn, gearing và tối đa 120 phiên giá gần nhất của CW và cổ phiếu cơ sở (không lưu). Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), trừ 1 quota analysis, hoàn lại khi không nạp được dữ liệu.
+- GET /api/v1/warrants?underlying= -> WarrantList: điều khoản các CW chưa qua ngày đáo hạn. Chỉ gói Pro, không trừ quota.
+Mã lỗi: UNKNOWN_WARRANT, INVALID_UNDERLYING, QUOTA_EXCEEDED, SSI_CREDENTIAL_MISSING, DNSE_CREDENTIAL_MISSING, CW_TERMS_MISSING, PROVIDER_ERROR, NO_DATA.
+
 ## Thị trường, danh mục, gói
 - GET /api/v1/instruments?cursor=&exchange=HOSE|HNX|UPCOM.
 - GET market/latest, market/candles qua proxy FE (api-proxy allowlist); GET|PUT portfolio (portfolio_api.py).
