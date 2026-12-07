@@ -18,6 +18,7 @@ const ASSETS: Record<string, URL> = {
   "app.js": new URL("../../../../../private/derivatives/app.js", import.meta.url),
   "futures.js": new URL("../../../../../private/derivatives/futures.js", import.meta.url),
   "live-futures.js": new URL("../../../../../private/derivatives/live-futures.js", import.meta.url),
+  "live-warrants.js": new URL("../../../../../private/derivatives/live-warrants.js", import.meta.url),
   "index.html": new URL("../../../../../private/derivatives/index.html", import.meta.url),
   "market-session.js": new URL("../../../../../private/derivatives/market-session.js", import.meta.url),
   "mo-hinh.html": new URL("../../../../../private/derivatives/mo-hinh.html", import.meta.url),

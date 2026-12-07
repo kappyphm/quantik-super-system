@@ -8,7 +8,7 @@
 5. Frontend giữ giao diện sát production hiện tại; trang chủ đóng băng.
 6. Lõi tính toán phân tích hợp đồng tương lai chỉ số VN30 và VN100 trong Analysis (ADR 0013).
 7. Định giá chứng quyền có bảo đảm niêm yết trên HOSE trong Analysis (ADR 0014).
-8. Phòng phái sinh trên web (`/phai-sinh`) chỉ cho tài khoản gói Pro; tab Hợp đồng tương lai lấy dữ liệu thật từ API futures, các tab khác tính trên tham số người dùng nhập (ADR 0015).
+8. Phòng phái sinh trên web (`/phai-sinh`) chỉ cho tài khoản gói Pro; tab Hợp đồng tương lai lấy dữ liệu thật từ API futures; chế độ Chứng quyền mua HOSE của tab Quyền chọn điền thông số từ API chứng quyền theo mã CW; các phần khác tính trên tham số người dùng nhập (ADR 0015).
 
 ## Ngoài phạm vi (giai đoạn đầu)
 - Dashboard/charts dữ liệu mẫu: cắt hoặc nối API thật ở giai đoạn sau, quyết định riêng.
