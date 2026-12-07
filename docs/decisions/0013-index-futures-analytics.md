@@ -4,4 +4,4 @@ Phân tích hợp đồng tương lai chỉ số VN30 và VN100 niêm yết trê
 
 Phần này theo nguyên tắc của Analysis: tính toán thuần trên dữ liệu được nạp cho một yêu cầu, dữ liệu giá chỉ nằm trong bộ nhớ (ADR 0002), không dùng chung dữ liệu hay tiền xử lý với screening. Thông số do cơ quan quản lý thay đổi theo thời gian (ký quỹ ban đầu, phí, thuế) là tham số đầu vào, không viết cứng.
 
-Bàn phái sinh tĩnh trên giao diện giữ trạng thái Pro-gated cho đến khi có API phân tích hợp đồng tương lai theo hợp đồng trong packages/contracts.
+API `GET /api/v1/futures/{underlying}` chỉ phục vụ tài khoản gói Pro: Analysis đọc gói hiệu lực từ `GET /api/v1/me` của identity bằng token người gọi, trước khi trừ quota.
