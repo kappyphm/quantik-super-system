@@ -1,0 +1,105 @@
+// Loads VN30 / VN100 front-month sessions from the analysis API with the signed-in user's token.
+const liveFutures = (() => {
+  const TOKEN_KEY = 'quantik_access_token';
+  const REFRESH_KEY = 'quantik_refresh_token';
+  const ACCOUNT_KEY = 'quantik_account_id';
+  const UNDERLYINGS = ['VN30','VN100'];
+  const SESSION_CLOSE = 'T14:45:00+07:00';
+  const MESSAGES = {
+    PLAN_REQUIRED:'Dữ liệu thị trường dành cho tài khoản QuanTik Pro còn hiệu lực.',
+    QUOTA_EXCEEDED:'Bạn đã dùng hết hạn mức phân tích hôm nay.',
+    AUTH_REQUIRED:'Cần đăng nhập lại để tải dữ liệu thị trường.',
+    TOKEN_INVALID:'Cần đăng nhập lại để tải dữ liệu thị trường.',
+    IDENTITY_UNAVAILABLE:'Tạm thời chưa kiểm tra được gói. Vui lòng thử lại sau.',
+    NETWORK_ERROR:'Không kết nối được tới máy chủ.'
+  };
+  const signalText = {1:'Mua',[-1]:'Bán',0:'Đứng ngoài'};
+  const reasonText = {TREND:'xu hướng đồng thuận',NO_AGREEMENT:'chưa đồng thuận',VOLATILITY_TOO_HIGH:'biến động quá cao'};
+
+  async function refresh() {
+    const token = localStorage.getItem(REFRESH_KEY);
+    if (!token) return false;
+    try {
+      const response = await fetch('/api/identity/api/v1/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh_token:token})});
+      if (!response.ok) return false;
+      const body = await response.json();
+      localStorage.setItem(TOKEN_KEY,body.access_token);
+      if (body.refresh_token) localStorage.setItem(REFRESH_KEY,body.refresh_token);
+      if (body.account?.id) localStorage.setItem(ACCOUNT_KEY,body.account.id);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function load(underlying, retried) {
+    const token = localStorage.getItem(TOKEN_KEY);
+    let response;
+    try {
+      response = await fetch('/api/analysis/api/v1/futures/'+underlying,{headers:token ? {Authorization:'Bearer '+token} : {}});
+    } catch {
+      throw new Error('NETWORK_ERROR');
+    }
+    const body = await response.json().catch(() => ({}));
+    if (response.status===401 && !retried && await refresh()) return load(underlying,true);
+    if (!response.ok) throw new Error(body.code || body.detail?.code || 'HTTP_'+response.status);
+    return body;
+  }
+
+  function percent(value) {
+    return value===null || value===undefined ? '—' : number(value*100,1)+'%';
+  }
+
+  function money(value) {
+    return value===null || value===undefined ? '—' : Math.round(value).toLocaleString('vi-VN')+' ₫';
+  }
+
+  function entry(summary) {
+    const rows = summary.bars.filter(bar => bar.spot!==null && bar.spot!==undefined).map(bar => ({
+      time:Date.parse(bar.session+SESSION_CLOSE), close:bar.close, spot:bar.spot
+    }));
+    if (!rows.length) return null;
+    const expiry = summary.front_expiry.split('-').reverse().join('/');
+    const days = Math.round((Date.parse(summary.front_expiry+SESSION_CLOSE)-rows.at(-1).time)/86400000);
+    const signal = summary.signal;
+    const backtest = summary.backtest;
+    const facts = [
+      ['Tín hiệu xu hướng',signal ? signalText[signal.direction]+' · '+(reasonText[signal.reason] || signal.reason) : '—'],
+      ['ATR 14 phiên',summary.atr14_points===null ? '—' : number(summary.atr14_points,1)+' điểm'],
+      ['Biến động 20 phiên (năm)',percent(summary.realized_vol_20)],
+      ['Số HĐ gợi ý · vốn 1 tỷ',String(summary.sizing?.contracts ?? '—')],
+      ['Backtest · lãi ròng',money(backtest.net_pnl_vnd)],
+      ['Backtest · sụt giảm tối đa',percent(backtest.max_drawdown_pct)]
+    ];
+    return {
+      underlying:summary.underlying, code:summary.front_contract, alias:'F1M', expiry, days,
+      rows, daily:true, sourceName:'phiên '+quoteBook.day(rows.at(-1).time), summary, facts
+    };
+  }
+
+  async function start() {
+    const status = el('quote-import-status');
+    const failures = [];
+    let first = null;
+    for (const underlying of UNDERLYINGS) {
+      try {
+        const live = entry(await load(underlying,false));
+        if (!live) {
+          failures.push('Chưa tải được dữ liệu thị trường (NO_DATA).');
+          continue;
+        }
+        const index = quoteBook.putLive(live);
+        if (first===null) first = index;
+      } catch (error) {
+        failures.push(MESSAGES[error.message] || 'Chưa tải được dữ liệu thị trường ('+error.message+').');
+      }
+    }
+    if (first!==null) selectContract(quoteBook.keepLive());
+    else renderQuoteCards(current);
+    status.textContent = [...new Set(failures)].join(' ');
+  }
+
+  return {start};
+})();
+
+liveFutures.start();
