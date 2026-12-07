@@ -1,3 +1,5 @@
+import { currentLocale, numberLocale } from "@/lib/i18n";
+
 export function formatVnd(amount: number | null | undefined): string {
   if (amount == null) return "-";
   return `${amount.toLocaleString("vi-VN")} ₫`;
@@ -7,45 +9,51 @@ export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  return date.toLocaleString(numberLocale(currentLocale()), { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  return date.toLocaleDateString(numberLocale(currentLocale()), { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  pending: "Chờ thanh toán",
-  paid: "Đã thanh toán",
-  cancelled: "Đã huỷ",
+const ORDER_STATUS_LABELS: Record<string, [string, string]> = {
+  pending: ["Chờ thanh toán", "Awaiting payment"],
+  paid: ["Đã thanh toán", "Paid"],
+  cancelled: ["Đã huỷ", "Cancelled"],
 };
 
-export function orderStatusLabel(status: string): string {
-  return ORDER_STATUS_LABELS[status] ?? status;
+function pickLabel(labels: Record<string, [string, string]>, status: string): string {
+  const pair = labels[status];
+  if (!pair) return status;
+  return currentLocale() === "en" ? pair[1] : pair[0];
 }
 
-const ANALYSIS_STATUS_LABELS: Record<string, string> = {
-  PENDING: "Đang chờ",
-  RUNNING: "Đang xử lý",
-  SUCCEEDED: "Hoàn thành",
-  FAILED: "Thất bại",
-  pending: "Đang chờ",
-  running: "Đang xử lý",
-  queued: "Đang chờ",
-  accepted: "Đã tiếp nhận",
-  cached: "Hoàn thành",
-  succeeded: "Hoàn thành",
-  completed: "Hoàn thành",
-  done: "Hoàn thành",
-  failed: "Thất bại",
-  error: "Thất bại",
+export function orderStatusLabel(status: string): string {
+  return pickLabel(ORDER_STATUS_LABELS, status);
+}
+
+const ANALYSIS_STATUS_LABELS: Record<string, [string, string]> = {
+  PENDING: ["Đang chờ", "Queued"],
+  RUNNING: ["Đang xử lý", "Processing"],
+  SUCCEEDED: ["Hoàn thành", "Completed"],
+  FAILED: ["Thất bại", "Failed"],
+  pending: ["Đang chờ", "Queued"],
+  running: ["Đang xử lý", "Processing"],
+  queued: ["Đang chờ", "Queued"],
+  accepted: ["Đã tiếp nhận", "Accepted"],
+  cached: ["Hoàn thành", "Completed"],
+  succeeded: ["Hoàn thành", "Completed"],
+  completed: ["Hoàn thành", "Completed"],
+  done: ["Hoàn thành", "Completed"],
+  failed: ["Thất bại", "Failed"],
+  error: ["Thất bại", "Failed"],
 };
 
 export function analysisStatusLabel(status: string): string {
-  return ANALYSIS_STATUS_LABELS[status] ?? status;
+  return pickLabel(ANALYSIS_STATUS_LABELS, status);
 }
 
 const TERMINAL_ANALYSIS_STATUSES = new Set([

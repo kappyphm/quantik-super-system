@@ -10,32 +10,39 @@ import {
   setSession,
 } from "@/lib/api";
 import { useLoggedIn } from "@/components/app-shell";
+import { LocaleToggle } from "@/components/locale-toggle";
+import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
 
-const ERROR_TEXT: Record<string, string> = {
-  backend: "Chưa kết nối được máy chủ đăng nhập.",
-  GOOGLE_NOT_CONFIGURED: "Đăng nhập Google chưa được cấu hình.",
-  GOOGLE_CODE_MISSING: "Đăng nhập Google chưa hoàn tất. Vui lòng thử lại.",
-  GOOGLE_EXCHANGE_FAILED:
-    "Đăng nhập Google chưa hoàn tất hoặc đã hết hạn. Vui lòng thử lại.",
-  GOOGLE_PROFILE_INVALID:
-    "Không lấy được thông tin tài khoản Google. Vui lòng thử lại.",
-  GOOGLE_EMAIL_UNVERIFIED: "Email Google chưa được xác minh.",
-  GOOGLE_CALLBACK_INVALID: "Đăng nhập Google chưa hoàn tất. Vui lòng thử lại.",
-};
+function errorText(code: string, t: Translate): string {
+  switch (code) {
+    case "backend":
+      return t("chua_ket_noi_duoc_may_chu_dang_nhap");
+    case "GOOGLE_NOT_CONFIGURED":
+      return t("dang_nhap_google_chua_duoc_cau_hinh");
+    case "GOOGLE_PROFILE_INVALID":
+      return t("khong_lay_duoc_thong_tin_tai_khoan_google_vui_lo");
+    case "GOOGLE_EMAIL_UNVERIFIED":
+      return t("email_google_chua_duoc_xac_minh");
+    case "GOOGLE_CODE_MISSING":
+    case "GOOGLE_CALLBACK_INVALID":
+      return t("dang_nhap_google_chua_hoan_tat_vui_long_thu_lai");
+    default:
+      return t("dang_nhap_google_chua_hoan_tat_hoac_da_het_han_v");
+  }
+}
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const loggedIn = useLoggedIn();
+  const t = useT();
+  useDocumentLang();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const urlError = searchParams.get("error");
-  const urlErrorText = urlError
-    ? (ERROR_TEXT[urlError] ??
-      "Đăng nhập Google chưa hoàn tất hoặc đã hết hạn. Vui lòng thử lại.")
-    : null;
+  const urlErrorText = urlError ? errorText(urlError, t) : null;
 
   useEffect(() => {
     if (loggedIn) router.replace("/account");
@@ -48,12 +55,12 @@ function LoginContent() {
     try {
       const response = await googleStart();
       if (!response.authorization_url) {
-        setError("Đăng nhập Google chưa được cấu hình.");
+        setError(t("dang_nhap_google_chua_duoc_cau_hinh"));
         return;
       }
       const url = new URL(response.authorization_url);
       if (url.origin !== "https://accounts.google.com") {
-        setError("Địa chỉ đăng nhập không hợp lệ.");
+        setError(t("dia_chi_dang_nhap_khong_hop_le"));
         return;
       }
       window.location.href = url.href;
@@ -83,14 +90,15 @@ function LoginContent() {
   return (
     <div className="terminal flex min-h-screen items-center justify-center p-4" data-theme="dark">
       <section className="panel w-[min(100%,460px)] p-9 max-[640px]:px-[22px] max-[640px]:py-[26px]">
-        <div className="mb-[26px] flex items-center gap-3 text-2xl font-semibold tracking-[-1px]">
+        <div className="mb-[26px] flex items-center justify-between gap-3 text-2xl font-semibold tracking-[-1px]">
           <span>
             Quan<span className="text-[var(--accent)]">Tik</span>
           </span>
+          <LocaleToggle className="tracking-normal" />
         </div>
-        <h1 className="my-3.5 text-[26px] font-semibold">Đăng nhập hệ thống</h1>
+        <h1 className="my-3.5 text-[26px] font-semibold">{t("dang_nhap_he_thong")}</h1>
         <p className="my-3 text-[13px] leading-7 text-[var(--muted)]">
-          Một tài khoản để truy cập thị trường và phân tích Quant.
+          {t("mot_tai_khoan_de_truy_cap_thi_truong_va_phan_tic")}
         </p>
         {urlErrorText ? (
           <div role="alert" className="notice negative">
@@ -110,16 +118,16 @@ function LoginContent() {
           }}
         >
           <button type="submit" className="btn-primary min-h-[46px] w-full" disabled={busy}>
-            {busy ? "Đang kết nối…" : "Tiếp tục với Google"}
+            {busy ? t("dang_ket_noi") : t("tiep_tuc_voi_google")}
           </button>
         </form>
         <details className="mt-4">
           <summary className="cursor-pointer text-sm text-[var(--muted)]">
-            Dùng mã demo cho máy trải nghiệm
+            {t("dung_ma_demo_cho_may_trai_nghiem")}
           </summary>
           <form className="my-[22px] grid gap-[18px]" onSubmit={onDemoSubmit}>
             <label className="field">
-              <span>Mã demo do quản trị cấp</span>
+              <span>{t("ma_demo_do_quan_tri_cap")}</span>
               <input
                 autoComplete="off"
                 maxLength={128}
@@ -133,18 +141,26 @@ function LoginContent() {
               className="btn-secondary min-h-[46px] w-full"
               disabled={busy || code.trim().length === 0}
             >
-              Vào tài khoản demo
+              {t("vao_tai_khoan_demo")}
             </button>
             <p className="text-sm text-[var(--muted)]">
-              Tài khoản demo dùng chung cho khách tham quan, không giới hạn tính
-              năng client và không tạo đơn thanh toán thật.
+              {t("tai_khoan_demo_dung_chung_cho_khach_tham_quan_kh")}
             </p>
           </form>
         </details>
         <Link href="/" className="text-xs text-[var(--muted)] hover:underline">
-          ← Về trang chủ
+          ← {t("ve_trang_chu")}
         </Link>
       </section>
+    </div>
+  );
+}
+
+function LoadingFallback() {
+  const t = useT();
+  return (
+    <div className="terminal flex min-h-screen items-center justify-center" data-theme="dark">
+      <p role="status">{t("dang_tai_2")}</p>
     </div>
   );
 }
@@ -152,11 +168,7 @@ function LoginContent() {
 export default function LoginPage() {
   return (
     <Suspense
-      fallback={
-        <div className="terminal flex min-h-screen items-center justify-center" data-theme="dark">
-          <p role="status">Đang tải…</p>
-        </div>
-      }
+      fallback={<LoadingFallback />}
     >
       <LoginContent />
     </Suspense>

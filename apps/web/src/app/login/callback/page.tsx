@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { setSession } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 export default function LoginCallbackPage() {
   const router = useRouter();
   const handledRef = useRef(false);
+  const t = useT();
 
   useEffect(() => {
     if (handledRef.current) return;
@@ -33,7 +35,7 @@ export default function LoginCallbackPage() {
           </span>
         </div>
         <p role="status" className="leading-7">
-          Đang hoàn tất đăng nhập…
+          {t("dang_hoan_tat_dang_nhap")}
         </p>
       </section>
     </div>

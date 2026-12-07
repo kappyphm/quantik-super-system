@@ -1,3 +1,5 @@
+import { currentLocale } from "@/lib/i18n";
+
 export const TOKEN_KEY = "quantik_access_token";
 export const REFRESH_KEY = "quantik_refresh_token";
 export const ACCOUNT_ID_KEY = "quantik_account_id";
@@ -163,7 +165,7 @@ export async function logoutSession(): Promise<void> {
   }
 }
 
-const ERROR_MESSAGES: Record<string, string> = {
+const ERROR_MESSAGES_VI: Record<string, string> = {
   NETWORK_ERROR: "Không kết nối được tới máy chủ. Vui lòng thử lại.",
   AUTH_REQUIRED: "Bạn cần đăng nhập để tiếp tục.",
   TOKEN_INVALID: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
@@ -198,20 +200,62 @@ const ERROR_MESSAGES: Record<string, string> = {
   PROVIDER_COOLDOWN: "Nguồn dữ liệu thị trường đang tạm nghỉ sau lỗi xác thực. Vui lòng thử lại sau ít phút.",
 };
 
+const ERROR_MESSAGES_EN: Record<string, string> = {
+  NETWORK_ERROR: "Could not reach the server. Please try again.",
+  AUTH_REQUIRED: "Please sign in to continue.",
+  TOKEN_INVALID: "Your session has expired. Please sign in again.",
+  ACCOUNT_NOT_FOUND: "Account not found.",
+  DEMO_CODE_INVALID: "Invalid demo code.",
+  GOOGLE_NOT_CONFIGURED: "Google sign-in is not configured.",
+  GOOGLE_CODE_MISSING: "Google sign-in was not completed. Please try again.",
+  GOOGLE_EXCHANGE_FAILED: "Google sign-in was not completed or has expired. Please try again.",
+  GOOGLE_PROFILE_INVALID: "Could not read your Google account details. Please try again.",
+  GOOGLE_EMAIL_UNVERIFIED: "Your Google email is not verified.",
+  GOOGLE_CALLBACK_INVALID: "Google sign-in was not completed. Please try again.",
+  REFRESH_TOKEN_INVALID: "Your session has expired. Please sign in again.",
+  REFRESH_TOKEN_EXPIRED: "Your session has expired. Please sign in again.",
+  REFRESH_TOKEN_REUSED: "Your session has expired. Please sign in again.",
+  GOOGLE_EXCHANGE_NOT_IMPLEMENTED: "Google sign-in is not available yet.",
+  PLAN_NOT_FOUND: "Plan not found.",
+  ORDER_NOT_FOUND: "Order not found.",
+  ORDER_NOT_PENDING: "This order is no longer awaiting payment.",
+  PAYOS_UNAVAILABLE: "Could not reach PayOS. Please try again later.",
+  PAYOS_LINK_FAILED: "Could not create a PayOS payment link.",
+  SCREENING_QUOTA_EXCEEDED: "You have used all of today's screener views.",
+  QUOTA_EXCEEDED: "You have reached today's limit.",
+  FEATURE_NOT_INCLUDED: "Your current plan does not include this feature.",
+  CONCURRENT_LIMIT_EXCEEDED: "You have too many analyses running at once. Wait for one to finish, then try again.",
+  RUN_NOT_FOUND: "Screening run not found.",
+  FREE_PLAN_MISSING: "The free plan has not been configured.",
+  KIND_INVALID: "Invalid quota type.",
+  VNSTOCK_AUTH_FAILED: "The market data provider rejected authentication. Please try again later.",
+  VNSTOCK_NOT_INSTALLED: "The market data provider is not available on the system.",
+  PROVIDER_ERROR: "The market data provider is having problems. Please try again later.",
+  PROVIDER_COOLDOWN: "The market data provider is paused after an authentication error. Please try again in a few minutes.",
+};
+
+function errorMessages(): Record<string, string> {
+  return currentLocale() === "en" ? ERROR_MESSAGES_EN : ERROR_MESSAGES_VI;
+}
+
 export function analysisJobErrorMessage(
   errorCode: string | null | undefined,
   errorDetail: string | null | undefined,
 ): string {
-  if (errorCode && ERROR_MESSAGES[errorCode]) return ERROR_MESSAGES[errorCode];
+  const messages = errorMessages();
+  if (errorCode && messages[errorCode]) return messages[errorCode];
   if (errorCode && errorDetail) return `${errorCode}: ${errorDetail}`;
-  return errorCode ?? errorDetail ?? "Phân tích thất bại.";
+  return errorCode ?? errorDetail ?? (currentLocale() === "en" ? "Analysis failed." : "Phân tích thất bại.");
 }
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    return ERROR_MESSAGES[error.code] ?? `Đã xảy ra lỗi (${error.code}).`;
+    const fallback = currentLocale() === "en"
+      ? `Something went wrong (${error.code}).`
+      : `Đã xảy ra lỗi (${error.code}).`;
+    return errorMessages()[error.code] ?? fallback;
   }
-  return "Đã xảy ra lỗi không xác định.";
+  return currentLocale() === "en" ? "An unknown error occurred." : "Đã xảy ra lỗi không xác định.";
 }
 
 export function isAuthError(error: unknown): boolean {
