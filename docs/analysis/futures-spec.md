@@ -1,6 +1,6 @@
 # Đặc tả phân tích hợp đồng tương lai chỉ số VN30 và VN100
 
-Phạm vi theo [ADR 0013](../decisions/0013-index-futures-analytics.md). Mã nguồn: `services/analysis/app/futures`. Đây là phần tính toán thuần: hàm nhận nến và tham số, trả kết quả; không gọi mạng, không lưu giá.
+Phạm vi theo [ADR 0013](../decisions/0013-index-futures-analytics.md). Mã nguồn: `services/analysis/app/futures`. Phần tính toán là hàm thuần nhận nến và tham số; `data.py` nạp dữ liệu từ vnstock (nguồn DNSE) vào bộ nhớ cho một lần chạy; không lưu giá.
 
 ## Quy cách hợp đồng (`contracts.py`)
 
@@ -73,6 +73,12 @@ Ví dụ: 1 hợp đồng VN30 ở 1.350: danh nghĩa 135.000.000, ký quỹ 22.
 - Kết quả: danh sách giao dịch (điểm và VND ròng), lãi lỗ gộp và ròng, tổng chi phí, tỷ lệ thắng, drawdown lớn nhất, Sharpe năm hoá từ lợi suất vốn ngày (từ 20 phiên), tỷ lệ phiên có vị thế, cờ `insufficient_trades` khi dưới 10 giao dịch.
 
 Dữ liệu đầu vào là chuỗi nến ngày của hợp đồng gần nhất, mỗi nến mang mã hợp đồng. Kết quả trên dữ liệu tổng hợp chỉ xác nhận hành vi phần mềm; hiệu quả của tín hiệu phải đo trên lịch sử thật của VN30F và VN100F.
+
+## Dữ liệu và chạy thật (`data.py`, `run.py`)
+
+- Nến ngày lấy bằng `vnstock.Market().futures("VN30F1M" | "VN100F1M").ohlcv(...)` và chỉ số bằng `Market().index("VN30" | "VN100")`, nguồn DNSE. Chuỗi F1M là hợp đồng gần nhất của từng phiên; mỗi nến được gắn hợp đồng theo lịch đáo hạn (ví dụ `41I1-2026-12`, chuyển sang `41I1-2027-01` từ 18/12/2026). Giá phải mang đơn vị điểm chỉ số, khác thì báo `UNEXPECTED_PRICE_UNIT`.
+- DNSE ký HMAC từng request nên `DNSE_API_KEY` và `DNSE_API_SECRET` phải có trong biến môi trường của tiến trình; thiếu thì báo `DNSE_CREDENTIAL_MISSING`. Mạng phải cho phép `openapi.dnse.com.vn`.
+- Chạy: `python -m app.futures.run --underlying VN30 --start 2023-01-01` (hoặc `VN100`, có từ 10/10/2025). In tóm tắt gồm hợp đồng gần nhất, basis so với chỉ số, ATR, biến động, tín hiệu hôm nay, khối lượng gợi ý, kết quả backtest và 10 giao dịch gần nhất. Các tham số `--capital`, `--rate`, `--margin`, `--holidays`, `--out`.
 
 ## Nguồn
 
