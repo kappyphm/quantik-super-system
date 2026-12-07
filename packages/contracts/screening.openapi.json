@@ -256,9 +256,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "09",
-                "12",
-                "16",
+                "AM",
+                "PM",
                 "LATEST"
               ],
               "default": "LATEST",
@@ -271,9 +270,9 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "anonymous",
               "title": "X-Account-Id"
-            }
+            },
+            "description": "Account identity. The gateway derives it from the verified session token and overwrites any value sent by the client; the service trusts only the gateway-set value. Optional here: without it `unlocked` is false."
           }
         ],
         "responses": {
@@ -303,7 +302,7 @@
     "/api/v2/screenings/{board_id}": {
       "get": {
         "summary": "Quant board",
-        "description": "Published quant board: up to five Good and five Avoid picks. Consumes screening quota once per board per account, as the v1 board does. 404 when the board is not published; 402 SCREENING_QUOTA_EXCEEDED when quota is exhausted.",
+        "description": "Published quant board: up to five Good and five Avoid picks, ranked with their drivers. Consumes screening quota once per board per account, as the v1 board does. Requires an authenticated account: a missing or anonymous identity is rejected with 401 and consumes nothing.",
         "operationId": "quant_board_api_v2_screenings__board_id__get",
         "parameters": [
           {
@@ -318,12 +317,16 @@
           {
             "name": "x-account-id",
             "in": "header",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string",
-              "default": "anonymous",
+              "minLength": 1,
+              "not": {
+                "const": "anonymous"
+              },
               "title": "X-Account-Id"
-            }
+            },
+            "description": "Account identity. The gateway derives it from the verified session token and overwrites any value sent by the client; the service trusts only the gateway-set value."
           }
         ],
         "responses": {
@@ -337,11 +340,35 @@
               }
             }
           },
+          "401": {
+            "description": "No authenticated account (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "402": {
-            "description": "Quota exceeded (SCREENING_QUOTA_EXCEEDED)"
+            "description": "Quota exhausted (SCREENING_QUOTA_EXCEEDED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Board not found or not published"
+            "description": "Board not found or not published (BOARD_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -493,9 +520,8 @@
           "slot": {
             "type": "string",
             "enum": [
-              "09",
-              "12",
-              "16"
+              "AM",
+              "PM"
             ]
           },
           "cutoff_at": {
@@ -524,11 +550,7 @@
           },
           "horizon_sessions": {
             "type": "integer",
-            "description": "Forecast horizon in trading sessions from the feasible entry"
-          },
-          "roundtrip_cost": {
-            "type": "number",
-            "description": "Cost deducted from forecasts, as a return fraction"
+            "description": "Holding horizon in trading sessions from the feasible entry"
           },
           "good_count": {
             "type": "integer",
@@ -539,6 +561,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 5
+          },
+          "roundtrip_cost": {
+            "type": "number",
+            "description": "Cost assumed by the model, as a return fraction"
           }
         }
       },
@@ -547,16 +573,20 @@
         "title": "QuantDriver",
         "required": [
           "factor",
-          "contribution"
+          "direction"
         ],
         "properties": {
           "factor": {
             "type": "string",
             "description": "Factor name, e.g. rs_20"
           },
-          "contribution": {
-            "type": "number",
-            "description": "Coefficient times standardised value, in return units"
+          "direction": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative"
+            ],
+            "description": "Whether the factor pushes the pick up or down the ranking"
           }
         }
       },
@@ -567,12 +597,9 @@
           "rank",
           "symbol",
           "exchange",
-          "expected_net_return",
-          "lower_net_return",
-          "upper_net_return",
-          "holder_risk",
           "drivers"
         ],
+        "description": "A ranked pick shown to the end user: rank and reasons only. Forecast returns and bands stay internal and are not part of the public board.",
         "properties": {
           "rank": {
             "type": "integer",
@@ -595,27 +622,6 @@
               null
             ]
           },
-          "expected_net_return": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Forecast return after cost over the horizon; null for an Avoid pick without a forecast"
-          },
-          "lower_net_return": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Lower edge of the 10%-90% residual band"
-          },
-          "upper_net_return": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Upper edge of the 10%-90% residual band"
-          },
           "holder_risk": {
             "type": [
               "number",
@@ -623,7 +629,7 @@
             ],
             "minimum": 0,
             "maximum": 1,
-            "description": "Empirical share of past holding windows with a large loss or a floor lock"
+            "description": "Avoid picks: empirical share of past holding windows with a large loss or a floor lock. Null or absent for Good picks."
           },
           "drivers": {
             "type": "array",
@@ -631,7 +637,7 @@
             "items": {
               "$ref": "#/components/schemas/QuantDriver"
             },
-            "description": "Largest absolute factor contributions; empty for Avoid picks without a forecast"
+            "description": "Good picks: the factors with the largest contribution to the ranking. Avoid picks may carry none, as they are selected on holder risk without a forecast."
           }
         }
       },
@@ -673,7 +679,11 @@
         ],
         "properties": {
           "slot": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "AM",
+              "PM"
+            ]
           },
           "board": {
             "anyOf": [
@@ -687,7 +697,20 @@
           },
           "unlocked": {
             "type": "boolean",
-            "description": "Whether the account already consumed quota for this board"
+            "description": "True when this account has already consumed quota for the returned board, so opening it costs nothing; false when no board is published, no account identity was sent, or opening the board will consume quota."
+          }
+        }
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "title": "ErrorDetail",
+        "required": [
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "Error code, same format as v1: SCREENING_QUOTA_EXCEEDED, BOARD_NOT_FOUND, UNAUTHENTICATED"
           }
         }
       }
