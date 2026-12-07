@@ -16,9 +16,9 @@ from math import isfinite, sqrt
 from statistics import fmean
 
 from app.research.data import POINT_IN_TIME, Bar, MarketSnapshot
-from app.research.factors import FACTOR_NAMES, build_samples
+from app.research.factors import FACTOR_SETS, FACTOR_VERSION, build_samples
 from app.research.holder_risk import decision_evidence
-from app.research.model import VN_TZ, ModelConfig
+from app.research.model import RECOMMENDED_MODEL_CONFIG, VN_TZ, ModelConfig
 from app.research.ranking import RankingPolicy
 from app.research.study import build_research_boards
 
@@ -169,13 +169,14 @@ def run_study(
     horizon: int = 10,
     calibration_days: int = 20,
     holdout_fraction: float = 0.2,
-    model_config: ModelConfig = ModelConfig(),
+    model_config: ModelConfig = RECOMMENDED_MODEL_CONFIG,
+    factor_version: str = FACTOR_VERSION,
     ranking_policy: RankingPolicy = RankingPolicy(),
 ) -> StudyReport:
     if not 0 <= holdout_fraction < 1:
         raise ValueError("holdout_fraction must be within [0, 1)")
     cutoffs = sorted(cutoffs)
-    samples = build_samples(snapshot, benchmark, cutoffs, horizon)
+    samples = build_samples(snapshot, benchmark, cutoffs, horizon, version=factor_version)
     by_cutoff: dict[datetime, dict] = defaultdict(dict)
     for s in samples:
         by_cutoff[s.observation.cutoff_at][s.observation.instrument_id] = s
@@ -189,7 +190,8 @@ def run_study(
     first_holdout = dates[int(len(dates) * (1 - holdout_fraction))] if holdout_fraction and dates else None
     # Embargo: development cutoffs whose label window reaches into the holdout are dropped.
     embargo_start = dates[max(0, dates.index(first_holdout) - horizon)] if first_holdout else None
-    momentum_index = FACTOR_NAMES.index("rs_20")
+    factor_names = FACTOR_SETS[factor_version]
+    momentum_index = factor_names.index("rs_20")
 
     def realised(cutoff, instrument_id) -> float | None:
         row = by_cutoff[cutoff].get(instrument_id)
@@ -236,7 +238,7 @@ def run_study(
     ]
     hold = [s for s in scores if s.holdout]
     return StudyReport(
-        snapshot.source, snapshot.listing_coverage, FACTOR_NAMES, roundtrip_cost, horizon,
+        snapshot.source, snapshot.listing_coverage, factor_names, roundtrip_cost, horizon,
         _summarise(dev, horizon), _summarise(hold, horizon),
         gate_evidence=snapshot.listing_coverage == POINT_IN_TIME,
         scores=scores,

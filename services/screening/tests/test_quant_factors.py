@@ -42,7 +42,8 @@ def walk(n, drift=0.0, seed=1, start=20_000.0):
     return closes
 
 
-DAYS = sessions(date(2025, 1, 6), 120)
+N = 200  # pit-v2 needs 121 aligned sessions
+DAYS = sessions(date(2025, 1, 6), N)
 
 
 def snapshot(bars_by_id, exchange="HOSE"):
@@ -51,16 +52,16 @@ def snapshot(bars_by_id, exchange="HOSE"):
 
 
 def test_factors_need_enough_aligned_history():
-    bench = make_bars(DAYS, walk(120, seed=9))
+    bench = make_bars(DAYS, walk(N, seed=9))
     short = make_bars(DAYS[-30:], walk(30))
     assert f.factor_values(short, bench) is None
-    full = make_bars(DAYS, walk(120))
+    full = make_bars(DAYS, walk(N))
     values = f.factor_values(full, bench)
     assert values is not None and len(values) == len(f.FACTOR_NAMES)
 
 
 def test_relative_strength_removes_the_market_move():
-    market = walk(120, seed=3)
+    market = walk(N, seed=3)
     bench = make_bars(DAYS, market)
     twin = make_bars(DAYS, [m * 2 for m in market])  # same returns as the market
     rs, *_ = f.factor_values(twin, bench)
@@ -68,8 +69,8 @@ def test_relative_strength_removes_the_market_move():
 
 
 def test_observation_ignores_bars_published_after_the_cutoff():
-    bench = make_bars(DAYS, walk(120, seed=9))
-    bars = list(make_bars(DAYS, walk(120)))
+    bench = make_bars(DAYS, walk(N, seed=9))
+    bars = list(make_bars(DAYS, walk(N)))
     snap_a = snapshot({"AAA": tuple(bars)})
     bars[-1] = d.Bar(DAYS[-1], 1, 1, 1, 1, 1, bars[-1].known_at)  # tamper with the last day
     snap_b = snapshot({"AAA": tuple(bars)})
@@ -119,14 +120,14 @@ def test_illiquid_names_are_not_entry_eligible():
 def test_samples_feed_the_research_core_end_to_end():
     """A planted relation between relative strength and future return reaches
     the board through the unchanged research core."""
-    n_days, n_names = 120, 30
+    n_days, n_names = N, 30
     bench = make_bars(DAYS, walk(n_days, seed=99))
     bars = {}
     for k in range(n_names):
         drift = (k - n_names / 2) * 0.0004
         bars[f"S{k:02d}"] = make_bars(DAYS, walk(n_days, drift=drift, seed=k))
     snap = snapshot(bars)
-    cutoffs = [at(day, 16) for day in DAYS[61:]]
+    cutoffs = [at(day, 16) for day in DAYS[f.MIN_SESSIONS_BY_VERSION[f.FACTOR_VERSION]:]]
     samples = f.build_samples(snap, bench, cutoffs, horizon=5)
     assert all(s.observation.known_at <= s.observation.cutoff_at for s in samples)
     target = cutoffs[-1]
