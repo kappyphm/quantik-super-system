@@ -18,7 +18,7 @@ from app.models import QuantShadowPick, QuantShadowRun
 from app.research.data import MarketDataAdapter, VnstockAdapter, clean_bars, load_snapshot
 from app.research.factors import FACTOR_VERSION, HORIZON, build_samples
 from app.research.holder_risk import RISK_VERSION, decision_evidence
-from app.research.model import VN_TZ, ModelConfig
+from app.research.model import RECOMMENDED_MODEL_CONFIG, VN_TZ
 from app.research.ranking import RankingPolicy
 from app.research.study import build_research_boards
 
@@ -26,7 +26,7 @@ SLOTS = {"Q09": time(9), "Q12": time(12), "Q16": time(16)}
 MIN_EXCHANGE_COVERAGE = 0.9
 MAX_FETCH_FAILURE_RATE = 0.10
 CALIBRATION_DAYS = 20
-HISTORY_CALENDAR_DAYS = 420
+HISTORY_CALENDAR_DAYS = 480
 
 
 def shadow_params(settings: Settings) -> dict:
@@ -37,7 +37,7 @@ def shadow_params(settings: Settings) -> dict:
         "roundtrip_cost": settings.quant_roundtrip_cost,
         "training_days": settings.quant_training_days,
         "calibration_days": CALIBRATION_DAYS,
-        "model": ModelConfig().__dict__,
+        "model": {k: list(v) if isinstance(v, tuple) else v for k, v in RECOMMENDED_MODEL_CONFIG.__dict__.items()},
         "ranking": RankingPolicy().__dict__,
     }
 
@@ -133,7 +133,7 @@ def run_shadow(
     evidence = decision_evidence(snapshot, cutoff)
     (research,) = build_research_boards(
         samples, [cutoff], evidence, calibration_days=CALIBRATION_DAYS,
-        roundtrip_cost=settings.quant_roundtrip_cost,
+        roundtrip_cost=settings.quant_roundtrip_cost, model_config=RECOMMENDED_MODEL_CONFIG,
     )
     forecasts = {p.instrument_id: p.forecast for p in research.fold.forecasts}
     risks = {e.instrument_id: e.holder_risk for e in evidence}

@@ -20,7 +20,8 @@ from app.market_calendar import TradingCalendar, parse_holidays
 from app.provider import VnstockProvider
 from app.research.data import ListingHistoryAdapter, VnstockAdapter, clean_bars, load_snapshot
 from app.research.evaluation import run_study
-from app.research.model import VN_TZ
+from app.research.factors import FACTOR_SETS, FACTOR_VERSION
+from app.research.model import RECOMMENDED_MODEL_CONFIG, VN_TZ, ModelConfig
 
 SLOTS = {"09": time(9), "12": time(12), "16": time(16)}
 
@@ -33,7 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--slots", default="16", help="comma list of 09,12,16")
     parser.add_argument("--cost", type=float, default=0.004, help="round-trip cost as a return fraction")
     parser.add_argument("--horizon", type=int, default=10)
-    parser.add_argument("--warmup-days", type=int, default=150, help="calendar days of history before --start")
+    parser.add_argument("--warmup-days", type=int, default=200, help="calendar days of history before --start")
+    parser.add_argument("--factor-version", default=FACTOR_VERSION, choices=sorted(FACTOR_SETS))
+    parser.add_argument("--model", default="recommended", choices=("recommended", "plain"),
+                        help="recommended: time decay + penalty search; plain: fixed ridge 1.0, equal weights")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
 
@@ -58,7 +62,11 @@ def main(argv: list[str] | None = None) -> int:
             cutoffs += [datetime.combine(day, SLOTS[s], tzinfo=VN_TZ) for s in args.slots.split(",")]
         day += timedelta(days=1)
 
-    report = run_study(snapshot, benchmark, cutoffs, roundtrip_cost=args.cost, horizon=args.horizon)
+    model_config = RECOMMENDED_MODEL_CONFIG if args.model == "recommended" else ModelConfig()
+    report = run_study(
+        snapshot, benchmark, cutoffs, roundtrip_cost=args.cost, horizon=args.horizon,
+        model_config=model_config, factor_version=args.factor_version,
+    )
     out = report.to_dict()
     out["failed_instruments"] = len(snapshot.failed)
     out["bar_issues"] = len(snapshot.issues)

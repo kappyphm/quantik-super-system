@@ -8,16 +8,17 @@ horizon, and becomes known when the exit bar is published.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta
 from math import log
-from statistics import fmean, pstdev
+from statistics import NormalDist, fmean, pstdev
 
 from app.market_rules import CEILING_LOCK_FRACTION, PRICE_LIMITS, normalize_exchange
 from app.research.data import SESSION_CLOSE, Bar, MarketSnapshot, exchange_on
 from app.research.model import VN_TZ, FeatureObservation, LabeledObservation, MaturedLabel, require_aware
 
-FACTOR_NAMES = (
+V1_FACTORS = (
     "rs_20",            # 20-session return minus beta x benchmark return
     "return_5",         # short-term reversal input
     "volatility_20",    # stdev of daily returns
@@ -26,10 +27,24 @@ FACTOR_NAMES = (
     "market_return_20",
     "market_volatility_20",
 )
-FACTOR_VERSION = "pit-v1"
+V2_EXTRA_FACTORS = (
+    "momentum_120_20",  # return from 120 to 20 sessions ago (medium-term momentum, skips the last month)
+    "high_120_gap",     # close / highest close of 120 sessions - 1 (distance to the recent high)
+    "idio_vol_60",      # stdev of market-model residuals over 60 sessions
+    "max_return_20",    # largest daily return in 20 sessions (lottery demand)
+    "value_trend_5_60", # log(mean traded value 5 sessions / 60 sessions)
+    "trend_quality_60", # R^2 of log close on time over 60 sessions, signed by the slope
+)
+FACTOR_SETS = {"pit-v1": V1_FACTORS, "pit-v2": V1_FACTORS + V2_EXTRA_FACTORS}
+FACTOR_VERSION = "pit-v2"
+FACTOR_NAMES = FACTOR_SETS[FACTOR_VERSION]
+# Same value for every instrument at a cutoff: kept raw by the cross-sectional transform.
+MARKET_FACTORS = frozenset({"market_return_20", "market_volatility_20"})
 
 BETA_WINDOW = 60
+LONG_WINDOW = 120
 MIN_SESSIONS = BETA_WINDOW + 1
+MIN_SESSIONS_BY_VERSION = {"pit-v1": BETA_WINDOW + 1, "pit-v2": LONG_WINDOW + 1}
 HORIZON = 10
 MIN_ENTRY_VALUE_VND = 1_000_000_000
 OPEN_AT = time(9, 15)
@@ -48,18 +63,38 @@ def _beta(asset: Sequence[float], market: Sequence[float]) -> float:
     return sum((m - mx) * (a - my) for m, a in zip(market, asset, strict=True)) / var
 
 
-def factor_values(bars: Sequence[Bar], benchmark: Sequence[Bar]) -> tuple[float, ...] | None:
+def _signed_trend_quality(closes: Sequence[float]) -> float:
+    """R^2 of log close regressed on time, with the sign of the slope."""
+    ys = [log(c) for c in closes]
+    xs = range(len(ys))
+    mx, my = fmean(xs), fmean(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    if syy == 0:
+        return 0.0
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    r2 = sxy * sxy / (sxx * syy)
+    return r2 if sxy >= 0 else -r2
+
+
+def factor_values(
+    bars: Sequence[Bar], benchmark: Sequence[Bar], version: str = FACTOR_VERSION
+) -> tuple[float, ...] | None:
     """Factor vector from aligned history, or None when history is too short or
     the instrument and benchmark do not share the last sessions."""
+    if version not in FACTOR_SETS:
+        raise ValueError(f"unknown factor version {version}")
+    need = MIN_SESSIONS_BY_VERSION[version]
     by_session = {b.session: b for b in benchmark}
     pairs = [(b, by_session[b.session]) for b in bars if b.session in by_session]
-    if len(pairs) < MIN_SESSIONS or pairs[-1][0].session != bars[-1].session:
+    if len(pairs) < need or pairs[-1][0].session != bars[-1].session:
         return None
-    pairs = pairs[-MIN_SESSIONS:]
-    asset = _returns([a for a, _ in pairs])
-    market = _returns([m for _, m in pairs])
-    last = [a for a, _ in pairs][-21:]
-    mlast = [m for _, m in pairs][-21:]
+    pairs = pairs[-need:]
+    window = pairs[-MIN_SESSIONS:]
+    asset = _returns([a for a, _ in window])
+    market = _returns([m for _, m in window])
+    last = [a for a, _ in window][-21:]
+    mlast = [m for _, m in window][-21:]
     ret20 = last[-1].close / last[0].close - 1
     mret20 = mlast[-1].close / mlast[0].close - 1
     ret5 = last[-1].close / last[-6].close - 1
@@ -70,7 +105,7 @@ def factor_values(bars: Sequence[Bar], benchmark: Sequence[Bar]) -> tuple[float,
     if amihud is None:
         return None
     beta = _beta(asset, market)
-    return (
+    v1 = (
         ret20 - beta * mret20,
         ret5,
         pstdev(a20),
@@ -79,13 +114,79 @@ def factor_values(bars: Sequence[Bar], benchmark: Sequence[Bar]) -> tuple[float,
         mret20,
         pstdev(m20),
     )
+    if version == "pit-v1":
+        return v1
+
+    closes = [a.close for a, _ in pairs]
+    alpha = fmean(asset) - beta * fmean(market)
+    residuals = [a - alpha - beta * m for a, m in zip(asset, market, strict=True)]
+    values = [a.traded_value for a, _ in pairs]
+    value5, value60 = fmean(values[-5:]), fmean(values[-60:])
+    if value5 <= 0 or value60 <= 0:
+        return None
+    return v1 + (
+        closes[-21] / closes[-LONG_WINDOW - 1] - 1,
+        closes[-1] / max(closes[-LONG_WINDOW:]) - 1,
+        pstdev(residuals),
+        max(a20),
+        log(value5 / value60),
+        _signed_trend_quality(closes[-60:]),
+    )
 
 
-def observation_at(instrument_id: str, snapshot: MarketSnapshot, benchmark: Sequence[Bar], cutoff: datetime) -> FeatureObservation:
+def _average_ranks(values: Sequence[float]) -> list[float]:
+    order = sorted(range(len(values)), key=values.__getitem__)
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = (i + j) / 2 + 1
+        i = j + 1
+    return ranks
+
+
+def cross_sectional_normalize(
+    observations: Sequence[FeatureObservation], names: Sequence[str] = FACTOR_NAMES
+) -> list[FeatureObservation]:
+    """Replace each instrument factor by its rank-Gaussian score among the
+    observations available at the same cutoff.
+
+    Ranks bound outliers and make factors comparable across cutoffs; only data
+    of the same cutoff is used, so the transform adds no look-ahead. Market
+    factors are identical across instruments and stay raw.
+    """
+    normal = NormalDist()
+    by_cutoff: dict[datetime, list[int]] = defaultdict(list)
+    for i, obs in enumerate(observations):
+        if obs.available and obs.values is not None:
+            by_cutoff[obs.cutoff_at].append(i)
+    out = list(observations)
+    for indexes in by_cutoff.values():
+        n = len(indexes)
+        columns = list(zip(*(observations[i].values for i in indexes), strict=True))
+        scored = []
+        for name, column in zip(names, columns, strict=True):
+            if name in MARKET_FACTORS:
+                scored.append(column)
+            else:
+                scored.append(tuple(normal.inv_cdf((r - 0.5) / n) for r in _average_ranks(column)))
+        for row, i in enumerate(indexes):
+            obs = observations[i]
+            out[i] = replace(obs, values=tuple(col[row] for col in scored))
+    return out
+
+
+def observation_at(
+    instrument_id: str, snapshot: MarketSnapshot, benchmark: Sequence[Bar], cutoff: datetime,
+    version: str = FACTOR_VERSION,
+) -> FeatureObservation:
     require_aware(cutoff)
     bars = snapshot.bars_as_of(instrument_id, cutoff)
     bench = [b for b in benchmark if b.known_at <= cutoff]
-    values = factor_values(bars, bench) if bars and bench else None
+    values = factor_values(bars, bench, version) if bars and bench else None
     known = max(bars[-1].known_at, bench[-1].known_at) if bars and bench else cutoff
     return FeatureObservation(instrument_id, cutoff, min(known, cutoff), values)
 
@@ -157,11 +258,21 @@ def entry_eligible(instrument_id: str, snapshot: MarketSnapshot, cutoff: datetim
     return not _ceiling_locked(bars[-1], bars[-2].close, PRICE_LIMITS.get(exchange or ""))
 
 
-def build_samples(snapshot: MarketSnapshot, benchmark: Sequence[Bar], cutoffs: Sequence[datetime], horizon: int = HORIZON) -> list[LabeledObservation]:
-    samples = []
+def build_samples(
+    snapshot: MarketSnapshot, benchmark: Sequence[Bar], cutoffs: Sequence[datetime], horizon: int = HORIZON,
+    *, version: str = FACTOR_VERSION, cross_sectional: bool | None = None,
+) -> list[LabeledObservation]:
+    """Labeled observations for every listed instrument at each cutoff.
+
+    ``cross_sectional`` defaults to on for pit-v2 and off for pit-v1.
+    """
+    if cross_sectional is None:
+        cross_sectional = version != "pit-v1"
+    observations, labels = [], []
     for cutoff in cutoffs:
         for instrument_id in snapshot.universe(cutoff):
-            observation = observation_at(instrument_id, snapshot, benchmark, cutoff)
-            label = label_at(instrument_id, snapshot, cutoff, horizon)
-            samples.append(LabeledObservation(observation, label))
-    return samples
+            observations.append(observation_at(instrument_id, snapshot, benchmark, cutoff, version))
+            labels.append(label_at(instrument_id, snapshot, cutoff, horizon))
+    if cross_sectional:
+        observations = cross_sectional_normalize(observations, FACTOR_SETS[version])
+    return [LabeledObservation(obs, label) for obs, label in zip(observations, labels, strict=True)]
