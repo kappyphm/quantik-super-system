@@ -999,6 +999,58 @@
               "$ref": "#/components/schemas/FuturesTrade"
             },
             "description": "10 giao dịch gần nhất"
+          },
+          "bars": {
+            "type": "array",
+            "maxItems": 250,
+            "items": {
+              "$ref": "#/components/schemas/FuturesBar"
+            },
+            "description": "Tối đa 250 phiên gần nhất của chuỗi hợp đồng tháng gần nhất, kèm giá đóng cửa chỉ số cùng phiên. Trả cho request này, không lưu."
+          }
+        }
+      },
+      "FuturesBar": {
+        "type": "object",
+        "required": [
+          "session",
+          "contract",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "properties": {
+          "session": {
+            "type": "string",
+            "format": "date"
+          },
+          "contract": {
+            "type": "string",
+            "description": "hợp đồng tháng gần nhất của phiên, ví dụ 41I1-2026-12"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "spot": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "giá đóng cửa chỉ số cùng phiên, null nếu nguồn không có"
           }
         }
       }

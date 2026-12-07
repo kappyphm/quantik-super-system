@@ -137,6 +137,17 @@ def test_response_matches_the_contract(live):
     check(body["backtest"], "FuturesBacktest")
     for trade in body["trades"]:
         check(trade, "FuturesTrade")
+    assert body["bars"]
+    for bar in body["bars"]:
+        check(bar, "FuturesBar")
+
+
+def test_recent_bars_carry_the_index_close(live):
+    body = live["client"].get("/api/v1/futures/VN30", headers=live["headers"]).json()
+    bars = body["bars"]
+    assert 0 < len(bars) <= 250 and bars[-1]["session"] == body["last_session"]
+    assert bars[-1]["spot"] == pytest.approx(bars[-1]["close"] - 2)
+    assert [b["session"] for b in bars] == sorted(b["session"] for b in bars)
 
 
 @pytest.mark.parametrize("code", ["free", None])

@@ -24,7 +24,7 @@ Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT
 Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc.
 
 ## Hợp đồng tương lai chỉ số
-- GET /api/v1/futures/{underlying}?start=&capital= (underlying VN30 hoặc VN100) -> FuturesSummary: hợp đồng gần nhất và ngày đáo hạn, basis so với chỉ số, ATR, biến động, tín hiệu xu hướng, khối lượng gợi ý theo vốn, kết quả backtest và 10 giao dịch gần nhất. Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), trừ 1 quota analysis, hoàn lại khi không nạp được dữ liệu.
+- GET /api/v1/futures/{underlying}?start=&capital= (underlying VN30 hoặc VN100) -> FuturesSummary: hợp đồng gần nhất và ngày đáo hạn, basis so với chỉ số, ATR, biến động, tín hiệu xu hướng, khối lượng gợi ý theo vốn, kết quả backtest, 10 giao dịch gần nhất và tối đa 250 phiên giá gần nhất (không lưu). Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), trừ 1 quota analysis, hoàn lại khi không nạp được dữ liệu.
 Mã lỗi: UNKNOWN_UNDERLYING, INVALID_RANGE, QUOTA_EXCEEDED, DNSE_CREDENTIAL_MISSING, PROVIDER_ERROR, NO_DATA.
 
 ## Thị trường, danh mục, gói

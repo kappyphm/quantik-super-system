@@ -24,7 +24,8 @@ from .signals import TrendParams, atr, realized_vol, trend_signals
 
 def summarize(underlying: str, start: date, end: date, *, holidays: frozenset[date] = frozenset(),
               capital_vnd: float = 1_000_000_000.0, rate: float = 0.04,
-              costs: CostModel = CostModel(), params: TrendParams = TrendParams()) -> dict:
+              costs: CostModel = CostModel(), params: TrendParams = TrendParams(),
+              recent_sessions: int = 250) -> dict:
     calendar = ExpiryCalendar(holidays)
     spec = CONTRACTS[underlying]
     bars = fetch_front_month(underlying, start, end, calendar)
@@ -49,6 +50,9 @@ def summarize(underlying: str, start: date, end: date, *, holidays: frozenset[da
         "sizing": asdict(size_position(capital_vnd, last.close, level or 0.0, spec, costs)),
         "backtest": {k: v for k, v in asdict(result).items() if k not in ("trades", "equity_curve")},
         "trades": [asdict(t) for t in result.trades[-10:]],
+        "bars": [{"session": b.session.isoformat(), "contract": b.contract, "open": b.open, "high": b.high,
+                  "low": b.low, "close": b.close, "volume": b.volume, "spot": spot.get(b.session)}
+                 for b in bars[-recent_sessions:]],
     }
     if last.session in spot:
         out["basis"] = asdict(basis(last.close, spot[last.session], rate, days))
