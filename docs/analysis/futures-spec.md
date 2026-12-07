@@ -82,7 +82,7 @@ Dữ liệu đầu vào là chuỗi nến ngày của hợp đồng gần nhất
 
 ## API
 
-`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Cần access token; trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại nếu nạp thất bại. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn.
+`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Chỉ tài khoản gói Pro được dùng: route đọc gói hiệu lực từ `GET /api/v1/me` của identity bằng chính token người gọi, gói khác nhận 403 `PLAN_REQUIRED` và không bị trừ quota (`access.py`). Sau đó trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại nếu nạp thất bại. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn.
 
 ## Nguồn
 

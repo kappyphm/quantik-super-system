@@ -2,9 +2,10 @@
 
 GET /api/v1/futures/{underlying}?start=YYYY-MM-DD&capital=VND
 
-The request needs a valid access token and consumes one ``analysis`` quota
-unit through identity, like an analysis request; the unit is refunded when the
-market data cannot be loaded. Data is fetched for the request and kept in
+The request needs a valid access token from an account on the Pro plan
+(checked with identity before any quota is used), then consumes one
+``analysis`` quota unit through identity, like an analysis request; the unit
+is refunded when the market data cannot be loaded. Data is fetched for the request and kept in
 memory only.
 """
 
@@ -13,11 +14,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 
 from app.identity_client import IdentityClient, IdentityUnavailable, QuotaExceeded
 
+from .access import ALLOWED_PLAN_CODES, NotAuthorized
 from .contracts import CONTRACTS
 from .data import FuturesDataError
 
@@ -30,6 +32,7 @@ def build_router(
     require_account_id: Callable[..., str],
     identity: IdentityClient,
     summarize: Callable[..., dict],
+    plan_of: Callable[[str], str | None],
 ) -> APIRouter:
     router = APIRouter()
 
@@ -39,6 +42,7 @@ def build_router(
         start: date | None = Query(default=None, description="first session, default three years back"),
         capital: float = Query(default=1_000_000_000.0, gt=0, le=1e13, description="capital in VND for sizing"),
         account_id: str = Depends(require_account_id),
+        authorization: str = Header(default=""),
     ):
         code = underlying.upper()
         if code not in CONTRACTS:
@@ -47,6 +51,14 @@ def build_router(
         start = start or end - timedelta(days=DEFAULT_HISTORY_DAYS)
         if start >= end or (end - start).days > MAX_HISTORY_DAYS:
             return JSONResponse(status_code=422, content={"code": "INVALID_RANGE"})
+        try:
+            plan = plan_of(authorization)
+        except NotAuthorized:
+            return JSONResponse(status_code=401, content={"code": "TOKEN_INVALID"})
+        except IdentityUnavailable:
+            return JSONResponse(status_code=503, content={"code": "IDENTITY_UNAVAILABLE"})
+        if plan not in ALLOWED_PLAN_CODES:
+            return JSONResponse(status_code=403, content={"code": "PLAN_REQUIRED", "required_plan": "pro"})
         try:
             consumed = identity.consume(account_id, QUOTA_KIND)
         except QuotaExceeded as exc:

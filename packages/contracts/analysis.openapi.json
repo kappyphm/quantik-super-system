@@ -520,7 +520,7 @@
     "/api/v1/futures/{underlying}": {
       "get": {
         "summary": "Tóm tắt hợp đồng tương lai VN30 hoặc VN100",
-        "description": "Nạp dữ liệu hợp đồng gần nhất và chỉ số từ nguồn cho riêng request này, không lưu giá. Cần access token; trừ 1 quota analysis qua identity, hoàn lại khi không nạp được dữ liệu.",
+        "description": "Nạp dữ liệu hợp đồng gần nhất và chỉ số từ nguồn cho riêng request này, không lưu giá. Cần access token của tài khoản gói Pro (kiểm tra qua identity trước khi trừ quota); trừ 1 quota analysis qua identity, hoàn lại khi không nạp được dữ liệu.",
         "parameters": [
           {
             "name": "underlying",
@@ -593,7 +593,7 @@
             }
           },
           "403": {
-            "description": "QUOTA_EXCEEDED",
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan) hoặc QUOTA_EXCEEDED",
             "content": {
               "application/json": {
                 "schema": {

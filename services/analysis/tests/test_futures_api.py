@@ -1,9 +1,12 @@
 """GET /api/v1/futures/{underlying}: auth, quota, refund and the real summary pipeline on fake data."""
 from datetime import date, timedelta
 
+import httpx
 import pytest
 
 import app.futures.run as run_module
+import app.main as main_module
+from app.futures.access import NotAuthorized, PlanReader
 from app.futures import ExpiryCalendar, FuturesBar
 from app.futures.data import FuturesDataError, contract_label
 
@@ -22,6 +25,27 @@ def fake_bars(underlying, start, end, calendar):
 def fake_index(underlying, start, end):
     cal = ExpiryCalendar()
     return {b.session: b.close - 2 for b in fake_bars(underlying, start, end, cal)}
+
+
+class Plans:
+    """Stands in for identity's /api/v1/me plan lookup."""
+
+    def __init__(self):
+        self.code, self.calls = "pro", []
+
+    def __call__(self, authorization):
+        self.calls.append(authorization)
+        if self.code == "unavailable":
+            from app.identity_client import IdentityUnavailable
+            raise IdentityUnavailable("down")
+        return self.code
+
+
+@pytest.fixture(autouse=True)
+def plans(monkeypatch):
+    fake = Plans()
+    monkeypatch.setattr(main_module, "PlanReader", lambda settings: fake)
+    return fake
 
 
 @pytest.fixture()
@@ -113,3 +137,47 @@ def test_response_matches_the_contract(live):
     check(body["backtest"], "FuturesBacktest")
     for trade in body["trades"]:
         check(trade, "FuturesTrade")
+
+
+@pytest.mark.parametrize("code", ["free", None])
+def test_only_pro_accounts_may_use_it(live, plans, code):
+    plans.code = code
+    resp = live["client"].get("/api/v1/futures/VN30", headers=live["headers"])
+    assert resp.status_code == 403 and resp.json() == {"code": "PLAN_REQUIRED", "required_plan": "pro"}
+    assert live["identity"].consume_calls == [] and live["seen"] == []
+    assert plans.calls == [live["headers"]["Authorization"]]
+
+
+def test_plan_lookup_down_is_503_without_quota(live, plans):
+    plans.code = "unavailable"
+    resp = live["client"].get("/api/v1/futures/VN30", headers=live["headers"])
+    assert resp.status_code == 503 and resp.json()["code"] == "IDENTITY_UNAVAILABLE"
+    assert live["identity"].consume_calls == []
+
+
+def _reader(status, body=None):
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path, request.headers.get("authorization")))
+        return httpx.Response(status, json=body or {})
+
+    from app.config import Settings
+    settings = Settings(identity_url="http://identity.test/", database_url="sqlite://")
+    return PlanReader(settings, transport=httpx.MockTransport(handler)), seen
+
+
+def test_plan_reader_reads_the_effective_plan_from_identity():
+    reader, seen = _reader(200, {"plan": {"code": "pro", "name": "Pro"}, "subscription": None})
+    assert reader("Bearer abc") == "pro"
+    assert seen == [("GET", "/api/v1/me", "Bearer abc")]
+
+
+def test_plan_reader_errors():
+    reader, _ = _reader(401)
+    with pytest.raises(NotAuthorized):
+        reader("Bearer x")
+    from app.identity_client import IdentityUnavailable
+    reader, _ = _reader(500)
+    with pytest.raises(IdentityUnavailable):
+        reader("Bearer x")
