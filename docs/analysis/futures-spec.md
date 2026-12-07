@@ -1,0 +1,87 @@
+# Đặc tả phân tích hợp đồng tương lai chỉ số VN30 và VN100
+
+Phạm vi theo [ADR 0013](../decisions/0013-index-futures-analytics.md). Mã nguồn: `services/analysis/app/futures`. Đây là phần tính toán thuần: hàm nhận nến và tham số, trả kết quả; không gọi mạng, không lưu giá.
+
+## Quy cách hợp đồng (`contracts.py`)
+
+| Thông số | VN30 | VN100 |
+| --- | --- | --- |
+| Tài sản cơ sở | Chỉ số VN30 | Chỉ số VN100 (VN30 và VNMidcap) |
+| Tiền tố mã HNX | `41I1` | `41I2` |
+| Hệ số nhân | 100.000 VND/điểm | 100.000 VND/điểm |
+| Bước giá | 0,1 điểm | 0,1 điểm |
+| Biên độ | ±7% giá tham chiếu | ±7% giá tham chiếu |
+| Kỳ hạn niêm yết | Tháng hiện tại, tháng kế, tháng cuối hai quý tiếp theo | Như VN30 |
+| Ngày giao dịch cuối | Thứ Năm thứ ba của tháng đáo hạn, lùi về ngày giao dịch liền trước nếu là ngày nghỉ | Như VN30 |
+| Thanh toán | Tiền mặt, ngày làm việc liền sau ngày giao dịch cuối | Như VN30 |
+| Giá thanh toán cuối | Trung bình chỉ số 30 phút cuối ngày giao dịch cuối, loại 3 giá trị cao nhất và 3 thấp nhất của phiên liên tục | Như VN30 |
+
+`ExpiryCalendar` tính ngày giao dịch cuối và bốn kỳ hạn F1M, F2M, F1Q, F2Q đang niêm yết tại một ngày. Ngày nghỉ cố định (1/1, 30/4, 1/5, 2/9) và cuối tuần có sẵn; nghỉ Tết, Giỗ Tổ và ngày nghỉ bù do sở công bố được truyền vào. Hôm đáo hạn, hợp đồng đáo hạn vẫn là F1M; từ hôm sau F1M chuyển sang tháng kế.
+
+Ví dụ ngày 07/12/2026: F1M 17/12/2026, F2M 21/01/2027, F1Q 18/03/2027, F2Q 17/06/2027.
+
+Hệ số nhân của VN100 có một nguồn công ty chứng khoán ghi 10.000 VND; mẫu hợp đồng HNX và các nguồn khác ghi 100.000 VND. `ContractSpec.multiplier_vnd` là tham số, mặc định 100.000.
+
+## Fair value, basis và cấu trúc kỳ hạn (`pricing.py`)
+
+- Fair value theo cost of carry với cổ tức rời rạc: F* = S·e^(rτ) − Σ Dᵢ·e^(r(τ − tᵢ)), τ = số ngày lịch tới ngày giao dịch cuối / 365, Dᵢ là điểm chỉ số mất đi khi cổ phiếu trong rổ giao dịch không hưởng quyền trước đáo hạn, r là lãi suất phi rủi ro liên tục. Cổ tức sau đáo hạn không tính.
+- Basis = F − S, basis % = (F − S)/S, basis năm hoá = (F/S − 1)·365/ngày (không tính khi còn dưới 1 ngày). Mispricing = F − F*; `outside_band` khi |mispricing| vượt chi phí arbitrage khứ hồi (mặc định 0,4% S).
+- Carry hàm ý = ln(F/S)·365/ngày, tức lãi suất trừ tỷ suất cổ tức mà giá thị trường đang phản ánh.
+- Cấu trúc kỳ hạn sắp theo ngày đáo hạn: `CONTANGO` khi giá tăng đơn điệu, `BACKWARDATION` khi giảm đơn điệu, còn lại `MIXED`; F1M so với S là `PREMIUM`, `DISCOUNT` hoặc `FLAT`. Mỗi cặp kỳ hạn liền nhau có chênh lệch điểm và roll yield năm hoá (F_gần/F_xa − 1)·365/khoảng cách ngày.
+
+Ví dụ: S = 1.350, r = 4%, 30 ngày, không cổ tức: F* = 1.350·e^(0,04·30/365) ≈ 1.354,44. Với F = 1.355: basis 5 điểm, basis năm hoá ≈ 4,51%, mispricing ≈ 0,56 điểm, trong dải 5,4 điểm.
+
+## Tín hiệu xu hướng (`signals.py`)
+
+Chuỗi F1M đổi hợp đồng mỗi tháng nên giá hai hợp đồng không so được với nhau. Lợi suất ngày chỉ tính trong cùng một hợp đồng: close/close hôm trước; ngày đầu của hợp đồng mới tính close/open. Chuỗi điều chỉnh là tích luỹ các lợi suất này. Khoảng chênh giữa hai hợp đồng không bao giờ thành biến động giá. True range ngày đầu hợp đồng mới chỉ dùng high − low.
+
+Ba phiếu, mỗi phiếu +1 hoặc −1, tính trên chuỗi điều chỉnh tại giá đóng cửa:
+
+| Phiếu | Quy tắc mặc định |
+| --- | --- |
+| EMA | EMA 20 trên EMA 50 |
+| Breakout | Đóng cửa vượt cao nhất 20 phiên trước thì +1, thủng thấp nhất 20 phiên thì −1, giữ trạng thái đến khi có breakout ngược |
+| Động lượng | Đóng cửa so với 10 phiên trước |
+
+Trung bình ba phiếu đạt ±2/3 trở lên thì có hướng, dưới mức đó đứng ngoài (`NO_AGREEMENT`). Biến động thực hiện 20 phiên năm hoá vượt 45% thì đứng ngoài (`VOLATILITY_TOO_HIGH`). Tín hiệu đầu tiên có sau 50 phiên. Mọi quy tắc so giá trong cùng chuỗi nên tín hiệu tại một ngày không đổi khi có thêm nến sau ngày đó.
+
+## Ký quỹ, chi phí và khối lượng (`risk.py`)
+
+| Tham số | Mặc định | Ghi chú |
+| --- | --- | --- |
+| Tỷ lệ ký quỹ ban đầu | 17% giá trị danh nghĩa | VSDC điều chỉnh định kỳ |
+| Phí HNX | 2.700 VND/hợp đồng/chiều | |
+| Phí quản lý vị thế VSDC | 2.550 VND/hợp đồng/đêm | |
+| Phí môi giới | 0 | Theo công ty chứng khoán |
+| Thuế | 0,1% giá trị chuyển nhượng mỗi lần mua hoặc bán | Giá trị chuyển nhượng = danh nghĩa × tỷ lệ ký quỹ ban đầu / 2 |
+| Trượt giá | 1 bước giá/chiều | |
+
+Khối lượng một lệnh là số nhỏ hơn giữa ngân sách rủi ro và ngân sách ký quỹ, tối đa 500 hợp đồng:
+- theo rủi ro: ⌊vốn × 1% / (2 × ATR14 × 100.000)⌋;
+- theo ký quỹ: ⌊vốn × 50% / ký quỹ một hợp đồng⌋.
+
+Kèm đòn bẩy (danh nghĩa/vốn) và mức lỗ trên ký quỹ khi chỉ số đi 1% (1%/tỷ lệ ký quỹ, ≈ 5,9% với 17%).
+
+Ví dụ: 1 hợp đồng VN30 ở 1.350: danh nghĩa 135.000.000, ký quỹ 22.950.000, giá trị chuyển nhượng 11.475.000, chi phí một chiều 2.700 + 11.475 + 10.000 = 24.175 VND. Vốn 1 tỷ, ATR 15 điểm: dừng lỗ 30 điểm = 3.000.000 VND/hợp đồng, ngân sách rủi ro 10.000.000, được 3 hợp đồng.
+
+## Backtest (`backtest.py`)
+
+- Tín hiệu đọc tại giá đóng cửa ngày t, khớp tại giá mở cửa ngày t+1.
+- Vị thế giữ cố định số hợp đồng đến khi tín hiệu đổi hướng; đổi hướng thì đóng rồi mở theo khối lượng tính lại.
+- Ngày cuối của một hợp đồng: đóng vị thế tại giá đóng cửa, dùng làm xấp xỉ giá thanh toán cuối. Mở lại ở giá mở cửa đầu tiên của hợp đồng mới nếu tín hiệu còn.
+- Mỗi chiều trừ phí, thuế và trượt giá; mỗi đêm giữ vị thế trừ phí VSDC.
+- Kết quả: danh sách giao dịch (điểm và VND ròng), lãi lỗ gộp và ròng, tổng chi phí, tỷ lệ thắng, drawdown lớn nhất, Sharpe năm hoá từ lợi suất vốn ngày (từ 20 phiên), tỷ lệ phiên có vị thế, cờ `insufficient_trades` khi dưới 10 giao dịch.
+
+Dữ liệu đầu vào là chuỗi nến ngày của hợp đồng gần nhất, mỗi nến mang mã hợp đồng. Kết quả trên dữ liệu tổng hợp chỉ xác nhận hành vi phần mềm; hiệu quả của tín hiệu phải đo trên lịch sử thật của VN30F và VN100F.
+
+## Nguồn
+
+- HNX, sản phẩm giao dịch: https://hnx.vn/vi-vn/huong-dan/chi-tiet-thu-tuc-36-65.html
+- VNDIRECT, HĐTL chỉ số VN100: https://www.vndirect.com.vn/hop-dong-tuong-lai-chi-so-vn100/
+- VnEconomy, HĐTL VN100: https://vneconomy.vn/hop-dong-tuong-lai-vn100-buoc-tien-moi-cua-thi-truong-phai-sinh-viet-nam.htm
+- Vietstock, mã 41I2G8000 (VN100 tháng 08/2026): https://finance.vietstock.vn/chung-khoan-phai-sinh/41I2G8000/hdtl-tong-quan.htm
+- Vietstock, mã 41I1G9000 (VN30 tháng 09/2026): https://finance.vietstock.vn/chung-khoan-phai-sinh/41I1G9000/hdtl-tong-quan.htm
+- 24hMoney, giới hạn vị thế VN100: https://24hmoney.vn/news/cong-bo-gioi-han-vi-the-nam-giu-hop-dong-tuong-lai-vn100-cao-nhat-20-000-hop-dong-tai-khoan-c1a2486847.html
+- VnEconomy, cách tính giá thanh toán đáo hạn: https://vneconomy.vn/tu-16-6-se-ap-dung-cach-tinh-gia-thanh-toan-dao-han-moi-cho-hop-dong-tuong-lai-chi-so-vn30.htm
+- luatvietnam.vn, thuế phái sinh từ 01/7/2026: https://luatvietnam.vn/tin-van-ban-moi/tu-01-7-2026-thue-tncn-voi-chuyen-nhuong-chung-khoan-phai-sinh-la-01-moi-lan-chuyen-nhuong-186-110281-article.html
+- VSDC, tin thị trường phái sinh (ký quỹ): https://vsdc.vn/vi/tin-thi-truong-phai-sinh

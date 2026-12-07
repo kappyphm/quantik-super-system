@@ -6,8 +6,9 @@
 3. Tài khoản, gói sử dụng, quota: giữ nguyên chính sách hiện tại.
 4. Thanh toán qua PayOS.
 5. Frontend giữ giao diện sát production hiện tại; trang chủ đóng băng.
+6. Lõi tính toán phân tích hợp đồng tương lai chỉ số VN30 và VN100 trong Analysis (ADR 0013).
 
 ## Ngoài phạm vi (giai đoạn đầu)
 - Dashboard/charts dữ liệu mẫu: cắt hoặc nối API thật ở giai đoạn sau, quyết định riêng.
-- Phái sinh tĩnh: giữ nguyên trạng thái Pro-gated hiện tại, không phát triển thêm.
+- Bàn phái sinh tĩnh trên giao diện: giữ trạng thái Pro-gated cho đến khi có API phân tích hợp đồng tương lai.
 - Snapshot dùng chung và tiền xử lý chung giữa 2 hệ: bỏ hẳn.
