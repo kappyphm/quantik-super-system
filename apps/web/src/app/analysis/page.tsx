@@ -34,7 +34,7 @@ import {
   isFailedAnalysisStatus,
   isTerminalAnalysisStatus,
 } from "@/lib/format";
-import { useT, type Translate } from "@/lib/i18n";
+import { currentLocale, numberLocale, useT, type DictionaryKey, type Translate } from "@/lib/i18n";
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,16}$/;
 const POLL_INTERVAL_MS = 3000;
@@ -54,93 +54,93 @@ function fmtPct(value: number | null | undefined, digits = 2): string {
 }
 
 function label(
-  map: Record<string, [string, string]>,
+  map: Record<string, DictionaryKey>,
   key: string,
   t: Translate,
 ): string {
-  const pair = map[key];
-  return pair ? t(pair[0], pair[1]) : key;
+  const keyOrLabel = map[key];
+  return keyOrLabel ? t(keyOrLabel) : key;
 }
 
 function fmtNum(value: number | null | undefined, digits = 2): string {
   if (value == null || Number.isNaN(value)) return "-";
-  return value.toLocaleString("vi-VN", {
+  return value.toLocaleString(numberLocale(currentLocale()), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
 }
 
-const ACTION_LABELS: Record<string, [string, string]> = {
-  BUY_NOW: ["Mua ngay", "Buy now"],
-  WATCH: ["Theo dõi", "Watch"],
-  AVOID: ["Tránh", "Avoid"],
+const ACTION_LABELS: Record<string, DictionaryKey> = {
+  BUY_NOW: "lbl_mua_ngay",
+  WATCH: "lbl_theo_doi",
+  AVOID: "lbl_tranh",
 };
 
-const TIMING_LABELS: Record<string, [string, string]> = {
-  READY: ["Sẵn sàng", "Ready"],
-  WATCH: ["Chờ thêm", "Wait"],
-  BLOCKED: ["Bị chặn", "Blocked"],
+const TIMING_LABELS: Record<string, DictionaryKey> = {
+  READY: "lbl_san_sang",
+  WATCH: "lbl_cho_them",
+  BLOCKED: "lbl_bi_chan",
 };
 
-const MODULE_LABELS: Record<string, [string, string]> = {
-  dist: ["Phân phối lợi suất", "Return distribution"],
-  stats: ["Thống kê lợi suất", "Return statistics"],
-  vol: ["Biến động", "Volatility"],
-  ac: ["Tự tương quan", "Autocorrelation"],
-  arima: ["ARIMA (AR)", "ARIMA (AR)"],
-  garch: ["GARCH(1,1)", "GARCH(1,1)"],
-  hmm: ["Chế độ HMM", "HMM regime"],
-  alpha: ["Alpha so chỉ số", "Alpha vs index"],
-  sr: ["Hỗ trợ / kháng cự", "Support / resistance"],
-  trend: ["Xu hướng", "Trend"],
-  flow: ["Dòng tiền (CMF)", "Money flow (CMF)"],
-  momentum_alpha: ["Động lượng", "Momentum"],
-  hurst: ["Hurst", "Hurst"],
-  mean_reversion: ["Hồi quy trung bình", "Mean reversion"],
+const MODULE_LABELS: Record<string, DictionaryKey> = {
+  dist: "lbl_phan_phoi_loi_suat",
+  stats: "lbl_thong_ke_loi_suat",
+  vol: "lbl_bien_dong",
+  ac: "lbl_tu_tuong_quan",
+  arima: "lbl_arima_ar",
+  garch: "lbl_garch_1_1",
+  hmm: "lbl_che_do_hmm",
+  alpha: "lbl_alpha_so_chi_so",
+  sr: "lbl_ho_tro_khang_cu",
+  trend: "lbl_xu_huong",
+  flow: "lbl_dong_tien_cmf",
+  momentum_alpha: "lbl_dong_luong",
+  hurst: "lbl_hurst",
+  mean_reversion: "lbl_hoi_quy_trung_binh",
 };
 
-const RADAR_LABELS: Record<string, [string, string]> = {
-  distribution: ["Phân phối", "Distribution"],
-  arima: ["ARIMA", "ARIMA"],
-  garch: ["GARCH", "GARCH"],
-  context: ["Bối cảnh chỉ số", "Index context"],
-  directional_alpha: ["Alpha hướng", "Directional alpha"],
-  simulation_risk: ["Rủi ro mô phỏng", "Simulated risk"],
-  trade_plan: ["Kế hoạch giao dịch", "Trade plan"],
+const RADAR_LABELS: Record<string, DictionaryKey> = {
+  distribution: "phan_phoi",
+  arima: "lbl_arima",
+  garch: "lbl_garch",
+  context: "lbl_boi_canh_chi_so",
+  directional_alpha: "lbl_alpha_huong",
+  simulation_risk: "lbl_rui_ro_mo_phong",
+  trade_plan: "ke_hoach_giao_dich",
 };
 
-const GROUP_LABELS: Record<string, [string, string]> = {
-  strong: ["MẠNH", "STRONG"],
-  accumulation: ["TÍCH LŨY", "ACCUMULATION"],
-  distribution: ["PHÂN PHỐI", "DISTRIBUTION"],
+const GROUP_LABELS: Record<string, DictionaryKey> = {
+  strong: "lbl_manh",
+  accumulation: "lbl_tich_luy",
+  distribution: "lbl_phan_phoi",
 };
 
 function moduleSummary(mod: DeepModule, t: Translate): string {
-  if (mod.available === false) return `${t("Không khả dụng", "Unavailable")}: ${mod.reason ?? "-"}`;
-  const picks: [string, string, string][] = [
-    ["sharpe", "Sharpe", "Sharpe"],
-    ["cmf_20", "CMF20", "CMF20"],
-    ["state", "Trạng thái", "State"],
-    ["regime", "Chế độ", "Regime"],
-    ["score", "Điểm", "Score"],
-    ["alpha_composite", "Alpha", "Alpha"],
-    ["conditional_vol_annualized", "Vol GARCH/năm", "GARCH vol/yr"],
-    ["next_return_forecast", "Dự báo 1 phiên", "1-session forecast"],
-    ["efficiency_ratio_20", "ER20", "ER20"],
-    ["support", "Hỗ trợ", "Support"],
-    ["resistance", "Kháng cự", "Resistance"],
-    ["is_gaussian", "Chuẩn", "Gaussian"],
-    ["vol_ratio", "Tỷ lệ vol", "Vol ratio"],
+  if (mod.available === false) return `${t("khong_kha_dung")}: ${mod.reason ?? "-"}`;
+  const picks: [string, DictionaryKey][] = [
+    ["sharpe", "lbl_sharpe"],
+    ["cmf_20", "lbl_cmf20"],
+    ["state", "lbl_trang_thai"],
+    ["regime", "lbl_che_do"],
+    ["score", "lbl_diem"],
+    ["alpha_composite", "lbl_alpha"],
+    ["conditional_vol_annualized", "lbl_vol_garch_nam"],
+    ["next_return_forecast", "lbl_du_bao_1_phien"],
+    ["efficiency_ratio_20", "lbl_er20"],
+    ["support", "lbl_ho_tro"],
+    ["resistance", "lbl_khang_cu"],
+    ["is_gaussian", "lbl_chuan"],
+    ["vol_ratio", "lbl_ty_le_vol"],
   ];
   const parts: string[] = [];
-  for (const [key, vi, en] of picks) {
-    const name = t(vi, en);
+  for (const [key, dictKey] of picks) {
+    const name = t(dictKey);
     const value = mod[key];
     if (value === undefined || value === null) continue;
     parts.push(`${name}: ${typeof value === "number" ? fmtNum(value, 4) : String(value)}`);
     if (parts.length >= 2) break;
   }
-  return parts.length > 0 ? parts.join(" · ") : t("Đã tính", "Computed");
+  return parts.length > 0 ? parts.join(" · ") : t("da_tinh");
 }
 
 function DeepReportView({ report }: { report: AnalysisReport }) {
@@ -160,30 +160,30 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
   return (
     <div className="flex flex-col gap-6">
       <section className="panel p-5">
-        <h3 className="text-base font-semibold">{t("Tổng quan", "Overview")}</h3>
+        <h3 className="text-base font-semibold">{t("tong_quan")}</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Điểm cuối:", "Final score:")}</dt>
+            <dt className="font-medium">{t("diem_cuoi")}</dt>
             <dd>{fmtNum(final?.score ?? report.final_score)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Xếp hạng:", "Grade:")}</dt>
+            <dt className="font-medium">{t("xep_hang")}</dt>
             <dd>{final?.rank ?? report.rank ?? "-"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Hành động:", "Action:")}</dt>
+            <dt className="font-medium">{t("hanh_dong")}</dt>
             <dd>{action ? label(ACTION_LABELS, action, t) : "-"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Dự báo 10 phiên:", "10-session forecast:")}</dt>
+            <dt className="font-medium">{t("du_bao_10_phien")}</dt>
             <dd>{fmtPct(agreement?.forecast_ret ?? report.forecast_ret)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Dự báo ròng sau chi phí:", "Net forecast after costs:")}</dt>
+            <dt className="font-medium">{t("du_bao_rong_sau_chi_phi")}</dt>
             <dd>{fmtPct(agreement?.net_forecast_ret ?? report.net_forecast_ret)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Thời điểm:", "Timing:")}</dt>
+            <dt className="font-medium">{t("thoi_diem")}</dt>
             <dd>
               {agreement?.timing
                 ? label(TIMING_LABELS, agreement.timing, t)
@@ -191,81 +191,81 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Phiên dữ liệu:", "Data session:")}</dt>
+            <dt className="font-medium">{t("phien_du_lieu")}</dt>
             <dd>{report.last_session ?? "-"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Số phiên:", "Sessions:")}</dt>
+            <dt className="font-medium">{t("so_phien")}</dt>
             <dd>{report.bars_count ?? "-"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Chế độ VNINDEX:", "VNINDEX regime:")}</dt>
+            <dt className="font-medium">{t("che_do_vnindex")}</dt>
             <dd>{deep.index_regime?.regime ?? "-"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Chất lượng dữ liệu:", "Data quality:")}</dt>
+            <dt className="font-medium">{t("chat_luong_du_lieu")}</dt>
             <dd>
               {fmtNum(deep.data_quality?.score)} ({deep.data_quality?.status ?? "-"})
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Thanh khoản (hạng):", "Liquidity (rank):")}</dt>
+            <dt className="font-medium">{t("thanh_khoan_hang")}</dt>
             <dd>{deep.liquidity?.tier ?? "-"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Chi phí vòng:", "Round-trip cost:")}</dt>
+            <dt className="font-medium">{t("chi_phi_vong")}</dt>
             <dd>{fmtNum(deep.cost?.roundtrip_bps)} bps</dd>
           </div>
         </dl>
         {deep.action?.reason_codes && deep.action.reason_codes.length > 0 ? (
           <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-            {t("Mã lý do", "Reason codes")}: {deep.action.reason_codes.join(", ")}
+            {t("ma_ly_do")}: {deep.action.reason_codes.join(", ")}
           </p>
         ) : null}
       </section>
 
       <section className="panel p-5">
-        <h3 className="text-base font-semibold">{t("Kế hoạch giao dịch", "Trade plan")}</h3>
+        <h3 className="text-base font-semibold">{t("ke_hoach_giao_dich")}</h3>
         {plan?.valid ? null : (
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            {t("Kế hoạch chưa hợp lệ", "Plan not valid")}{plan?.reason ? `: ${plan.reason}` : ""}.
+            {t("ke_hoach_chua_hop_le")}{plan?.reason ? `: ${plan.reason}` : ""}.
           </p>
         )}
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Giá vào:", "Entry:")}</dt>
+            <dt className="font-medium">{t("gia_vao")}</dt>
             <dd>{fmtNum(plan?.entry, 0)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Dừng lỗ:", "Stop loss:")}</dt>
+            <dt className="font-medium">{t("dung_lo")}</dt>
             <dd>
               {fmtNum(plan?.stop_loss, 0)} ({fmtPct(plan?.stop_pct)})
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Chốt lời:", "Take profit:")}</dt>
+            <dt className="font-medium">{t("chot_loi")}</dt>
             <dd>
               {fmtNum(plan?.take_profit, 0)} ({fmtPct(plan?.target_pct)})
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Tỷ lệ lãi/lỗ:", "Reward/risk:")}</dt>
+            <dt className="font-medium">{t("ty_le_lai_lo")}</dt>
             <dd>{fmtNum(plan?.reward_risk)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Khối lượng:", "Size:")}</dt>
+            <dt className="font-medium">{t("khoi_luong")}</dt>
             <dd>
               {plan?.quantity_shares != null
-                ? `${plan.quantity_shares.toLocaleString("vi-VN")} ${t("cổ phiếu", "shares")}`
+                ? `${plan.quantity_shares.toLocaleString(numberLocale(currentLocale()))} ${t("co_phieu")}`
                 : "-"}
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Giá trị vị thế:", "Position value:")}</dt>
+            <dt className="font-medium">{t("gia_tri_vi_the")}</dt>
             <dd>{formatVnd(plan?.position_value_vnd)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Rủi ro tối đa:", "Max risk:")}</dt>
+            <dt className="font-medium">{t("rui_ro_toi_da")}</dt>
             <dd>{formatVnd(plan?.risk_vnd)}</dd>
           </div>
           <div className="flex gap-2">
@@ -276,26 +276,26 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
       </section>
 
       <section className="panel p-5">
-        <h3 className="text-base font-semibold">{t("Mô phỏng rủi ro 10 phiên", "10-session risk simulation")}</h3>
+        <h3 className="text-base font-semibold">{t("mo_phong_rui_ro_10_phien")}</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Xác suất tăng:", "Probability up:")}</dt>
+            <dt className="font-medium">{t("xac_suat_tang")}</dt>
             <dd>{fmtPct(sim?.prob_up, 1)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Xác suất lỗ trên 3%:", "Probability of >3% loss:")}</dt>
+            <dt className="font-medium">{t("xac_suat_lo_tren_3")}</dt>
             <dd>{fmtPct(sim?.lock_risk_prob_loss_gt_3pct, 1)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Lợi suất phân vị 5%:", "5th percentile return:")}</dt>
+            <dt className="font-medium">{t("loi_suat_phan_vi_5")}</dt>
             <dd>{fmtPct(sim?.return_p05)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Lợi suất trung vị:", "Median return:")}</dt>
+            <dt className="font-medium">{t("loi_suat_trung_vi")}</dt>
             <dd>{fmtPct(sim?.return_p50)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Lợi suất phân vị 95%:", "95th percentile return:")}</dt>
+            <dt className="font-medium">{t("loi_suat_phan_vi_95")}</dt>
             <dd>{fmtPct(sim?.return_p95)}</dd>
           </div>
         </dl>
@@ -324,21 +324,21 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
       </section>
 
       <section className="panel p-5">
-        <h3 className="text-base font-semibold">{t("Chấm điểm 21 tiêu chí", "21-criteria scoring")}</h3>
+        <h3 className="text-base font-semibold">{t("cham_diem_21_tieu_chi")}</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Điểm tổng:", "Total score:")}</dt>
+            <dt className="font-medium">{t("diem_tong")}</dt>
             <dd>{fmtNum(report.scoring?.overall_score)}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="font-medium">{t("Đánh giá:", "Assessment:")}</dt>
+            <dt className="font-medium">{t("danh_gia")}</dt>
             <dd>{report.scoring?.assessment ?? "-"}</dd>
           </div>
           {Object.entries(groups).map(([group, summary]) => (
             <div key={group} className="flex gap-2">
               <dt className="font-medium">{label(GROUP_LABELS, group, t)}:</dt>
               <dd>
-                {fmtNum(summary.score)} ({summary.true_count ?? "-"}/7 {t("đạt", "passed")})
+                {fmtNum(summary.score)} ({summary.true_count ?? "-"}/7 {t("dat")})
               </dd>
             </div>
           ))}
@@ -346,13 +346,13 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
       </section>
 
       <section className="panel p-5">
-        <h3 className="text-base font-semibold">{t("Module thành phần", "Component modules")}</h3>
+        <h3 className="text-base font-semibold">{t("module_thanh_phan")}</h3>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left dark:border-zinc-800">
                 <th className="py-2 pr-3 font-medium">Module</th>
-                <th className="py-2 font-medium">{t("Kết quả", "Result")}</th>
+                <th className="py-2 font-medium">{t("ket_qua")}</th>
               </tr>
             </thead>
             <tbody>
@@ -367,7 +367,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         </div>
         {Object.keys(errors).length > 0 ? (
           <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-            {t("Thành phần lỗi", "Failed components")}:{" "}
+            {t("thanh_phan_loi")}:{" "}
             {Object.entries(errors)
               .map(([name, reason]) => `${label(MODULE_LABELS, name, t)} (${reason})`)
               .join(", ")}
@@ -376,7 +376,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
       </section>
 
       <details className="panel p-4">
-        <summary className="cursor-pointer text-sm font-medium">{t("Dữ liệu báo cáo (JSON)", "Report data (JSON)")}</summary>
+        <summary className="cursor-pointer text-sm font-medium">{t("du_lieu_bao_cao_json")}</summary>
         <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify(report, null, 2)}</pre>
       </details>
     </div>
@@ -525,7 +525,7 @@ function AnalysisContent() {
     event.preventDefault();
     const normalized = symbol.trim().toUpperCase();
     if (!SYMBOL_PATTERN.test(normalized)) {
-      setError(t("Mã chứng khoán không hợp lệ.", "Invalid ticker."));
+      setError(t("ma_chung_khoan_khong_hop_le"));
       return;
     }
     await runAnalysis(normalized);
@@ -535,23 +535,23 @@ function AnalysisContent() {
 
   if (!ready) {
     return (
-      <AppShell title={t("Phân tích", "Analysis")}>
+      <AppShell title={t("phan_tich_2")}>
         <LoginRequired />
       </AppShell>
     );
   }
 
   return (
-    <AppShell title={t("Phân tích", "Analysis")}>
+    <AppShell title={t("phan_tich_2")}>
       <PageHeading
-        title={t("Phân tích Quant", "Quant analysis")}
-        description={t("Hiểu tín hiệu, xem các kịch bản và biết những rủi ro cần theo dõi.", "Understand the signals, review scenarios and know which risks to watch.")}
+        title={t("phan_tich_quant")}
+        description={t("hieu_tin_hieu_xem_cac_kich_ban_va_biet_nhung_rui")}
       >
         <form onSubmit={onSubmit} className="flex items-center gap-2.5">
           <input
             id="analysis-symbol"
             type="text"
-            aria-label={t("Mã chứng khoán", "Ticker")}
+            aria-label={t("ma_chung_khoan")}
             placeholder="FPT"
             value={symbol}
             onChange={(event) => setSymbol(event.target.value.toUpperCase())}
@@ -560,7 +560,7 @@ function AnalysisContent() {
             className="min-h-[42px] w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-3 uppercase"
           />
           <button type="submit" disabled={submitting} className="btn-primary">
-            {submitting ? t("Đang gửi yêu cầu...", "Submitting...") : t("Chọn mã", "Analyze")}
+            {submitting ? t("dang_gui_yeu_cau") : t("chon_ma")}
           </button>
         </form>
       </PageHeading>
@@ -572,22 +572,22 @@ function AnalysisContent() {
           <section className="flex flex-col gap-4">
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Mã:", "Ticker:")}</dt>
+                <dt className="font-medium">{t("ma")}</dt>
                 <dd>{job.symbol ?? "-"}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Trạng thái:", "Status:")}</dt>
+                <dt className="font-medium">{t("trang_thai_2")}</dt>
                 <dd>{analysisStatusLabel(job.status)}</dd>
               </div>
               {job.job_id ? (
                 <div className="flex gap-2">
-                  <dt className="font-medium">{t("Mã yêu cầu:", "Request ID:")}</dt>
+                  <dt className="font-medium">{t("ma_yeu_cau")}</dt>
                   <dd>{job.job_id}</dd>
                 </div>
               ) : null}
               {job.created_at ? (
                 <div className="flex gap-2">
-                  <dt className="font-medium">{t("Thời gian tạo:", "Created:")}</dt>
+                  <dt className="font-medium">{t("thoi_gian_tao")}</dt>
                   <dd>{formatDateTime(job.created_at)}</dd>
                 </div>
               ) : null}
@@ -595,7 +595,7 @@ function AnalysisContent() {
 
             {!isTerminalAnalysisStatus(job.status) ? (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {t("Đang chờ kết quả...", "Waiting for results...")}
+                {t("dang_cho_ket_qua")}
               </p>
             ) : null}
 
@@ -610,29 +610,29 @@ function AnalysisContent() {
 
             {job.report != null ? (
               <div className="flex flex-col gap-3">
-                <h2 className="text-lg font-semibold">{t("Báo cáo", "Report")}</h2>
+                <h2 className="text-lg font-semibold">{t("bao_cao")}</h2>
                 <ReportView report={job.report} />
               </div>
             ) : null}
           </section>
         ) : null}
 
-        <Panel title={t("Lịch sử phân tích", "Analysis history")}>
+        <Panel title={t("lich_su_phan_tich")}>
           {historyLoading ? (
-            <p className="px-[22px] py-4 text-sm text-[var(--muted)]">{t("Đang tải...", "Loading...")}</p>
+            <p className="px-[22px] py-4 text-sm text-[var(--muted)]">{t("dang_tai")}</p>
           ) : history.length === 0 ? (
             <p className="px-[22px] py-4 text-sm text-[var(--muted)]">
-              {t("Chưa có yêu cầu phân tích nào.", "No analysis requests yet.")}
+              {t("chua_co_yeu_cau_phan_tich_nao")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-left">
-                    <th className="px-[22px] py-3 font-medium">{t("Mã", "Ticker")}</th>
-                    <th className="py-3 font-medium">{t("Trạng thái", "Status")}</th>
-                    <th className="py-3 font-medium">{t("Thời gian tạo", "Created")}</th>
-                    <th className="py-3 pr-[22px] font-medium">{t("Báo cáo", "Report")}</th>
+                    <th className="px-[22px] py-3 font-medium">{t("ma_2")}</th>
+                    <th className="py-3 font-medium">{t("trang_thai")}</th>
+                    <th className="py-3 font-medium">{t("thoi_gian_tao_2")}</th>
+                    <th className="py-3 pr-[22px] font-medium">{t("bao_cao")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -653,7 +653,7 @@ function AnalysisContent() {
                             className="btn-secondary"
                             onClick={() => void openHistoryJob(item.job_id as string)}
                           >
-                            Xem
+                            {t("xem")}
                           </button>
                         ) : (
                           "-"
@@ -675,7 +675,7 @@ function LoadingFallback() {
   const t = useT();
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <p>{t("Đang tải...", "Loading...")}</p>
+      <p>{t("dang_tai")}</p>
     </main>
   );
 }

@@ -40,31 +40,31 @@ export default function AccountOrdersPage() {
 
   if (!ready) {
     return (
-      <AppShell title={t("Đơn hàng", "Orders")}>
+      <AppShell title={t("don_hang")}>
         <LoginRequired />
       </AppShell>
     );
   }
 
   return (
-    <AppShell title={t("Đơn hàng", "Orders")}>
+    <AppShell title={t("don_hang")}>
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice message={error} /> : null}
-        {orders === null && !error ? <p>{t("Đang tải...", "Loading...")}</p> : null}
+        {orders === null && !error ? <p>{t("dang_tai")}</p> : null}
         {orders !== null && orders.length === 0 ? (
-          <p>{t("Chưa có đơn hàng nào.", "No orders yet.")}</p>
+          <p>{t("chua_co_don_hang_nao")}</p>
         ) : null}
         {orders !== null && orders.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                  <th className="px-2 py-2 font-medium">{t("Mã tham chiếu", "Reference")}</th>
-                  <th className="px-2 py-2 font-medium">{t("Gói", "Plan")}</th>
-                  <th className="px-2 py-2 font-medium">{t("Số tiền", "Amount")}</th>
-                  <th className="px-2 py-2 font-medium">{t("Trạng thái", "Status")}</th>
-                  <th className="px-2 py-2 font-medium">{t("Ngày tạo", "Created")}</th>
-                  <th className="px-2 py-2 font-medium">{t("Ngày thanh toán", "Paid")}</th>
+                  <th className="px-2 py-2 font-medium">{t("ma_tham_chieu")}</th>
+                  <th className="px-2 py-2 font-medium">{t("goi")}</th>
+                  <th className="px-2 py-2 font-medium">{t("so_tien")}</th>
+                  <th className="px-2 py-2 font-medium">{t("trang_thai")}</th>
+                  <th className="px-2 py-2 font-medium">{t("ngay_tao")}</th>
+                  <th className="px-2 py-2 font-medium">{t("ngay_thanh_toan")}</th>
                   <th className="px-2 py-2 font-medium"></th>
                 </tr>
               </thead>
@@ -82,7 +82,7 @@ export default function AccountOrdersPage() {
                     <td className="px-2 py-2">{formatDateTime(order.paid_at)}</td>
                     <td className="px-2 py-2">
                       <Link href={`/orders/${order.id}`} className="hover:underline">
-                        {t("Chi tiết", "Details")}
+                        {t("chi_tiet")}
                       </Link>
                     </td>
                   </tr>

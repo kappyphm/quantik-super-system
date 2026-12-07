@@ -16,27 +16,18 @@ import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
 function errorText(code: string, t: Translate): string {
   switch (code) {
     case "backend":
-      return t("Chưa kết nối được máy chủ đăng nhập.", "Could not reach the sign-in server.");
+      return t("chua_ket_noi_duoc_may_chu_dang_nhap");
     case "GOOGLE_NOT_CONFIGURED":
-      return t("Đăng nhập Google chưa được cấu hình.", "Google sign-in is not configured.");
+      return t("dang_nhap_google_chua_duoc_cau_hinh");
     case "GOOGLE_PROFILE_INVALID":
-      return t(
-        "Không lấy được thông tin tài khoản Google. Vui lòng thử lại.",
-        "Could not read your Google account details. Please try again.",
-      );
+      return t("khong_lay_duoc_thong_tin_tai_khoan_google_vui_lo");
     case "GOOGLE_EMAIL_UNVERIFIED":
-      return t("Email Google chưa được xác minh.", "Your Google email is not verified.");
+      return t("email_google_chua_duoc_xac_minh");
     case "GOOGLE_CODE_MISSING":
     case "GOOGLE_CALLBACK_INVALID":
-      return t(
-        "Đăng nhập Google chưa hoàn tất. Vui lòng thử lại.",
-        "Google sign-in was not completed. Please try again.",
-      );
+      return t("dang_nhap_google_chua_hoan_tat_vui_long_thu_lai");
     default:
-      return t(
-        "Đăng nhập Google chưa hoàn tất hoặc đã hết hạn. Vui lòng thử lại.",
-        "Google sign-in was not completed or has expired. Please try again.",
-      );
+      return t("dang_nhap_google_chua_hoan_tat_hoac_da_het_han_v");
   }
 }
 
@@ -64,12 +55,12 @@ function LoginContent() {
     try {
       const response = await googleStart();
       if (!response.authorization_url) {
-        setError(t("Đăng nhập Google chưa được cấu hình.", "Google sign-in is not configured."));
+        setError(t("dang_nhap_google_chua_duoc_cau_hinh"));
         return;
       }
       const url = new URL(response.authorization_url);
       if (url.origin !== "https://accounts.google.com") {
-        setError(t("Địa chỉ đăng nhập không hợp lệ.", "Invalid sign-in address."));
+        setError(t("dia_chi_dang_nhap_khong_hop_le"));
         return;
       }
       window.location.href = url.href;
@@ -105,12 +96,9 @@ function LoginContent() {
           </span>
           <LocaleToggle className="tracking-normal" />
         </div>
-        <h1 className="my-3.5 text-[26px] font-semibold">{t("Đăng nhập hệ thống", "Sign in")}</h1>
+        <h1 className="my-3.5 text-[26px] font-semibold">{t("dang_nhap_he_thong")}</h1>
         <p className="my-3 text-[13px] leading-7 text-[var(--muted)]">
-          {t(
-            "Một tài khoản để truy cập thị trường và phân tích Quant.",
-            "One account for market access and Quant analysis.",
-          )}
+          {t("mot_tai_khoan_de_truy_cap_thi_truong_va_phan_tic")}
         </p>
         {urlErrorText ? (
           <div role="alert" className="notice negative">
@@ -130,16 +118,16 @@ function LoginContent() {
           }}
         >
           <button type="submit" className="btn-primary min-h-[46px] w-full" disabled={busy}>
-            {busy ? t("Đang kết nối…", "Connecting…") : t("Tiếp tục với Google", "Continue with Google")}
+            {busy ? t("dang_ket_noi") : t("tiep_tuc_voi_google")}
           </button>
         </form>
         <details className="mt-4">
           <summary className="cursor-pointer text-sm text-[var(--muted)]">
-            {t("Dùng mã demo cho máy trải nghiệm", "Use a demo code for a showcase device")}
+            {t("dung_ma_demo_cho_may_trai_nghiem")}
           </summary>
           <form className="my-[22px] grid gap-[18px]" onSubmit={onDemoSubmit}>
             <label className="field">
-              <span>{t("Mã demo do quản trị cấp", "Demo code issued by an administrator")}</span>
+              <span>{t("ma_demo_do_quan_tri_cap")}</span>
               <input
                 autoComplete="off"
                 maxLength={128}
@@ -153,18 +141,15 @@ function LoginContent() {
               className="btn-secondary min-h-[46px] w-full"
               disabled={busy || code.trim().length === 0}
             >
-              {t("Vào tài khoản demo", "Enter demo account")}
+              {t("vao_tai_khoan_demo")}
             </button>
             <p className="text-sm text-[var(--muted)]">
-              {t(
-                "Tài khoản demo dùng chung cho khách tham quan, không giới hạn tính năng client và không tạo đơn thanh toán thật.",
-                "The demo account is shared by visitors, has every client feature and never creates real payment orders.",
-              )}
+              {t("tai_khoan_demo_dung_chung_cho_khach_tham_quan_kh")}
             </p>
           </form>
         </details>
         <Link href="/" className="text-xs text-[var(--muted)] hover:underline">
-          ← {t("Về trang chủ", "Back to home")}
+          ← {t("ve_trang_chu")}
         </Link>
       </section>
     </div>
@@ -175,7 +160,7 @@ function LoadingFallback() {
   const t = useT();
   return (
     <div className="terminal flex min-h-screen items-center justify-center" data-theme="dark">
-      <p role="status">{t("Đang tải…", "Loading…")}</p>
+      <p role="status">{t("dang_tai_2")}</p>
     </div>
   );
 }

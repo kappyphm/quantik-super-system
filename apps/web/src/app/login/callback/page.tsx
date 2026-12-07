@@ -35,7 +35,7 @@ export default function LoginCallbackPage() {
           </span>
         </div>
         <p role="status" className="leading-7">
-          {t("Đang hoàn tất đăng nhập…", "Finishing sign-in…")}
+          {t("dang_hoan_tat_dang_nhap")}
         </p>
       </section>
     </div>

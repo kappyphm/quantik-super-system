@@ -60,9 +60,9 @@ export default function OrderDetail({ id }: { id: string }) {
         return;
       }
       if (response.status === "payos_not_configured") {
-        setNotice(t("PayOS chưa được cấu hình trên hệ thống.", "PayOS is not configured on the system."));
+        setNotice(t("payos_chua_duoc_cau_hinh_tren_he_thong"));
       } else {
-        setNotice(`${t("Trạng thái thanh toán", "Payment status")}: ${response.status}`);
+        setNotice(`${t("trang_thai_thanh_toan")}: ${response.status}`);
       }
     } catch (err) {
       if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
@@ -80,7 +80,7 @@ export default function OrderDetail({ id }: { id: string }) {
       const response = await cancelOrder(order.id);
       setOrder(response);
       setConfirmCancel(false);
-      setNotice(t("Đơn hàng đã được huỷ.", "The order has been cancelled."));
+      setNotice(t("don_hang_da_duoc_huy"));
     } catch (err) {
       if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
     } finally {
@@ -90,14 +90,14 @@ export default function OrderDetail({ id }: { id: string }) {
 
   if (!ready) {
     return (
-      <AppShell title={t("Chi tiết đơn hàng", "Order details")}>
+      <AppShell title={t("chi_tiet_don_hang")}>
         <LoginRequired />
       </AppShell>
     );
   }
 
   return (
-    <AppShell title={t("Chi tiết đơn hàng", "Order details")}>
+    <AppShell title={t("chi_tiet_don_hang")}>
       <div className="flex flex-col gap-6">
         {error ? <ErrorNotice message={error} /> : null}
         {notice ? (
@@ -105,38 +105,38 @@ export default function OrderDetail({ id }: { id: string }) {
             {notice}
           </p>
         ) : null}
-        {order === null && !error ? <p>{t("Đang tải...", "Loading...")}</p> : null}
+        {order === null && !error ? <p>{t("dang_tai")}</p> : null}
 
         {order ? (
           <>
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Mã tham chiếu:", "Reference:")}</dt>
+                <dt className="font-medium">{t("ma_tham_chieu_2")}</dt>
                 <dd>{order.reference_code}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Gói:", "Plan:")}</dt>
+                <dt className="font-medium">{t("goi_2")}</dt>
                 <dd>{order.plan_code}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Số tiền:", "Amount:")}</dt>
+                <dt className="font-medium">{t("so_tien_2")}</dt>
                 <dd>{formatVnd(order.amount_vnd)}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Trạng thái:", "Status:")}</dt>
+                <dt className="font-medium">{t("trang_thai_2")}</dt>
                 <dd>{orderStatusLabel(order.status)}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Ngày tạo:", "Created:")}</dt>
+                <dt className="font-medium">{t("ngay_tao_2")}</dt>
                 <dd>{formatDateTime(order.created_at)}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="font-medium">{t("Ngày thanh toán:", "Paid:")}</dt>
+                <dt className="font-medium">{t("ngay_thanh_toan_2")}</dt>
                 <dd>{formatDateTime(order.paid_at)}</dd>
               </div>
               {order.payos_order_code !== null ? (
                 <div className="flex gap-2">
-                  <dt className="font-medium">{t("Mã PayOS:", "PayOS code:")}</dt>
+                  <dt className="font-medium">{t("ma_payos_2")}</dt>
                   <dd>{order.payos_order_code}</dd>
                 </div>
               ) : null}
@@ -151,7 +151,7 @@ export default function OrderDetail({ id }: { id: string }) {
                     disabled={paying || cancelling}
                     className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
                   >
-                    {paying ? t("Đang tạo liên kết...", "Creating link...") : t("Thanh toán qua PayOS", "Pay with PayOS")}
+                    {paying ? t("dang_tao_lien_ket") : t("thanh_toan_qua_payos")}
                   </button>
                   {!confirmCancel ? (
                     <button
@@ -160,20 +160,20 @@ export default function OrderDetail({ id }: { id: string }) {
                       disabled={paying || cancelling}
                       className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-zinc-700"
                     >
-                      {t("Huỷ đơn hàng", "Cancel order")}
+                      {t("huy_don_hang")}
                     </button>
                   ) : null}
                 </div>
                 {confirmCancel ? (
                   <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <span>{t("Huỷ đơn hàng này?", "Cancel this order?")}</span>
+                    <span>{t("huy_don_hang_nay")}</span>
                     <button
                       type="button"
                       onClick={onCancel}
                       disabled={cancelling}
                       className="rounded bg-red-700 px-4 py-2 font-medium text-white disabled:opacity-50"
                     >
-                      {cancelling ? t("Đang huỷ...", "Cancelling...") : t("Xác nhận huỷ", "Confirm cancel")}
+                      {cancelling ? t("dang_huy") : t("xac_nhan_huy")}
                     </button>
                     <button
                       type="button"
@@ -181,7 +181,7 @@ export default function OrderDetail({ id }: { id: string }) {
                       disabled={cancelling}
                       className="rounded border border-zinc-300 px-4 py-2 font-medium disabled:opacity-50 dark:border-zinc-700"
                     >
-                      {t("Giữ lại", "Keep")}
+                      {t("giu_lai")}
                     </button>
                   </div>
                 ) : null}
@@ -190,7 +190,7 @@ export default function OrderDetail({ id }: { id: string }) {
 
             <div>
               <Link href="/account/orders" className="text-sm hover:underline">
-                {t("Quay lại danh sách đơn hàng", "Back to orders")}
+                {t("quay_lai_danh_sach_don_hang")}
               </Link>
             </div>
           </>
