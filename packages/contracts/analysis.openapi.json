@@ -654,6 +654,240 @@
           }
         }
       }
+    },
+    "/api/v1/warrants": {
+      "get": {
+        "summary": "Danh sách chứng quyền đang lưu hành",
+        "description": "Điều khoản các chứng quyền chưa qua ngày đáo hạn, nạp từ nguồn cho riêng request này. Cần access token của tài khoản gói Pro; không trừ quota.",
+        "parameters": [
+          {
+            "name": "underlying",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{3}$"
+            },
+            "description": "Mã cổ phiếu cơ sở, không phân biệt hoa thường"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_UNDERLYING",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE, SSI_CREDENTIAL_MISSING, PROVIDER_AUTH_FAILED, PROVIDER_ERROR, UNEXPECTED_PRICE_UNIT, VNSTOCK_NOT_INSTALLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/warrants/{symbol}": {
+      "get": {
+        "summary": "Định giá một chứng quyền có bảo đảm",
+        "description": "Nạp điều khoản, giá chứng quyền và giá cổ phiếu cơ sở từ nguồn cho riêng request này, không lưu giá. Cần access token của tài khoản gói Pro (kiểm tra qua identity trước khi trừ quota); trừ 1 quota analysis qua identity, hoàn lại khi không nạp được dữ liệu.",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[Cc][A-Za-z0-9]{7}$"
+            },
+            "description": "Mã chứng quyền, không phân biệt hoa thường"
+          },
+          {
+            "name": "rate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -0.05,
+              "maximum": 0.5,
+              "default": 0.04
+            },
+            "description": "Lãi suất phi rủi ro liên tục"
+          },
+          {
+            "name": "vol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5.0
+            },
+            "description": "Biến động cho giá lý thuyết, mặc định biến động lịch sử 60 phiên"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan) hoặc QUOTA_EXCEEDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNKNOWN_WARRANT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Tham số rate hoặc vol ngoài khoảng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE, SSI_CREDENTIAL_MISSING, DNSE_CREDENTIAL_MISSING, CW_TERMS_MISSING, PROVIDER_AUTH_FAILED, PROVIDER_ERROR, NO_DATA, UNEXPECTED_PRICE_UNIT, VNSTOCK_NOT_INSTALLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1051,6 +1285,480 @@
               "null"
             ],
             "description": "giá đóng cửa chỉ số cùng phiên, null nếu nguồn không có"
+          }
+        }
+      },
+      "WarrantTerms": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "underlying",
+          "strike",
+          "ratio",
+          "last_trading_date",
+          "maturity_date"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "description": "Mã chứng quyền, ví dụ CFPT2601"
+          },
+          "underlying": {
+            "type": "string",
+            "description": "Mã cổ phiếu cơ sở"
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tổ chức phát hành, null khi nguồn không có"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exchange": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "strike": {
+            "type": "number",
+            "description": "Giá thực hiện hiện hành, VND/cổ phiếu"
+          },
+          "ratio": {
+            "type": "number",
+            "description": "Tỷ lệ chuyển đổi hiện hành: số chứng quyền đổi 1 cổ phiếu"
+          },
+          "listing_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "last_trading_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_trading_date_inferred": {
+            "type": "boolean",
+            "description": "true khi nguồn không có ngày giao dịch cuối và ngày này được suy ra bằng ngày đáo hạn lùi 2 ngày giao dịch"
+          },
+          "maturity_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "days_to_maturity": {
+            "type": "integer",
+            "description": "Số ngày lịch tới ngày đáo hạn"
+          }
+        }
+      },
+      "WarrantSettlement": {
+        "type": "object",
+        "required": [
+          "window",
+          "known_closes",
+          "effective_strike"
+        ],
+        "properties": {
+          "window": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "maxItems": 5,
+            "description": "5 ngày giao dịch liền trước ngày đáo hạn, không gồm ngày đáo hạn"
+          },
+          "known_closes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Giá đóng cửa cơ sở đã có trong cửa sổ, VND"
+          },
+          "effective_strike": {
+            "type": "number",
+            "description": "K − tổng giá đã biết / 5"
+          },
+          "settlement_price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Bình quân 5 giá đóng cửa, null khi chưa đủ"
+          },
+          "cash_per_warrant": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tiền thanh toán mỗi chứng quyền, VND"
+          }
+        }
+      },
+      "WarrantReference": {
+        "type": "object",
+        "required": [
+          "vol",
+          "vol_source",
+          "price",
+          "bs_price"
+        ],
+        "properties": {
+          "vol": {
+            "type": "number"
+          },
+          "vol_source": {
+            "type": "string",
+            "enum": [
+              "input",
+              "hv60"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "description": "Giá lý thuyết theo bình quân 5 phiên (moment matching), VND/chứng quyền"
+          },
+          "bs_price": {
+            "type": "number",
+            "description": "Black-Scholes tới ngày đáo hạn chia tỷ lệ chuyển đổi"
+          },
+          "monte_carlo_price": {
+            "type": "number"
+          },
+          "monte_carlo_stderr": {
+            "type": "number"
+          },
+          "mispricing": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Giá thị trường / giá lý thuyết − 1"
+          }
+        }
+      },
+      "WarrantImpliedVol": {
+        "type": "object",
+        "required": [
+          "vol",
+          "code"
+        ],
+        "properties": {
+          "vol": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "newton",
+              "bisection",
+              null
+            ]
+          },
+          "iterations": {
+            "type": "integer"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "IV_NO_PRICE",
+              "IV_NO_TIME_VALUE",
+              "IV_BELOW_INTRINSIC",
+              "IV_ABOVE_UPPER",
+              null
+            ]
+          }
+        }
+      },
+      "WarrantGreeks": {
+        "type": "object",
+        "required": [
+          "delta",
+          "gamma",
+          "vega",
+          "theta",
+          "rho",
+          "vol",
+          "vol_source"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "description": "VND chứng quyền trên 1 VND cơ sở"
+          },
+          "gamma": {
+            "type": "number",
+            "description": "Thay đổi delta trên 1 VND cơ sở"
+          },
+          "vega": {
+            "type": "number",
+            "description": "VND trên 1 điểm % biến động"
+          },
+          "theta": {
+            "type": "number",
+            "description": "VND mỗi ngày lịch"
+          },
+          "rho": {
+            "type": "number",
+            "description": "VND trên 1 điểm % lãi suất"
+          },
+          "vol": {
+            "type": "number"
+          },
+          "vol_source": {
+            "type": "string",
+            "enum": [
+              "implied",
+              "input",
+              "hv60"
+            ]
+          }
+        }
+      },
+      "WarrantMarket": {
+        "type": "object",
+        "required": [
+          "intrinsic",
+          "time_value",
+          "moneyness",
+          "break_even",
+          "premium",
+          "gearing"
+        ],
+        "properties": {
+          "intrinsic": {
+            "type": "number"
+          },
+          "time_value": {
+            "type": "number"
+          },
+          "moneyness": {
+            "type": "number",
+            "description": "S/K"
+          },
+          "break_even": {
+            "type": "number",
+            "description": "K + giá × tỷ lệ chuyển đổi, VND/cổ phiếu"
+          },
+          "premium": {
+            "type": "number",
+            "description": "Hoà vốn / S − 1"
+          },
+          "gearing": {
+            "type": "number",
+            "description": "S / (giá × tỷ lệ chuyển đổi)"
+          },
+          "effective_gearing": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "gearing × delta theo cổ phiếu"
+          }
+        }
+      },
+      "WarrantBar": {
+        "type": "object",
+        "required": [
+          "session",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "properties": {
+          "session": {
+            "type": "string",
+            "format": "date"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "underlying_close": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Giá đóng cửa cơ sở cùng phiên (chỉ có ở nến chứng quyền)"
+          }
+        }
+      },
+      "WarrantSummary": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "terms",
+          "asof",
+          "underlying_close",
+          "settlement",
+          "implied_vol",
+          "bars",
+          "underlying_bars"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/WarrantTerms"
+          },
+          "asof": {
+            "type": "string",
+            "format": "date",
+            "description": "Phiên gần nhất của cổ phiếu cơ sở"
+          },
+          "sessions_to_last_trading": {
+            "type": "integer"
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "underlying_close": {
+            "type": "number"
+          },
+          "last_price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Giá đóng cửa gần nhất của chứng quyền, VND"
+          },
+          "last_price_session": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "last_volume": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rate": {
+            "type": "number",
+            "description": "Lãi suất phi rủi ro liên tục"
+          },
+          "historical_vol_60": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unadjusted_returns": {
+            "type": "integer",
+            "description": "Số lợi suất vượt biên độ bị loại khỏi biến động lịch sử"
+          },
+          "settlement": {
+            "$ref": "#/components/schemas/WarrantSettlement"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WarrantReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "implied_vol": {
+            "$ref": "#/components/schemas/WarrantImpliedVol"
+          },
+          "implied_vol_bs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "greeks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WarrantGreeks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "market": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WarrantMarket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bars": {
+            "type": "array",
+            "maxItems": 120,
+            "items": {
+              "$ref": "#/components/schemas/WarrantBar"
+            },
+            "description": "Tối đa 120 phiên gần nhất của chứng quyền. Trả cho request này, không lưu."
+          },
+          "underlying_bars": {
+            "type": "array",
+            "maxItems": 120,
+            "items": {
+              "$ref": "#/components/schemas/WarrantBar"
+            },
+            "description": "Tối đa 120 phiên gần nhất của cổ phiếu cơ sở. Trả cho request này, không lưu."
+          }
+        }
+      },
+      "WarrantList": {
+        "type": "object",
+        "required": [
+          "underlying",
+          "warrants"
+        ],
+        "properties": {
+          "underlying": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warrants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantTerms"
+            },
+            "description": "Chứng quyền chưa qua ngày đáo hạn, theo ngày đáo hạn rồi mã"
           }
         }
       }

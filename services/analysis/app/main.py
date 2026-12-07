@@ -38,6 +38,8 @@ from app.security import verify_access_token
 from app.futures.api import build_router as build_futures_router
 from app.futures.access import PlanReader
 from app.futures.run import summarize as futures_summary
+from app.warrants.api import build_router as build_warrants_router
+from app.warrants.run import list_warrants, summarize as warrant_summary
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}$")
 
@@ -96,6 +98,9 @@ def create_app(
     fetch_listing_fn=None,
     futures_summary_fn=None,
     futures_plan_fn=None,
+    warrant_summary_fn=None,
+    warrant_list_fn=None,
+    warrants_plan_fn=None,
 ) -> FastAPI:
     settings = settings or Settings()
     settings.enforce_runtime_config()
@@ -470,6 +475,9 @@ def create_app(
 
     app.include_router(build_futures_router(
         require_account_id, identity, futures_summary_fn or futures_summary, futures_plan_fn or PlanReader(settings)))
+    app.include_router(build_warrants_router(
+        require_account_id, identity, warrant_summary_fn or warrant_summary, warrant_list_fn or list_warrants,
+        warrants_plan_fn or PlanReader(settings)))
 
     return app
 
