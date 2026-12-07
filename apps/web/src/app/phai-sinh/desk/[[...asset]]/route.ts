@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { NextRequest } from "next/server";
@@ -50,7 +51,23 @@ function page(status: number, title: string, body: string, link?: { href: string
   );
 }
 
+// One desk load requests ~25 files; the plan answer is reused for a minute per
+// token (keyed by hash, never the token itself) instead of asking identity each time.
+const PLAN_TTL_MS = 60_000;
+const planCache = new Map<string, { plan: string | null | "unauthorized"; until: number }>();
+
 async function planOf(token: string): Promise<string | null | "unauthorized"> {
+  const key = createHash("sha256").update(token).digest("hex");
+  const now = Date.now();
+  const hit = planCache.get(key);
+  if (hit && hit.until > now) return hit.plan;
+  const plan = await fetchPlan(token);
+  for (const [k, v] of planCache) if (v.until <= now) planCache.delete(k);
+  planCache.set(key, { plan, until: now + PLAN_TTL_MS });
+  return plan;
+}
+
+async function fetchPlan(token: string): Promise<string | null | "unauthorized"> {
   const response = await fetch(`${IDENTITY_URL}/api/v1/me`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",

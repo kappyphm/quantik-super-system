@@ -16,7 +16,7 @@ Phạm vi theo [ADR 0013](../decisions/0013-index-futures-analytics.md). Mã ngu
 | Thanh toán | Tiền mặt, ngày làm việc liền sau ngày giao dịch cuối | Như VN30 |
 | Giá thanh toán cuối | Trung bình chỉ số 30 phút cuối ngày giao dịch cuối, loại 3 giá trị cao nhất và 3 thấp nhất của phiên liên tục | Như VN30 |
 
-`ExpiryCalendar` tính ngày giao dịch cuối và bốn kỳ hạn F1M, F2M, F1Q, F2Q đang niêm yết tại một ngày. Ngày nghỉ cố định (1/1, 30/4, 1/5, 2/9) và cuối tuần có sẵn; nghỉ Tết, Giỗ Tổ và ngày nghỉ bù do sở công bố được truyền vào. Hôm đáo hạn, hợp đồng đáo hạn vẫn là F1M; từ hôm sau F1M chuyển sang tháng kế.
+`ExpiryCalendar` tính ngày giao dịch cuối và bốn kỳ hạn F1M, F2M, F1Q, F2Q đang niêm yết tại một ngày. Ngày nghỉ cố định (1/1, 30/4, 1/5, 2/9) và cuối tuần có sẵn; nghỉ Tết, Giỗ Tổ và ngày nghỉ bù do sở công bố đọc từ `QUANTIK_MARKET_HOLIDAYS` (cùng biến với Screening, cập nhật hằng năm theo thông báo HOSE/HNX; giá trị sai định dạng bị bỏ qua và ghi log). Thiếu một ngày nghỉ thì ngày đáo hạn có thể sai: thứ Năm thứ ba 18/04/2024 trùng Giỗ Tổ nên ngày giao dịch cuối là 17/04/2024. Hôm đáo hạn, hợp đồng đáo hạn vẫn là F1M; từ hôm sau F1M chuyển sang tháng kế.
 
 Ví dụ ngày 07/12/2026: F1M 17/12/2026, F2M 21/01/2027, F1Q 18/03/2027, F2Q 17/06/2027.
 
@@ -40,7 +40,7 @@ Ba phiếu, mỗi phiếu +1 hoặc −1, tính trên chuỗi điều chỉnh t�
 | Phiếu | Quy tắc mặc định |
 | --- | --- |
 | EMA | EMA 20 trên EMA 50 |
-| Breakout | Đóng cửa vượt cao nhất 20 phiên trước thì +1, thủng thấp nhất 20 phiên thì −1, giữ trạng thái đến khi có breakout ngược |
+| Breakout | Đóng cửa vượt cao nhất 20 phiên trước thì +1, thủng thấp nhất 20 phiên thì −1, giữ trạng thái đến khi có breakout ngược; trong thị trường đi ngang phiếu này có thể giữ hướng cũ nhiều tháng |
 | Động lượng | Đóng cửa so với 10 phiên trước |
 
 Trung bình ba phiếu đạt ±2/3 trở lên thì có hướng, dưới mức đó đứng ngoài (`NO_AGREEMENT`). Biến động thực hiện 20 phiên năm hoá vượt 45% thì đứng ngoài (`VOLATILITY_TOO_HIGH`). Tín hiệu đầu tiên có sau 50 phiên. Mọi quy tắc so giá trong cùng chuỗi nên tín hiệu tại một ngày không đổi khi có thêm nến sau ngày đó.
@@ -49,7 +49,7 @@ Trung bình ba phiếu đạt ±2/3 trở lên thì có hướng, dưới mức 
 
 | Tham số | Mặc định | Ghi chú |
 | --- | --- | --- |
-| Tỷ lệ ký quỹ ban đầu | 17% giá trị danh nghĩa | VSDC điều chỉnh định kỳ |
+| Tỷ lệ ký quỹ ban đầu | 17% giá trị danh nghĩa | Mức VSDC, điều chỉnh định kỳ. Công ty chứng khoán thường thu cao hơn (khoảng 20–21,25%), nên khối lượng gợi ý theo 17% thấp hơn số tiền mặt người dùng thực cần |
 | Phí HNX | 2.700 VND/hợp đồng/chiều | |
 | Phí quản lý vị thế VSDC | 2.550 VND/hợp đồng/đêm | |
 | Phí môi giới | 0 | Theo công ty chứng khoán |
@@ -82,7 +82,7 @@ Dữ liệu đầu vào là chuỗi nến ngày của hợp đồng gần nhất
 
 ## API
 
-`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Chỉ tài khoản gói Pro được dùng: route đọc gói hiệu lực từ `GET /api/v1/me` của identity bằng chính token người gọi, gói khác nhận 403 `PLAN_REQUIRED` và không bị trừ quota (`access.py`). Sau đó trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại nếu nạp thất bại. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn, kèm `bars`: tối đa 250 phiên gần nhất (OHLCV hợp đồng tháng gần nhất và giá đóng cửa chỉ số) chỉ trả cho request đó, không lưu.
+`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Chỉ tài khoản gói Pro được dùng: route đọc gói hiệu lực từ `GET /api/v1/me` của identity bằng chính token người gọi, gói khác nhận 403 `PLAN_REQUIRED` và không bị trừ quota (`access.py`). Sau đó trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại khi không tạo được kết quả vì bất kỳ lỗi nào (lỗi nguồn trả mã của nguồn, lỗi khác trả 503 `FUTURES_UNAVAILABLE`). Ngày cuối là ngày hiện tại theo giờ Asia/Ho_Chi_Minh. Kết quả giữ trong bộ nhớ tiến trình `QUANTIK_FUTURES_CACHE_TTL_SECONDS` (mặc định 20 phút) theo underlying, khoảng ngày và vốn; request trùng trong lúc đang tính chờ kết quả của request đầu, cache hit vẫn trừ quota như phân tích. Mọi lượt gọi vnstock đi qua bộ giới hạn tốc độ provider dùng chung của Analysis. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn, kèm `bars`: tối đa 250 phiên gần nhất (OHLCV hợp đồng tháng gần nhất và giá đóng cửa chỉ số) chỉ trả cho request đó, không ghi xuống đĩa hay cơ sở dữ liệu. API chỉ trả hợp đồng tháng gần nhất (F1M): `term_structure` và `implied_carry` chưa được gọi trên đường live, nên chế độ xem đường cong kỳ hạn của desk chưa có dữ liệu thật.
 
 ## Nguồn
 

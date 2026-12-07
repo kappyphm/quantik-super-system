@@ -638,7 +638,7 @@
             }
           },
           "503": {
-            "description": "IDENTITY_UNAVAILABLE, DNSE_CREDENTIAL_MISSING, PROVIDER_AUTH_FAILED, PROVIDER_ERROR, NO_DATA, UNEXPECTED_PRICE_UNIT",
+            "description": "IDENTITY_UNAVAILABLE, DNSE_CREDENTIAL_MISSING, PROVIDER_AUTH_FAILED, PROVIDER_ERROR, NO_DATA, UNEXPECTED_PRICE_UNIT, PROVIDER_COOLDOWN, FUTURES_UNAVAILABLE (quota refunded)",
             "content": {
               "application/json": {
                 "schema": {
