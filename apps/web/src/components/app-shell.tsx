@@ -35,11 +35,11 @@ import { LocaleToggle } from "@/components/locale-toggle";
 
 function navItems(t: Translate) {
   return [
-    { href: "/screener", label: t("Quét toàn sàn", "Market screener"), icon: SlidersHorizontal },
-    { href: "/analysis", label: t("Phân tích Quant", "Quant analysis"), icon: Sparkles },
+    { href: "/screener", label: t("quet_toan_san"), icon: SlidersHorizontal },
+    { href: "/analysis", label: t("phan_tich_quant"), icon: Sparkles },
     { href: "/portfolio", label: "Portfolio Intelligence", icon: Sparkles },
-    { href: "/plans", label: t("Gói phân tích", "Plans"), icon: SlidersHorizontal },
-    { href: "/account", label: t("Tài khoản", "Account"), icon: LayoutDashboard },
+    { href: "/plans", label: t("goi_phan_tich_2"), icon: SlidersHorizontal },
+    { href: "/account", label: t("tai_khoan"), icon: LayoutDashboard },
   ];
 }
 
@@ -107,16 +107,13 @@ export function LoginRequired() {
   return (
     <section className="panel p-6">
       <h1 className="mb-3 text-[32px] leading-tight font-semibold tracking-[-1px]">
-        {t("Cần đăng nhập", "Sign in required")}
+        {t("can_dang_nhap")}
       </h1>
       <p className="mb-5 leading-7">
-        {t(
-          "Đăng nhập để quản lý tài khoản và mua gói phân tích.",
-          "Sign in to manage your account and buy an analysis plan.",
-        )}
+        {t("dang_nhap_de_quan_ly_tai_khoan_va_mua_goi_phan_t")}
       </p>
       <Link href="/login" className="btn-primary">
-        {t("Đăng nhập", "Sign in")}
+        {t("dang_nhap")}
       </Link>
     </section>
   );
@@ -174,16 +171,16 @@ export function Panel({
 
 function currentLabel(pathname: string, t: Translate): string {
   if (pathname.startsWith("/account") || pathname.startsWith("/orders")) {
-    return t("Tài khoản", "Account");
+    return t("tai_khoan");
   }
   return navItems(t).find((item) => item.href === pathname)?.label ?? "QuanTik";
 }
 
 function contextLabel(pathname: string, t: Translate): string {
-  if (pathname === "/portfolio") return t("Danh mục", "Portfolio");
-  if (pathname === "/screener") return t("Kết quả định kỳ", "Scheduled results");
-  if (pathname === "/analysis") return t("Yêu cầu phân tích", "Analysis requests");
-  return t("Tài khoản", "Account");
+  if (pathname === "/portfolio") return t("danh_muc");
+  if (pathname === "/screener") return t("ket_qua_dinh_ky");
+  if (pathname === "/analysis") return t("yeu_cau_phan_tich");
+  return t("tai_khoan");
 }
 
 export function AppShell({
@@ -270,7 +267,7 @@ export function AppShell({
       {mobile ? (
         <button
           type="button"
-          aria-label={t("Đóng menu", "Close menu")}
+          aria-label={t("dong_menu")}
           onClick={() => setMobile(false)}
           className="fixed inset-0 z-[39] border-0 bg-black/60 min-[701px]:hidden"
         />
@@ -283,14 +280,14 @@ export function AppShell({
       >
         <Link
           href="/"
-          aria-label={t("QuanTik — Trang chủ", "QuanTik — Home")}
+          aria-label={t("quantik_trang_chu")}
           className="flex items-center gap-[11px] px-3 text-[25px] font-semibold tracking-[-1px]"
         >
           <span>
             Quan<span className="text-[var(--accent)]">Tik</span>
           </span>
         </Link>
-        <nav aria-label={t("Điều hướng chính", "Main navigation")} className="mt-6 flex flex-col gap-1">
+        <nav aria-label={t("dieu_huong_chinh")} className="mt-6 flex flex-col gap-1">
           {navItems(t).map(({ href, label, icon: Icon }) => {
             const active =
               pathname === href ||
@@ -317,7 +314,7 @@ export function AppShell({
         </nav>
         <div className="mt-auto grid gap-6 px-3 pt-6 text-sm text-[var(--muted)]">
           <Link href="/" className="flex items-center gap-2.5">
-            {t("Trang chủ", "Home")} <ArrowUpRight size={17} />
+            {t("trang_chu")} <ArrowUpRight size={17} />
           </Link>
           <span>© 2026 QuanTik</span>
         </div>
@@ -327,7 +324,7 @@ export function AppShell({
           <div className="flex items-center gap-3 max-[900px]:hidden max-[700px]:flex">
             <button
               type="button"
-              aria-label={mobile ? t("Đóng menu", "Close menu") : t("Mở menu", "Open menu")}
+              aria-label={mobile ? t("dong_menu") : t("mo_menu")}
               aria-expanded={mobile}
               aria-controls="terminal-navigation"
               onClick={() => setMobile((value) => !value)}
@@ -347,14 +344,14 @@ export function AppShell({
           >
             <Search size={18} />
             <label className="sr-only" htmlFor="global-search">
-              {t("Tra cứu mã cổ phiếu", "Look up a ticker")}
+              {t("tra_cuu_ma_co_phieu")}
             </label>
             <input
               id="global-search"
               ref={searchRef}
               value={query}
               onChange={(event) => setQuery(event.target.value.toUpperCase())}
-              placeholder={t("Tìm mã cổ phiếu", "Search ticker")}
+              placeholder={t("tim_ma_co_phieu")}
               autoComplete="off"
               className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--text)] outline-none"
             />
@@ -370,22 +367,22 @@ export function AppShell({
             {loggedIn ? (
               <span className="flex items-center gap-3 text-sm">
                 <Link href="/account" className="max-w-40 truncate hover:underline">
-                  {me?.account.display_name || me?.account.email || t("Tài khoản", "Account")}
+                  {me?.account.display_name || me?.account.email || t("tai_khoan")}
                 </Link>
                 <button type="button" onClick={onLogout} className="hover:underline">
-                  {t("Đăng xuất", "Sign out")}
+                  {t("dang_xuat")}
                 </button>
               </span>
             ) : (
               <Link href="/login" className="text-sm text-[var(--accent)]">
-                {t("Đăng nhập", "Sign in")}
+                {t("dang_nhap")}
               </Link>
             )}
             <LocaleToggle />
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === "dark" ? t("Chuyển chế độ sáng", "Switch to light mode") : t("Chuyển chế độ tối", "Switch to dark mode")}
+              aria-label={theme === "dark" ? t("chuyen_che_do_sang") : t("chuyen_che_do_toi")}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
             >
               {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}

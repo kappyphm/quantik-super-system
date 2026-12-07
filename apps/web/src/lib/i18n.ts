@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
+import { DICTIONARY, type DictionaryKey } from "./dictionary";
+
+export type { DictionaryKey } from "./dictionary";
+
 export type Locale = "vi" | "en";
 
 const LOCALE_KEY = "quantik_locale";
@@ -33,11 +37,25 @@ export function useLocale(): Locale {
   return useSyncExternalStore(subscribeLocale, readLocale, readServerLocale);
 }
 
-export type Translate = (vi: string, en: string) => string;
+export type Translate = (
+  key: DictionaryKey,
+  vars?: Record<string, string | number>,
+) => string;
 
 export function useT(): Translate {
   const locale = useLocale();
-  return useCallback((vi: string, en: string) => (locale === "en" ? en : vi), [locale]);
+  return useCallback(
+    (key: DictionaryKey, vars?: Record<string, string | number>) => {
+      let text: string = DICTIONARY[key][locale];
+      if (vars) {
+        for (const [name, value] of Object.entries(vars)) {
+          text = text.replaceAll(`{${name}}`, String(value));
+        }
+      }
+      return text;
+    },
+    [locale],
+  );
 }
 
 export function useDocumentLang() {

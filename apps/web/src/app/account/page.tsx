@@ -21,8 +21,8 @@ export default function AccountPage() {
   const ready = useRequireAuth();
   const t = useT();
   const usageLabels: Record<string, string> = {
-    analysis: t("Phân tích", "Analyses"),
-    screening: t("Quét lọc", "Screener views"),
+    analysis: t("phan_tich"),
+    screening: t("quet_loc"),
   };
   const [me, setMe] = useState<MeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export default function AccountPage() {
 
   if (!ready) {
     return (
-      <AppShell title={t("Tài khoản", "Account")}>
+      <AppShell title={t("tai_khoan")}>
         <LoginRequired />
       </AppShell>
     );
@@ -54,67 +54,67 @@ export default function AccountPage() {
 
   return (
     <AppShell
-      title={t("Tài khoản", "Account")}
+      title={t("tai_khoan")}
       actions={
         <Link href="/plans" className="btn-primary">
-          {t("Xem các gói", "View plans")}
+          {t("xem_cac_goi")}
         </Link>
       }
     >
       <div className="flex flex-col gap-5">
         {error ? <ErrorNotice message={error} /> : null}
-        {me === null && !error ? <p role="status">{t("Đang tải…", "Loading…")}</p> : null}
+        {me === null && !error ? <p role="status">{t("dang_tai_2")}</p> : null}
 
         {me ? (
           <>
             <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
-              <Panel title={t("Thông tin tài khoản", "Account details")}>
+              <Panel title={t("thong_tin_tai_khoan")}>
                 <div className="p-6">
                   <h2 className="my-2.5 text-[19px] font-semibold">
-                    {me.account.display_name || t("Tài khoản của bạn", "Your account")}
+                    {me.account.display_name || t("tai_khoan_cua_ban")}
                   </h2>
                   <dl className="facts">
                     <div>
                       <dt>Email</dt>
-                      <dd>{me.account.email ?? t("Chưa có email được xác minh", "No verified email yet")}</dd>
+                      <dd>{me.account.email ?? t("chua_co_email_duoc_xac_minh")}</dd>
                     </div>
                     <div>
-                      <dt>{t("Tên hiển thị", "Display name")}</dt>
-                      <dd>{me.account.display_name ?? t("Chưa bổ sung", "Not set")}</dd>
+                      <dt>{t("ten_hien_thi")}</dt>
+                      <dd>{me.account.display_name ?? t("chua_bo_sung")}</dd>
                     </div>
                     <div>
-                      <dt>{t("Phương thức đăng nhập", "Sign-in method")}</dt>
-                      <dd>{me.account.is_demo ? t("Mã demo", "Demo code") : "Google"}</dd>
+                      <dt>{t("phuong_thuc_dang_nhap")}</dt>
+                      <dd>{me.account.is_demo ? t("ma_demo") : "Google"}</dd>
                     </div>
                   </dl>
                   <details>
-                    <summary className="cursor-pointer text-sm">{t("Mã tài khoản", "Account ID")}</summary>
+                    <summary className="cursor-pointer text-sm">{t("ma_tai_khoan")}</summary>
                     <code className="text-xs break-all">{me.account.id}</code>
                   </details>
                 </div>
               </Panel>
 
-              <Panel title={t("Quyền sử dụng", "Entitlements")}>
+              <Panel title={t("quyen_su_dung")}>
                 <div className="p-6">
                   <h2 className="my-2.5 text-[19px] font-semibold">{me.plan.name}</h2>
                   <dl className="facts">
                     <div>
-                      <dt>{t("Giá gói", "Plan price")}</dt>
+                      <dt>{t("gia_goi")}</dt>
                       <dd>
-                        {me.plan.price_vnd === 0 ? t("Miễn phí", "Free") : formatVnd(me.plan.price_vnd)}
+                        {me.plan.price_vnd === 0 ? t("mien_phi") : formatVnd(me.plan.price_vnd)}
                       </dd>
                     </div>
                     <div>
-                      <dt>{t("Gói có hiệu lực đến", "Plan valid until")}</dt>
+                      <dt>{t("goi_co_hieu_luc_den")}</dt>
                       <dd>
                         {me.subscription
                           ? formatDate(me.subscription.valid_until)
-                          : t("Không có gói trả phí đang hiệu lực", "No active paid plan")}
+                          : t("khong_co_goi_tra_phi_dang_hieu_luc")}
                       </dd>
                     </div>
                     {Object.entries(me.usage).map(([kind, usage]) => (
                       <div key={kind}>
-                        <dt>{t(`${usageLabels[kind] ?? kind} còn lại hôm nay`, `${usageLabels[kind] ?? kind} left today`)}</dt>
+                        <dt>{t("usage_remaining_today", { label: usageLabels[kind] ?? kind })}</dt>
                         <dd>
                           {usage.remaining}/{usage.limit}
                         </dd>
@@ -122,10 +122,7 @@ export default function AccountPage() {
                     ))}
                   </dl>
                   <p className="text-sm leading-7 text-[var(--muted)]">
-                    {t(
-                      "Mỗi yêu cầu được nhận thành công tính vào hạn mức ngày. Đặt lại lúc 00:00 giờ Việt Nam.",
-                      "Every accepted request counts toward the daily limit, which resets at 00:00 Vietnam time.",
-                    )}
+                    {t("moi_yeu_cau_duoc_nhan_thanh_cong_tinh_vao_han_mu")}
                   </p>
                 </div>
               </Panel>
@@ -133,10 +130,10 @@ export default function AccountPage() {
 
             <div className="flex flex-wrap items-center gap-3">
               <Link href="/account/orders" className="btn-secondary">
-                {t("Lịch sử đơn hàng", "Order history")}
+                {t("lich_su_don_hang")}
               </Link>
               <Link href="/account/payments" className="btn-secondary">
-                {t("Lịch sử giao dịch", "Payment history")}
+                {t("lich_su_giao_dich")}
               </Link>
             </div>
           </>
