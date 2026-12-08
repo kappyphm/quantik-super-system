@@ -42,20 +42,42 @@ const strategyLibrary = (() => {
     return 'Phiên '+today.session.split('-').reverse().join('/')+leg+': '+parts.join(' · ');
   }
 
+  function section(title, children) {
+    return [node('h4',{className:'library-section',text:title}),...children];
+  }
+
+  function mathml(html) {
+    const holder = document.createElement('div');
+    holder.className = 'library-formula';
+    holder.innerHTML = html; // MathML generated at build time from the research cards
+    return holder;
+  }
+
   function cardBody(card) {
     if (!card) return [];
-    const rows = [];
-    rows.push(node('p',{className:'strategy-body',text:card.short}));
-    if (card.formulaLatex) rows.push(node('p',{className:'strategy-body'},[node('code',{text:card.formulaLatex})]));
-    if (Array.isArray(card.variables) && card.variables.length)
-      rows.push(node('ul',{className:'library-list'},card.variables.map(v => node('li',{text:v.symbol+': '+v.vi}))));
-    for (const [label,key] of [['Ví dụ','example'],['Điều kiện','conditions'],['Cách dùng','usage'],['Giới hạn','limitations']])
-      if (card[key]) rows.push(node('p',{className:'strategy-body'},[node('strong',{text:label+'. '}),card[key]]));
-    if (Array.isArray(card.parameters) && card.parameters.length)
-      rows.push(node('p',{className:'strategy-body',text:'Tham số: '+card.parameters.map(p => p.name+' '+p.value).join(' · ')}));
-    if (Array.isArray(card.sources) && card.sources.length)
-      rows.push(node('p',{className:'strategy-body',text:'Nguồn: '+card.sources.join(' · ')}));
-    return rows;
+    const note = text => node('p',{className:'strategy-body library-note',text});
+    const variables = Array.isArray(card.variables) ? card.variables : [];
+    const params = Array.isArray(card.parameters) ? card.parameters.map(p => p.name+' '+p.value).join(' · ') : (card.parameters || '');
+    return [
+      ...section('01 · Lý thuyết',[node('p',{className:'strategy-body',text:card.short})]),
+      ...(card.formulaHtml ? section('02 · Công thức',[
+        mathml(card.formulaHtml),
+        ...(variables.length ? [node('ul',{className:'library-list'},variables.map(v => {
+          const item = node('li');
+          if (v.symbolHtml) { const sym = document.createElement('span'); sym.innerHTML = v.symbolHtml; item.append(sym,': '+v.vi); }
+          else item.textContent = v.symbol+': '+v.vi;
+          return item;
+        }))] : []),
+        ...(params ? [note('Tham số: '+params)] : [])
+      ]) : []),
+      ...(card.example ? section('03 · Ví dụ minh họa',[node('p',{className:'strategy-body',text:card.example})]) : []),
+      ...(card.conditions ? section('04 · Ngưỡng và điều kiện',[note(card.conditions)]) : []),
+      ...section('05 · Cách sử dụng',[
+        ...(card.usage ? [note(card.usage)] : []),
+        ...(card.limitations ? [note(card.limitations)] : [])
+      ]),
+      ...(Array.isArray(card.sources) && card.sources.length ? [note('Nguồn: '+card.sources.join(' · '))] : [])
+    ];
   }
 
   function evidenceRows(evidence) {
@@ -92,13 +114,37 @@ const strategyLibrary = (() => {
       node('div',{className:'library-card'},[node('h4',{text:card.vi+' · '+card.en}),...cardBody(card)]))]);
   }
 
+  let updatedAt = null;
+  let timer = null;
+
+  function inSession(now = new Date()) {
+    const ict = new Date(now.getTime() + 7*3600000);
+    const day = ict.getUTCDay(), minutes = ict.getUTCHours()*60 + ict.getUTCMinutes();
+    return day >= 1 && day <= 5 && minutes >= 8*60+59 && minutes <= 14*60+50;
+  }
+
+  async function refresh() {
+    if (document.hidden || !inSession() || typeof liveFutures==='undefined') return;
+    try {
+      render(await liveFutures.intraday('VN30'));
+    } catch (error) {
+      const status = document.getElementById('strategy-library-status');
+      if (status) status.textContent = 'Chưa làm mới được trạng thái ('+(liveFutures.messages[error.message] || error.message)+').';
+    }
+  }
+
   function render(intraday) {
+    updatedAt = new Date();
+    if (!timer) timer = setInterval(refresh, 60000);
     const host = document.getElementById('strategy-desk');
     if (!host) return;
+    const open = new Set([...document.querySelectorAll('#strategy-library details[open]')].map(d => d.dataset.key));
     document.getElementById('strategy-library')?.remove();
     const panel = node('section',{id:'strategy-library',className:'panel library','aria-label':'Thư viện chiến lược VN30F'});
     panel.append(node('h2',{text:'Thư viện chiến lược VN30F'}));
     panel.append(node('p',{className:'strategy-body',text:'Trạng thái để theo dõi và tự đặt lệnh tại công ty chứng khoán. Chưa chiến lược nào qua đủ năm cổng kiểm định; số liệu là kiểm định lịch sử trên VN30F1M, một hợp đồng, sau phí và trượt giá, chưa gồm thuế. Kết quả quá khứ không bảo đảm kết quả tương lai.'}));
+    panel.append(node('p',{id:'strategy-library-status',className:'strategy-body library-note',role:'status',
+      text:'Cập nhật '+updatedAt.toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' ICT · tự làm mới mỗi phút trong giờ giao dịch, không trừ hạn mức.'}));
     if (!intraday) panel.append(node('p',{className:'strategy-body',text:'Chưa có dữ liệu chiến lược trong phiên.'}));
     else if (intraday.error) panel.append(node('p',{className:'strategy-body',text:'Chưa tải được nến 5 phút ('+intraday.error+').'}));
     else panel.append(...intraday.strategies.map(strategyPanel));
@@ -108,6 +154,7 @@ const strategyLibrary = (() => {
       !(intraday?.strategies || []).some(s => s.card_id===card.id)));
     const concepts = group('Khái niệm kiểm định', all.filter(card => card.kind==='concept'));
     for (const block of [studied, rejected, concepts]) if (block) panel.append(block);
+    panel.querySelectorAll('details').forEach((d, i) => { d.dataset.key = d.dataset.key || String(i); if (open.has(d.dataset.key)) d.open = true; });
     host.prepend(panel);
   }
 

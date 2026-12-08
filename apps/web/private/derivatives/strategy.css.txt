@@ -31,3 +31,7 @@
 .library-card h4 { margin:4px 0; font-size:14px; }
 .library-list { margin:4px 0 8px 18px; }
 .library code { white-space:pre-wrap; word-break:break-word; }
+.library-section { margin:10px 0 4px; font-size:12px; letter-spacing:.04em; color:var(--terminal-cyan); }
+.library-note { opacity:.85; font-size:13px; }
+.library-formula { overflow-x:auto; padding:9px 2px; font-size:15px; }
+.library-formula math { font-size:1.05em; }

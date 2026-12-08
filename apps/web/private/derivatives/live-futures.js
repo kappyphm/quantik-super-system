@@ -32,16 +32,16 @@ const liveFutures = (() => {
     }
   }
 
-  async function load(underlying, retried) {
+  async function load(underlying, retried, suffix='') {
     const token = localStorage.getItem(TOKEN_KEY);
     let response;
     try {
-      response = await fetch('/api/analysis/api/v1/futures/'+underlying,{headers:token ? {Authorization:'Bearer '+token} : {}});
+      response = await fetch('/api/analysis/api/v1/futures/'+underlying+suffix,{headers:token ? {Authorization:'Bearer '+token} : {}});
     } catch {
       throw new Error('NETWORK_ERROR');
     }
     const body = await response.json().catch(() => ({}));
-    if (response.status===401 && !retried && await refresh()) return load(underlying,true);
+    if (response.status===401 && !retried && await refresh()) return load(underlying,true,suffix);
     if (!response.ok) throw new Error(body.code || body.detail?.code || 'HTTP_'+response.status);
     return body;
   }
@@ -101,7 +101,12 @@ const liveFutures = (() => {
     status.textContent = [...new Set(failures)].join(' ');
   }
 
-  return {start};
+  /** Refresh of the intraday strategy library; Pro only, no quota. */
+  function intraday(underlying) {
+    return load(underlying,false,'/intraday');
+  }
+
+  return {start, intraday, messages:MESSAGES};
 })();
 
 liveFutures.start();
