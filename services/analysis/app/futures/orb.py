@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import pairwise
 from math import sqrt
 from statistics import fmean, pstdev
 
@@ -37,12 +38,20 @@ SESSION_CLOSE = "session_close"
 @dataclass(frozen=True)
 class OrbParams:
     range_minutes: int = 15
+    range_start: str = "09:00"  # "13:00" gives the afternoon range
     last_entry: str = "14:15"
     flat_label: str = "14:25"
     fee_points_per_side: float = 0.057  # (3,000 + 2,700) VND / 100,000 VND per point
     slippage_ticks: int = 1
     tick: float = 0.1
     multiplier: int = 100_000  # VND per index point per contract
+    trail_atr_k: float | None = None  # ATR trailing stop instead of the opposite-side stop
+    atr_sessions: int = 14
+    size_by_range: bool = False  # contracts = min(median range width of prior sessions / today's width, cap)
+    size_window: int = 60
+    size_min_sessions: int = 20
+    size_cap: float = 2.0
+    min_session_bars: int = 40  # completed sessions with fewer bars (data gaps) are not traded
 
     @property
     def cost_per_side(self) -> float:
@@ -50,7 +59,8 @@ class OrbParams:
 
     @property
     def range_labels(self) -> tuple[str, ...]:
-        return tuple(_grid(self.flat_label)[: self.range_minutes // 5])
+        grid = [x for x in _grid(self.flat_label) if x >= self.range_start]
+        return tuple(grid[: self.range_minutes // 5])
 
 
 DEFAULT_PARAMS = OrbParams()
@@ -69,6 +79,7 @@ class OrbTrade:
     gross_points: float
     pnl_points: float
     pnl_vnd: int
+    size: float = 1.0  # contracts; pnl fields are per contract
 
 
 def _grid(flat_label: str) -> list[str]:
@@ -99,16 +110,23 @@ class _Run:
     exit: IntradayBar | None = None  # exit fill bar; None with exit_signal: pending
     exit_reason: str | None = None
     entry_closed: bool = False  # scan passed last_entry while flat
+    extreme: float | None = None  # best price since entry, for the trailing stop
+    trail: float | None = None  # trailing distance in points
 
 
-def _run(day: Sequence[IntradayBar], params: OrbParams, complete: bool) -> _Run | None:
-    """Simulate one session. ``complete``: the last bar is the session's final bar."""
+def _run(day: Sequence[IntradayBar], params: OrbParams, complete: bool,
+         trail: float | None = None) -> _Run | None:
+    """Simulate one session. ``complete``: the last bar is the session's final bar.
+
+    With ``trail`` (points) the stop is the best price since entry minus/plus
+    ``trail`` instead of the opposite side of the range; the entry bar counts.
+    """
     by_label = {b.label: b for b in day}
     rng = params.range_labels
     if any(lab not in by_label for lab in rng):
         return None
     head = [by_label[lab] for lab in rng]
-    run = _Run(high=max(b.high for b in head), low=min(b.low for b in head))
+    run = _Run(high=max(b.high for b in head), low=min(b.low for b in head), trail=trail)
     rest = [b for b in day if b.label > rng[-1]]
     for k, bar in enumerate(rest):
         nxt = rest[k + 1] if k + 1 < len(rest) else None
@@ -125,7 +143,15 @@ def _run(day: Sequence[IntradayBar], params: OrbParams, complete: bool) -> _Run 
             if run.side:
                 run.signal, run.entry = bar, nxt
         else:
-            stop = run.low if run.side == 1 else run.high
+            if run.trail is not None:
+                if run.side == 1:
+                    run.extreme = bar.high if run.extreme is None else max(run.extreme, bar.high)
+                    stop = run.extreme - run.trail
+                else:
+                    run.extreme = bar.low if run.extreme is None else min(run.extreme, bar.low)
+                    stop = run.extreme + run.trail
+            else:
+                stop = run.low if run.side == 1 else run.high
             if (run.side == 1 and bar.close < stop) or (run.side == -1 and bar.close > stop):
                 run.exit_signal, run.exit, run.exit_reason = bar, nxt, OPPOSITE_SIDE
                 break
@@ -134,7 +160,60 @@ def _run(day: Sequence[IntradayBar], params: OrbParams, complete: bool) -> _Run 
     return run
 
 
-def _trade(session: date, run: _Run, params: OrbParams) -> OrbTrade:
+def session_atr(sessions: dict[date, list[IntradayBar]], window: int) -> dict[date, float]:
+    """Mean 5-minute true range (within each session) over the ``window`` prior sessions."""
+    days = sorted(sessions)
+    sums, counts = [], []
+    for d in days:
+        bars = sessions[d]
+        trs = [bars[0].high - bars[0].low] + [
+            max(b.high, p.close) - min(b.low, p.close) for p, b in pairwise(bars)]
+        sums.append(sum(trs))
+        counts.append(len(trs))
+    out = {}
+    for i, d in enumerate(days):
+        if i >= window:
+            n = sum(counts[i - window:i])
+            if n:
+                out[d] = sum(sums[i - window:i]) / n
+    return out
+
+
+def _range_width(day: Sequence[IntradayBar], params: OrbParams) -> float | None:
+    """Width of the opening range from the range bars present; None when none is present."""
+    head = [b for b in day if b.label in params.range_labels]
+    if not head:
+        return None
+    return max(b.high for b in head) - min(b.low for b in head)
+
+
+def range_sizes(sessions: dict[date, list[IntradayBar]], params: OrbParams) -> dict[date, float]:
+    """Contracts per session = min(median range width over the prior ``size_window`` sessions / today's
+    width, cap). Sessions without any range bar count in the window but add no width; fewer than
+    ``size_min_sessions`` widths in the window gives 1."""
+    from statistics import median
+
+    out: dict[date, float] = {}
+    widths: list[float | None] = []
+    for d in sorted(sessions):
+        w = _range_width(sessions[d], params)
+        prior = [x for x in widths[-params.size_window:] if x is not None]
+        if w and len(prior) >= params.size_min_sessions:
+            out[d] = min(median(prior) / w, params.size_cap)
+        else:
+            out[d] = 1.0
+        widths.append(w)
+    return out
+
+
+def _trail_distance(atr5: float | None, params: OrbParams) -> float | None:
+    """Trailing distance: k x 5-minute ATR scaled to one hour (sqrt(12) bars)."""
+    if params.trail_atr_k is None or atr5 is None:
+        return None
+    return params.trail_atr_k * atr5 * sqrt(12)
+
+
+def _trade(session: date, run: _Run, params: OrbParams, size: float = 1.0) -> OrbTrade:
     assert run.signal and run.entry and run.exit and run.exit_reason
     exit_price = run.exit.open if run.exit_reason == OPPOSITE_SIDE else run.exit.close
     gross = run.side * (exit_price - run.entry.open)
@@ -151,16 +230,28 @@ def _trade(session: date, run: _Run, params: OrbParams) -> OrbTrade:
         gross_points=gross,
         pnl_points=pnl,
         pnl_vnd=round(pnl * params.multiplier),
+        size=size,
     )
 
 
 def orb_trades(bars: Iterable[IntradayBar], params: OrbParams = DEFAULT_PARAMS) -> list[OrbTrade]:
-    """Every ORB trade in ``bars``; each session is treated as complete."""
+    """Every ORB trade in ``bars``; each session is treated as complete.
+
+    With ``trail_atr_k`` the first ``atr_sessions`` sessions have no ATR and are skipped.
+    """
+    sessions = _by_session(bars, params)
+    atr = session_atr(sessions, params.atr_sessions) if params.trail_atr_k is not None else {}
+    sizes = range_sizes(sessions, params) if params.size_by_range else {}
     out = []
-    for session, day in _by_session(bars, params).items():
-        run = _run(day, params, complete=True)
+    for session, day in sessions.items():
+        if len(day) < params.min_session_bars:
+            continue
+        trail = _trail_distance(atr.get(session), params)
+        if params.trail_atr_k is not None and trail is None:
+            continue
+        run = _run(day, params, complete=True, trail=trail)
         if run and run.side:
-            out.append(_trade(session, run, params))
+            out.append(_trade(session, run, params, sizes.get(session, 1.0)))
     return out
 
 
@@ -179,16 +270,24 @@ def orb_today(bars: Iterable[IntradayBar], params: OrbParams = DEFAULT_PARAMS) -
         "session": None, "state": "forming_range", "range_high": None, "range_low": None,
         "signal_label": None, "entry_label": None, "entry_price": None, "stop_level": None,
         "exit_signal_label": None, "exit_label": None, "exit_price": None,
-        "exit_reason": None, "pnl_points": None,
+        "exit_reason": None, "pnl_points": None, "size": None,
     }
     if not sessions:
         return out
     session, day = max(sessions.items())
     out["session"] = session
+    if params.size_by_range:
+        out["size"] = range_sizes(sessions, params)[session]
     if day[-1].label <= rng[-1]:
         return out
     complete = day[-1].label == params.flat_label
-    run = _run(day, params, complete)
+    trail = None
+    if params.trail_atr_k is not None:
+        trail = _trail_distance(session_atr(sessions, params.atr_sessions).get(session), params)
+        if trail is None:
+            out["state"] = "no_trade"
+            return out
+    run = _run(day, params, complete, trail=trail)
     if run is None:
         out["state"] = "no_trade"
         return out
@@ -200,7 +299,8 @@ def orb_today(bars: Iterable[IntradayBar], params: OrbParams = DEFAULT_PARAMS) -
     assert run.signal
     out.update(
         signal_label=run.signal.label,
-        stop_level=run.low if run.side == 1 else run.high,
+        stop_level=(run.extreme - run.side * run.trail if run.trail is not None and run.extreme is not None
+                    else None if run.trail is not None else run.low if run.side == 1 else run.high),
         state="long" if run.side == 1 else "short",
     )
     if run.entry is None:
@@ -286,17 +386,17 @@ def edge_health(
 
 
 def _summary(trades: Sequence[OrbTrade]) -> dict:
-    pts = [t.pnl_points for t in trades]
+    pts = [t.pnl_points * t.size for t in trades]
     return {
         "trades": len(trades),
         "win_rate": sum(p > 0 for p in pts) / len(pts) if pts else None,
         "expectancy_points": fmean(pts) if pts else None,
-        "net_pnl_vnd": sum(t.pnl_vnd for t in trades),
+        "net_pnl_vnd": round(sum(t.pnl_vnd * t.size for t in trades)),
     }
 
 
 def orb_backtest_stats(trades: Sequence[OrbTrade]) -> dict:
-    """Summary of a trade list (one contract).
+    """Summary of a trade list, weighted by each trade's ``size`` (1 contract without sizing).
 
     ``max_drawdown_vnd`` is the deepest fall of cumulative ``pnl_vnd`` from its
     running peak (starting at 0), reported as a non-positive number.
@@ -308,10 +408,10 @@ def orb_backtest_stats(trades: Sequence[OrbTrade]) -> dict:
     trades = sorted(trades, key=lambda t: t.session)
     cum = peak = dd = 0
     for t in trades:
-        cum += t.pnl_vnd
+        cum += round(t.pnl_vnd * t.size)
         peak = max(peak, cum)
         dd = min(dd, cum - peak)
-    pts = [t.pnl_points for t in trades]
+    pts = [t.pnl_points * t.size for t in trades]
     sd = pstdev(pts) if len(pts) > 1 else 0.0
     years: dict[int, list[OrbTrade]] = {}
     for t in trades:

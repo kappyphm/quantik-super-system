@@ -9,6 +9,25 @@ import app.main as main_module
 from app.futures.access import NotAuthorized, PlanReader
 from app.futures import ExpiryCalendar, FuturesBar
 from app.futures.data import FuturesDataError, contract_label
+from app.futures.intraday import ICT, IntradayBar
+
+
+def fake_intraday(underlying, start, end, calendar):
+    """Twenty sessions that break out upward after the opening range and keep rising."""
+    from datetime import datetime
+    bars, day = [], end - timedelta(days=30)
+    labels = [(h, m) for h in (9, 10, 11) for m in range(0, 60, 5) if (h, m) <= (11, 25)]
+    labels += [(h, m) for h in (13, 14) for m in range(0, 60, 5) if (h, m) <= (14, 25)]
+    while day < end:
+        if calendar.is_trading_day(day):
+            price = 1_300.0
+            for i, (h, m) in enumerate(labels):
+                price += -0.5 if i < 3 and i % 2 else 1.0
+                start_at = datetime(day.year, day.month, day.day, h, m, tzinfo=ICT)
+                bars.append(IntradayBar(start_at, contract_label(underlying, day, calendar),
+                                        price - 0.5, price + 0.5, price - 1.0, price))
+        day += timedelta(days=1)
+    return bars
 
 
 def fake_bars(underlying, start, end, calendar):
@@ -39,6 +58,11 @@ class Plans:
             from app.identity_client import IdentityUnavailable
             raise IdentityUnavailable("down")
         return self.code
+
+
+@pytest.fixture(autouse=True)
+def intraday(monkeypatch):
+    monkeypatch.setattr(run_module, "fetch_front_month_intraday", fake_intraday)
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +100,31 @@ def test_summary_for_each_contract(live, underlying):
     assert "equity_curve" not in body["backtest"]
     assert len(live["identity"].consume_calls) == 1
     assert live["identity"].consume_calls[0]["kind"] == "analysis"
+
+
+def test_intraday_strategy_library_for_vn30_only(live):
+    c, h = live["client"], live["headers"]
+    intraday = c.get("/api/v1/futures/VN30", headers=h).json()["intraday"]
+    assert intraday["error"] is None
+    by_id = {s["id"]: s for s in intraday["strategies"]}
+    assert set(by_id) == {"orb15", "orb15_atr_trail", "orb15_atr_trail_sized", "orb15_afternoon_addon"}
+    assert by_id["orb15"]["status"] == "reference"
+    assert all(s["status"] == "experimental" for k, s in by_id.items() if k != "orb15")
+    orb = by_id["orb15"]
+    assert orb["health"]["status"] == "insufficient_data"
+    assert orb["backtest"]["trades"] > 0 and all(t["side"] == 1 for t in orb["trades"])
+    assert orb["today"]["leg"] == "morning"
+    assert c.get("/api/v1/futures/VN100", headers=h).json()["intraday"] is None
+
+
+def test_intraday_failure_keeps_the_daily_summary(live, monkeypatch):
+    def down(*args):
+        raise FuturesDataError("PROVIDER_ERROR", "down")
+
+    monkeypatch.setattr(run_module, "fetch_front_month_intraday", down)
+    resp = live["client"].get("/api/v1/futures/VN30", headers=live["headers"])
+    assert resp.status_code == 200
+    assert resp.json()["intraday"] == {"error": "PROVIDER_ERROR", "strategies": []}
 
 
 def test_requires_a_token(live):

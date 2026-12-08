@@ -14,16 +14,22 @@ import json
 import threading
 import time
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .backtest import run_backtest
 from .contracts import CONTRACTS, ExpiryCalendar, parse_holidays
-from .data import fetch_front_month, fetch_index_closes
+from .data import (
+    FuturesDataError,
+    fetch_front_month,
+    fetch_front_month_intraday,
+    fetch_index_closes,
+)
+from .orb import edge_health, orb_backtest_stats
 from .pricing import basis
 from .risk import CostModel, size_position
 from .signals import TrendParams, atr, realized_vol, trend_signals
-
+from .strategies import LIBRARY
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -69,6 +75,43 @@ class CachedSummary:
             return value
 
 
+ORB_UNDERLYINGS = frozenset({"VN30"})  # intraday strategies are researched on VN30F only (ADR 0018)
+ORB_HISTORY_DAYS = 400  # covers the 250-session edge-health window and the 60-session sizing window
+RECENT_TRADES = 10
+
+
+def strategy_summaries(underlying: str, end: date, calendar: ExpiryCalendar) -> dict | None:
+    """Today's state, edge health, backtest and recent trades of every library strategy.
+
+    None for underlyings without researched intraday strategies. A provider failure on
+    intraday bars is reported in ``error`` and does not fail the daily summary.
+    """
+    if underlying not in ORB_UNDERLYINGS:
+        return None
+    try:
+        bars = fetch_front_month_intraday(underlying, end - timedelta(days=ORB_HISTORY_DAYS), end, calendar)
+    except FuturesDataError as exc:
+        return {"error": exc.code, "strategies": []}
+    finished = [b for b in bars if b.session < end]
+    sessions = sorted({b.session for b in finished})
+    out = []
+    for spec in LIBRARY:
+        trades = spec.trades(finished)
+        health = edge_health(trades, sessions=sessions)
+        out.append({
+            "id": spec.id,
+            "name": spec.name,
+            "status": spec.status,
+            "card_id": spec.card_id,
+            "evidence": spec.evidence,
+            "today": spec.today(bars),
+            "health": asdict(health),
+            "backtest": orb_backtest_stats(trades),
+            "trades": [asdict(t) for t in trades[-RECENT_TRADES:]],
+        })
+    return {"error": None, "strategies": out}
+
+
 def summarize(underlying: str, start: date, end: date, *, holidays: frozenset[date] = frozenset(),
               capital_vnd: float = 1_000_000_000.0, rate: float = 0.04,
               costs: CostModel = CostModel(), params: TrendParams = TrendParams(),
@@ -101,6 +144,7 @@ def summarize(underlying: str, start: date, end: date, *, holidays: frozenset[da
                   "low": b.low, "close": b.close, "volume": b.volume, "spot": spot.get(b.session)}
                  for b in bars[-recent_sessions:]],
     }
+    out["intraday"] = strategy_summaries(underlying, end, calendar)
     if last.session in spot:
         out["basis"] = asdict(basis(last.close, spot[last.session], rate, days))
     return json.loads(json.dumps(out, default=str))
