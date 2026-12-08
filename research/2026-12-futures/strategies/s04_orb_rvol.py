@@ -31,7 +31,9 @@ def make(range_min=15, rvol_min=0.0, rvol_n=14, atr_k=None, target_r=None, last_
         d = data.daily
         tr = pd.concat([d.h - d.l, (d.h - d.c.shift()).abs(), (d.l - d.c.shift()).abs()], axis=1).max(axis=1)
         atr = tr.rolling(atr_n).mean()
-        atr_prev = atr.shift(1)  # ATR known before session D opens = ATR through D-1
+        sessions = pd.DatetimeIndex(pd.unique(dates))
+        # ATR known before session D opens = ATR through the previous session (works when D is partial)
+        atr_prev = atr.reindex(sessions).shift(1)
         pos = np.zeros(len(b))
         starts = np.r_[0, np.where(dates[1:] != dates[:-1])[0] + 1, len(b)]
         or_vol_hist = []

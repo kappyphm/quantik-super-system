@@ -7,3 +7,4 @@
 {"id": "S14", "time": "2026-12-08T00:23:15.068385", "name": "TSMOM sign(189d) x vol-target 20%, weekly rebalance at ATC", "oos6_sharpe": -1.2540839051210604}
 {"id": "S10", "time": "2026-12-08T00:23:23.203607", "name": "EWMAC multi-speed trend, vol-target, buffered (daily)", "oos6_sharpe": -1.3266733506932786}
 {"id": "S05", "time": "2026-12-08T00:23:36.129003", "name": "EOD market intraday momentum (Baltussen r_ROD -> ATC)", "oos6_sharpe": 0.13457292707950158}
+{"id": "S04", "time": "2026-12-08T00:23:49.289149", "name": "ORB 2023-24 (range/RVOL/ATR stop) final", "oos6_sharpe": 1.6902834399358533}

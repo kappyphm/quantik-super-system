@@ -62,11 +62,13 @@ def make(mode="sign", k_ret=0.0, thr=0.0, cap=1.0, min_hist=120):
     return positions
 
 
-CONFIG = dict(mode="sign", k_ret=0.0, thr=0.0)
+CONFIG = dict(mode="sign", k_ret=0.5, thr=0.5)
 positions = make(**CONFIG)
 
 if __name__ == "__main__":
     out = vnf.run("S12", "US overnight (VIX) lead -> VN30F1M next-session", positions,
                   meta={"family": "cross-market lead-lag", "year": 2013, "config": CONFIG,
-                        "ext_data": "CBOE VIX daily via github.com/datasets/finance-vix"})
+                        "ext_data": "CBOE VIX daily via github.com/datasets/finance-vix", "trials": 14},
+                  variants={"sign_k0_thr0.5": make("sign", 0.0, 0.5), "lin_k0.5_thr0.5": make("lin", 0.5, 0.5),
+                            "sign_k0.5_thr0": make("sign", 0.5, 0.0)})
     print(vnf.summary_line(out))
