@@ -517,6 +517,49 @@
         }
       }
     },
+    "/api/v1/futures/{underlying}/intraday": {
+      "get": {
+        "summary": "Làm mới thư viện chiến lược trong phiên VN30F",
+        "description": "Trạng thái hôm nay, sức khoẻ edge, backtest và số liệu kiểm định của các chiến lược trong phiên. Cần access token của tài khoản gói Pro; không trừ quota (ADR 0019). Kết quả dùng chung cho mọi người dùng và giữ trong bộ nhớ tối đa QUANTIK_FUTURES_INTRADAY_CACHE_TTL_SECONDS (mặc định 60 giây). Không lưu giá.",
+        "parameters": [
+          {
+            "name": "underlying",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["VN30"] },
+            "description": "Không phân biệt hoa thường. VN100 trả 404 NO_INTRADAY_STRATEGIES."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK. Lỗi nến 5 phút trả mã trong error, strategies rỗng.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FuturesIntraday" } } }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          },
+          "404": {
+            "description": "UNKNOWN_UNDERLYING hoặc NO_INTRADAY_STRATEGIES",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE hoặc FUTURES_UNAVAILABLE",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
     "/api/v1/futures/{underlying}": {
       "get": {
         "summary": "Tóm tắt hợp đồng tương lai VN30 hoặc VN100",
