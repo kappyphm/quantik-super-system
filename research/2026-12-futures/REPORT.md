@@ -122,7 +122,7 @@ Ghi chú:
   - Mức giá quá khứ chứa chênh lệch roll của các lần đổi hợp đồng về sau. Chênh lệch điểm không bị ảnh hưởng, nhưng đặc trưng dạng tỷ lệ trên mức giá chịu ảnh hưởng nhẹ.
   - Kiểm tra cắt dữ liệu không phát hiện được loại ảnh hưởng này.
 - **Dữ liệu:**
-  - Nến 5 phút cổ phiếu chỉ có từ 09/2026.
+  - Nến 5 phút cổ phiếu chỉ có từ 09/2026 và mới tải được 20/30 mã VN30 (chỉ dùng cho kiểm tra phụ của S16).
   - Nến 1 phút VN30F1M thiếu khoảng 03–10/2023.
   - VN30 theo ngày chỉ có từ 05/2020.
   - Proxy mạng chặn dữ liệu chỉ số nước ngoài (S12 phải dùng VIX thay S&P 500).
