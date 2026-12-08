@@ -166,6 +166,10 @@ def _fit(Xtr, ytr, cfg):
     return m
 
 
+def z_empty(n):
+    return np.full(n, np.nan)
+
+
 def predict_z(data: vnf.Data, cfg):
     b = data.bars
     X = features(data)
@@ -173,7 +177,10 @@ def predict_z(data: vnf.Data, cfg):
     dm = decision_mask(b)
     sessions = pd.DatetimeIndex(sorted(b.date.unique()))
     dates = b.date.values
-    qstarts = pd.date_range(FIRST_REFIT, sessions[-1] + pd.offsets.QuarterBegin(1), freq="QS")
+    qstarts = pd.date_range(FIRST_REFIT, sessions[-1], freq="QS")
+    if not len(qstarts):
+        return z_empty(len(b))
+    qstarts = qstarts.append(pd.DatetimeIndex([qstarts[-1] + pd.DateOffset(months=3)]))
     z = np.full(len(b), np.nan)
     Xv = X.values
     for qa, qb in zip(qstarts[:-1], qstarts[1:]):
