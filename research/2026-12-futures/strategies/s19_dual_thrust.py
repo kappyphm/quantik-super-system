@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np, pandas as pd
 import vnf
 
-N, K1, K2 = 4, 0.5, 0.5          # placeholder, final values set below after PRE grid
+N, K1, K2 = 1, 0.3, 0.4          # centre of the PRE plateau (229 configs tried, see results/S19_research.md)
 LAST_ENTRY = "14:15"
 
 
@@ -95,6 +95,14 @@ def r_breaker(f1=0.35, f2=0.07, f3=0.25):
 positions = dual_thrust()
 
 if __name__ == "__main__":
-    out = vnf.run("S19", f"Dual Thrust N={N} k1={K1} k2={K2}", positions,
-                  meta={"family": "intraday volatility breakout (Dual Thrust / R-Breaker / L. Williams)"})
+    variants = {
+        "LarryWilliams_N1_k0.3": dual_thrust(1, 0.3, 0.3, "lw"),
+        "RBreaker_classic": r_breaker(),
+        "DualThrust_textbook_N4_k0.5": dual_thrust(4, 0.5, 0.5),
+        "DualThrust_gridpeak_N3_k0.2": dual_thrust(3, 0.2, 0.2),
+    }
+    out = vnf.run("S19", f"Dual Thrust N={N} k1={K1} k2={K2}", positions, variants=variants,
+                  meta={"family": "intraday volatility breakout (Dual Thrust / R-Breaker / L. Williams)",
+                        "year": 1990, "params_from": "PRE grid 6x6x6 DT + 12 LW + 1 RB = 229 trials; plateau centre",
+                        "trial_count": 229})
     print(vnf.summary_line(out))

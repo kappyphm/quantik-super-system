@@ -16,3 +16,5 @@
 {"id": "S16", "time": "2026-12-08T00:25:45.630877", "name": "Lead-lag basis deviation F1M vs VN30 (5m)", "oos6_sharpe": 2.1229608890101566}
 {"id": "S01", "time": "2026-12-08T00:25:52.255779", "name": "Noise-area intraday momentum (Zarattini-Aziz-Barbon 2024)", "oos6_sharpe": -0.4001700872261782}
 {"id": "S11", "time": "2026-12-08T00:25:53.684462", "name": "Order-flow imbalance (BVC + 1m tick rule) intraday continuation", "oos6_sharpe": 1.030870980595267}
+{"id": "S19", "time": "2026-12-08T00:28:22.048738", "name": "Dual Thrust N=1 k1=0.3 k2=0.4", "oos6_sharpe": 2.289751445371374}
+{"id": "S18", "time": "2026-12-08T00:28:57.646710", "name": "Calendar: long Tue ATC -> Wed ATC (day-of-week)", "oos6_sharpe": 0.2327568035861364}
