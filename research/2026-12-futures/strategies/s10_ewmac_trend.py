@@ -17,7 +17,7 @@ import vnf
 
 CALIB_END = pd.Timestamp("2018-10-01")   # calibration window on VNINDEX ends before futures data start
 
-CFG = dict(speeds=(4, 8, 16, 32, 64), vol_span=25, tau=0.20, buf=0.10, cap=2.0, long_only=False,
+CFG = dict(speeds=(2, 4, 8, 16, 32, 64), vol_span=25, tau=0.20, buf=0.10, cap=2.0, long_only=False,
            res="D")
 
 
@@ -109,7 +109,12 @@ def make(speeds=CFG["speeds"], vol_span=CFG["vol_span"], tau=CFG["tau"], buf=CFG
 
 positions = make()
 
-VARIANTS = {}
+VARIANTS = {
+    "fast_2_4_8": make(speeds=(2, 4, 8)),
+    "slow_16_32_64": make(speeds=(16, 32, 64)),
+    "hourly_all_speeds": make(res="H"),
+    "long_only": make(long_only=True),
+}
 
 if __name__ == "__main__":
     out = vnf.run("S10", "EWMAC multi-speed trend, vol-target, buffered (daily)", positions,

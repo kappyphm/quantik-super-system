@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np, pandas as pd
 import vnf
 
-CFG = dict(lookbacks=(126,), tv=0.20, scaled=True, step=1, com=60, long_only=False)
+CFG = dict(lookbacks=(189,), tv=0.20, scaled=True, step=5, com=60, long_only=False)
 
 
 def daily_target(data: vnf.Data, lookbacks=(126,), tv=0.20, scaled=True, step=1, com=60, long_only=False):
@@ -21,7 +21,9 @@ def daily_target(data: vnf.Data, lookbacks=(126,), tv=0.20, scaled=True, step=1,
     r = c.diff() / raw.shift(1)
     sig = sum(np.sign(c - c.shift(L)) for L in lookbacks) / len(lookbacks)
     sig = sig.where(pd.concat([c.shift(L) for L in lookbacks], axis=1).notna().all(axis=1))
-    if long_only:
+    if long_only == "bh":      # benchmark: always long, same vol targeting
+        sig = sig * 0 + 1.0
+    elif long_only:
         sig = sig.clip(lower=0)
     vol = np.sqrt((r ** 2).ewm(com=com, min_periods=60).mean()) * np.sqrt(250)
     w = sig * (tv / vol) if scaled else sig
@@ -42,8 +44,12 @@ def make(**kw):
 positions = make()
 
 if __name__ == "__main__":
-    out = vnf.run("S14", "TSMOM sign(126d) x vol-target 20% (daily ATC)", positions,
-                  meta={"family": "time-series momentum", "year": 2012, "cfg": {k: str(v) for k, v in CFG.items()},
-                        "trial_count": None},
-                  variants={})
+    out = vnf.run("S14", "TSMOM sign(189d) x vol-target 20%, weekly rebalance at ATC", positions,
+                  meta={"family": "time-series momentum (MOP 2012)", "year": 2012,
+                        "cfg": {k: str(v) for k, v in CFG.items()},
+                        "trial_count_futures_PRE": 15, "trial_count_vnindex_long_2000_2026_05": 20},
+                  variants={"blend_21_63_252_w": make(lookbacks=(21, 63, 252)),
+                            "L126_w": make(lookbacks=(126,)),
+                            "L189_unscaled_w": make(scaled=False),
+                            "BH_voltarget_w": make(long_only="bh")})
     print(vnf.summary_line(out))

@@ -125,7 +125,7 @@ def make_hourly(**kw):
 
 
 # Final configuration (chosen on PRE with vnf.dev_eval, see results/S20_research.md)
-FINAL = dict(kind="daily", entry=55, exit_=20, filt=False, max_units=2, sizing="fixed")
+FINAL = dict(kind="hourly", entry=20, exit_=10, filt=False, max_units=2, sizing="vol")
 
 
 def _build(cfg):
@@ -139,10 +139,11 @@ positions = _build(FINAL)
 
 if __name__ == "__main__":
     variants = {
-        "D_S1_20_10_filter": _build(dict(kind="daily", entry=20, exit_=10, filt=True, max_units=2, sizing="fixed")),
-        "H_S1_20_10_filter": _build(dict(kind="hourly", entry=20, exit_=10, filt=True, max_units=2, sizing="fixed")),
-        "H_S2_55_20": _build(dict(kind="hourly", entry=55, exit_=20, filt=False, max_units=2, sizing="fixed")),
+        "D_S1_20_10_filter_fixed": _build(dict(kind="daily", entry=20, exit_=10, filt=True, max_units=2, sizing="fixed")),
+        "D_S2_55_20_fixed": _build(dict(kind="daily", entry=55, exit_=20, filt=False, max_units=2, sizing="fixed")),
+        "H_S1_20_10_filter_vol": _build(dict(kind="hourly", entry=20, exit_=10, filt=True, max_units=2, sizing="vol")),
+        "H_S2_55_20_vol": _build(dict(kind="hourly", entry=55, exit_=20, filt=False, max_units=2, sizing="vol")),
     }
-    out = vnf.run("S20", "Turtle/Donchian breakout", positions, variants=variants,
-                  meta={"family": "Donchian channel / Turtle", "year": 1983, "final": FINAL})
+    out = vnf.run("S20", "Turtle/Donchian 1H 20/10 pyramid2 vol-sized", positions, variants=variants,
+                  meta={"family": "Donchian channel / Turtle", "year": 1983, "final": FINAL, "trial_count": 24})
     print(vnf.summary_line(out))

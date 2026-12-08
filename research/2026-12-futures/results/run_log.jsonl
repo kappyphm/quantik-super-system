@@ -1,2 +1,7 @@
 {"id": "S00", "time": "2026-12-07T18:41:46.498887", "name": "ORB15 opposite-side stop (baseline)", "oos6_sharpe": 2.287729941862221}
 {"id": "S13", "time": "2026-12-08T00:22:10.440627", "name": "Realized moments: contrarian on daily relative signed jump variation (5m)", "oos6_sharpe": 0.6558528798757349}
+{"id": "S06", "time": "2026-12-08T00:22:23.833393", "name": "Overnight drift ATC->09:05, skip if z<-0.5", "oos6_sharpe": -1.0587687138218593}
+{"id": "S09", "time": "2026-12-08T00:22:33.740169", "name": "Vol-managed long VN30F1M (HAR-RV, 1/vol, [0,2])", "oos6_sharpe": -1.941223546890775}
+{"id": "S08", "time": "2026-12-08T00:22:52.021074", "name": "Basis z-score carry timing (daily, ATC)", "oos6_sharpe": 1.0359675186678305}
+{"id": "S20", "time": "2026-12-08T00:23:13.295925", "name": "Turtle/Donchian 1H 20/10 pyramid2 vol-sized", "oos6_sharpe": 2.1942415467306784}
+{"id": "S14", "time": "2026-12-08T00:23:15.068385", "name": "TSMOM sign(189d) x vol-target 20%, weekly rebalance at ATC", "oos6_sharpe": -1.2540839051210604}

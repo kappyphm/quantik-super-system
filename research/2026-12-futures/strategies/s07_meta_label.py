@@ -101,17 +101,6 @@ def _prep(data, cfg):
             if m >= w or m <= -w or t - i >= H or lab[t] >= "14:20" or b.atc.values[t]:
                 e = t
                 break
-        else:
-            pass
-        if e == -1:
-            # session changed before any barrier (should not happen: 14:20 flat) or data ended
-            if i + 1 < n and (dates[min(n - 1, i + H)] != dates[i] or i + H < n):
-                # find last bar of this session before 14:20 boundary
-                t = i + 1
-                while t < n and dates[t] == dates[i] and not (lab[t] >= "14:20"):
-                    t += 1
-                if t < n:
-                    e = t
         if e != -1:
             exit_i[j] = e
             ret[j] = s * (c[e] - c[i])

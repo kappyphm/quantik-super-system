@@ -50,6 +50,8 @@ def make_ibs(lo=0.2, hi=0.8, mode="thr", exit_label="ATC", size=1.0, voladj=None
         if filt == "range":  # only trade when today's range is above its 20d median (active days)
             r = (dd.h - dd.l)
             sig = sig.where(r > r.rolling(20, min_periods=10).median(), 0.0)
+        if filt == "volume":  # only trade when today's volume is above its 20d median
+            sig = sig.where(dd.v > dd.v.rolling(20, min_periods=10).median(), 0.0)
         if voladj:  # scale so that 20d avg range ~ voladj points per contract, cap 2
             r = (dd.h - dd.l).rolling(20, min_periods=10).mean()
             sig = sig * (voladj / r).clip(upper=2.0 / size).fillna(0.0)
@@ -76,7 +78,7 @@ def make_rsi2(lo=10, hi=90, trend=None):
 
 
 def make_vwap(z_in=2.0, z_out=0.0, win=12, start="09:30", last_entry="14:00", flat="14:20",
-              volfilt=None):
+              volfilt=None, zmode="vwap"):
     """Intraday: z = (close - session VWAP) / rolling std of (close - VWAP) over the session so far
     (5-min bars); fade |z| > z_in, exit when z crosses z_out or at `flat`."""
     def fn(data):
@@ -91,7 +93,15 @@ def make_vwap(z_in=2.0, z_out=0.0, win=12, start="09:30", last_entry="14:00", fl
         r = b.c.diff().where(g == g.shift(1))
         sd = r.rolling(win * 54, min_periods=win * 20).std().values
         n = b.groupby(g).cumcount().values + 1
-        z = dev.values / (sd * np.sqrt(n))
+        if zmode == "vwap":      # deviation from VWAP over its own trailing std (past `win` sessions)
+            dsd = dev.rolling(win * 54, min_periods=win * 20).std().values
+            z = dev.values / dsd
+        elif zmode == "boll":    # Bollinger z on 5-min closes, 20 bars, within session
+            ma = b.c.groupby(g).transform(lambda x: x.rolling(20, min_periods=12).mean())
+            s20 = b.c.groupby(g).transform(lambda x: x.rolling(20, min_periods=12).std())
+            z = ((b.c - ma) / s20).values
+        else:
+            z = dev.values / (sd * np.sqrt(n))
         atc = b.atc.values
         dates = g.values
         pos = np.zeros(len(b))

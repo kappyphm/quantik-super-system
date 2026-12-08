@@ -13,10 +13,10 @@ import numpy as np, pandas as pd
 import vnf
 
 ENTRY_BAR = "13:55"
-K = 0.0
+K = 0.75
 LOOKBACK = 20
 EXIT = "ATC"      # "ATC" or "1425"
-VOLK = 0.0
+VOLK = 0.75
 SIGNAL = "rod"    # "rod" (prev ATC -> 14:00) or "fh" (prev ATC -> 09:30, Gao form)
 
 
@@ -61,6 +61,7 @@ positions = make()
 
 if __name__ == "__main__":
     out = vnf.run("S05", "EOD market intraday momentum (Baltussen r_ROD -> ATC)", positions,
-                  meta={"family": "market intraday momentum (Gao 2018, Baltussen 2021)", "year": 2021},
-                  variants={})
+                  meta={"family": "market intraday momentum (Gao 2018, Baltussen 2021)", "year": 2021, "params": {"K": 0.75, "LOOKBACK": 20, "EXIT": "ATC", "entry": "13:55 close"}, "trial_count": 13},
+                  variants={"uncond_ATC": make(k=0.0), "k075_exit1425": make(exit_="1425"),
+                            "k1_ATC": make(k=1.0), "gao_fh_ATC": make(k=0.0, signal="fh")})
     print(vnf.summary_line(out))

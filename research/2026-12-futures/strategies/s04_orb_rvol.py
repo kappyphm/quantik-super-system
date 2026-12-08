@@ -89,11 +89,18 @@ def make(range_min=15, rvol_min=0.0, rvol_n=14, atr_k=None, target_r=None, last_
 
 
 # Final configuration (chosen on PRE only via dev_eval; see results/S04_research.md)
-CONFIG = dict(range_min=15, rvol_min=0.0, atr_k=None, target_r=None, stop_mode="opp")
+CONFIG = dict(range_min=15, rvol_min=0.0, atr_k=0.2, target_r=5, stop_mode="atr")
+VARIANTS = {
+    "S00_replica_orb15_opp": dict(range_min=15, stop_mode="opp"),
+    "paper_orb5_atr0.1": dict(range_min=5, stop_mode="atr", atr_k=0.1),
+    "orb15_atr0.2_rvol1.0": dict(range_min=15, stop_mode="atr", atr_k=0.2, rvol_min=1.0),
+    "orb15_tighter_atr0.2_or_opp": dict(range_min=15, stop_mode="atr_or_opp", atr_k=0.2),
+}
 positions = make(**CONFIG)
 
 if __name__ == "__main__":
     out = vnf.run("S04", "ORB 2023-24 (range/RVOL/ATR stop) final", positions,
                   meta={"family": "opening range breakout (Zarattini-Aziz 2023, Zarattini-Barbon-Aziz 2024)",
-                        "year": 2023, "config": CONFIG})
+                        "year": 2023, "config": CONFIG, "variants": VARIANTS, "trial_count": 24},
+                  variants={k: make(**v) for k, v in VARIANTS.items()})
     print(vnf.summary_line(out))
