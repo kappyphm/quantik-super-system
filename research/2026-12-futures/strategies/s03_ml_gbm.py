@@ -18,7 +18,8 @@ FIRST_REFIT = "2020-01-01"
 EMBARGO = 1
 SEED = 42
 
-CFG = dict(H=12, K=1.5, lr=0.02, n_est=300, leaves=15, min_child=800, label="fwd")
+CFG = dict(H=6, K=1.0, lr=0.02, n_est=500, leaves=7, min_child=800, label="fwd")
+TRIALS = 10  # configurations evaluated with vnf.dev_eval on PRE
 _MEM = {}
 
 
@@ -224,6 +225,11 @@ positions = make_positions(CFG)
 if __name__ == "__main__":
     out = vnf.run("S03", "LightGBM intraday forecast (walk-forward, quarterly refit)", positions,
                   meta={"family": "ML return forecast (GBM)", "year": 2020, "cfg": CFG,
-                        "params_from": "dev_eval on PRE", "trial_count": None},
+                        "params_from": "dev_eval on PRE", "trial_count": TRIALS},
+                  variants={
+                      "H6_K0.75_leaves15": make_positions(dict(CFG, K=0.75, n_est=300, leaves=15)),
+                      "H6_K1.0_leaves15": make_positions(dict(CFG, n_est=300, leaves=15)),
+                      "H12_K1.0_leaves15": make_positions(dict(CFG, H=12, n_est=300, leaves=15)),
+                  },
                   n_cuts=6)
     print(vnf.summary_line(out))

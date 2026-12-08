@@ -8,9 +8,13 @@ on a rolling window of TRAIN_DAYS sessions that end strictly before the refit da
 uses the training window mean/std only.
 Online state: forward DP recursion (filtered state = argmin of the value function at day t) with the
 parameters of the latest refit, started at the beginning of that fit's training window.
-Daily position on VN30F1M (decided at ATC, filled next open): bull -> +1, bear -> BEAR_POS.
+Daily position on VN30F1M (decided at ATC, filled next open): pos_map[rank of filtered regime].
+Benchmark variant: 2-state Gaussian HMM on daily log returns, same refit schedule, causal forward
+filter, bear if filtered P(bear) > 0.5.
 """
 import sys, os
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "harness"))
 import numpy as np, pandas as pd
 import vnf
@@ -170,13 +174,79 @@ def make_positions(lam=50.0, pos_map=(0.0, 1.0), train_days=TRAIN_DAYS):
     return positions
 
 
-LAM = 50.0
+# ----------------------------------------------------------------------------- HMM benchmark
+_HCACHE = {}
+
+
+def hmm_bear(data, train_days=TRAIN_DAYS):
+    from hmmlearn.hmm import GaussianHMM
+    from scipy.stats import norm
+    v = data.vni_d_long.c
+    v = v[v.index >= DATA_START]
+    r = np.log(v).diff().dropna()
+    dates = r.index
+    first_trade = data.bars.index[0].normalize()
+    refits = []
+    for y in range(first_trade.year, dates[-1].year + 1):
+        for m in (1, 7):
+            later = dates[dates >= pd.Timestamp(y, m, 1)]
+            if len(later):
+                refits.append(later[0])
+    out = pd.Series(np.nan, index=dates)
+    x = r.values
+    for i, rd in enumerate(refits):
+        p = dates.get_loc(rd)
+        a = max(0, p - train_days)
+        key = (train_days, rd, dates[a])
+        if key not in _HCACHE:
+            mdl = GaussianHMM(n_components=2, covariance_type="diag", n_iter=200, random_state=SEED)
+            mdl.fit(x[a:p].reshape(-1, 1))
+            mu = mdl.means_.ravel(); sd = np.sqrt(mdl.covars_.ravel())
+            _HCACHE[key] = (mdl.startprob_.copy(), mdl.transmat_.copy(), mu, sd, int(np.argmin(mu)))
+        pi, A, mu, sd, bk = _HCACHE[key]
+        end = dates.get_loc(refits[i + 1]) if i + 1 < len(refits) else len(dates)
+        f = pi.copy()
+        probs = np.empty(end - a)
+        for t, xt in enumerate(x[a:end]):
+            if t:
+                f = f @ A
+            f = f * norm.pdf(xt, mu, sd)
+            f = f / f.sum()
+            probs[t] = f[bk]
+        out.iloc[p:end] = (probs[p - a:] > 0.5).astype(float)
+    return out
+
+
+def make_hmm_positions(train_days=TRAIN_DAYS):
+    def positions(data: vnf.Data) -> pd.Series:
+        b = data.bars
+        bear = hmm_bear(data, train_days).dropna()
+        sessions = pd.DatetimeIndex(b.date.unique())
+        dp = pd.Series(np.where(bear.reindex(sessions).values == 1, 0.0, 1.0), index=sessions)
+        dp[bear.reindex(sessions).isna().values] = np.nan
+        return vnf.daily_to_bars(b, dp.ffill().fillna(0.0))
+    return positions
+
+
+def buy_and_hold(data: vnf.Data) -> pd.Series:
+    b = data.bars
+    return vnf.daily_to_bars(b, pd.Series(1.0, index=pd.DatetimeIndex(b.date.unique())))
+
+
+LAM = 10.0
 POS_MAP = (0.0, 1.0)
 positions = make_positions(LAM, POS_MAP)
 
 
 if __name__ == "__main__":
-    out = vnf.run("S02", "Statistical jump model regime (long/short)", positions,
+    import logging
+    logging.getLogger("hmmlearn").setLevel(logging.ERROR)
+    variants = {"jm_long_short": make_positions(LAM, (-1.0, 1.0)),
+                "jm_k3_flat_long_long": make_positions(LAM, (0.0, 1.0, 1.0)),
+                "hmm_long_flat": make_hmm_positions(),
+                "buy_and_hold": buy_and_hold}
+    out = vnf.run("S02", "Statistical jump model regime (long/flat)", positions, variants=variants,
                   meta={"family": "regime switching, statistical jump model", "year": 2024,
-                        "lam": LAM, "pos_map": POS_MAP, "train_days": TRAIN_DAYS})
+                        "lam": LAM, "pos_map": POS_MAP, "train_days": TRAIN_DAYS, "trial_count": 17,
+                        "params_from": "dev_eval on PRE: lam in {5,10,25,50,100}, K in {2,3}, window {1500,3000,5000}"})
     print(vnf.summary_line(out))

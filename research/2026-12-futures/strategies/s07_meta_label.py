@@ -15,7 +15,7 @@ import numpy as np, pandas as pd
 from scipy.stats import norm
 import vnf
 
-CFG = dict(N=12, M=1.0, H=24, sig_win=240, cost=0.314, leaf=100, trees=300, min_train=1500,
+CFG = dict(N=6, M=1.5, H=24, sig_win=240, cost=0.314, leaf=100, trees=300, min_train=1500,
            first_refit="2020-10-01", model="rf")
 _CACHE = {}
 
