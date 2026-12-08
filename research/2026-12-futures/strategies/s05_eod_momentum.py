@@ -16,7 +16,7 @@ ENTRY_BAR = "13:55"
 K = 0.75
 LOOKBACK = 20
 EXIT = "ATC"      # "ATC" or "1425"
-VOLK = 0.75
+VOLK = 0.0
 SIGNAL = "rod"    # "rod" (prev ATC -> 14:00) or "fh" (prev ATC -> 09:30, Gao form)
 
 

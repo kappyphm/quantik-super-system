@@ -135,12 +135,18 @@ def make_vwap(z_in=2.0, z_out=0.0, win=12, start="09:30", last_entry="14:00", fl
 
 
 # Final configuration (chosen on PRE with vnf.dev_eval only)
-positions = make_ibs()
+positions = make_ibs(0.2, 0.8, mode="thr", exit_label="ATC", filt="range")
 
-VARIANTS = {}
+VARIANTS = {
+    "ibs_plain_0.2_0.8": make_ibs(0.2, 0.8),
+    "ibs_volume_filter": make_ibs(0.2, 0.8, filt="volume"),
+    "rsi2_10_90_daily": make_rsi2(10, 90),
+    "vwap_z2_intraday": make_vwap(2.0, 0.0, zmode="vwap"),
+}
 
 if __name__ == "__main__":
-    out = vnf.run("S17", "IBS next-session reversal", positions,
-                  meta={"family": "short-term mean reversion (IBS / RSI2 / VWAP z)", "year": 2008},
+    out = vnf.run("S17", "IBS next-session reversal, active-day filter", positions,
+                  meta={"family": "short-term mean reversion (IBS / RSI2 / VWAP z)", "year": 2008,
+                        "params_from": "dev_eval PRE grid, 23 configs", "trial_count": 23},
                   variants=VARIANTS)
     print(vnf.summary_line(out))

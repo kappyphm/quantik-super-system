@@ -4,7 +4,8 @@ Noise area at bar-close time t of day d (moves measured in % of the raw 09:00 op
     sigma_t = mean over the previous LOOKBACK sessions of |c_{d',t} / O_{d'} - 1|
     UB_t = max(O_d, C_{d-1}) * (1 + MULT * sigma_t)   LB_t = min(O_d, C_{d-1}) * (1 - MULT * sigma_t)
 Decisions only at discrete checkpoints (every STEP minutes from 09:00 + STEP, morning and afternoon):
-    c > UB -> long, c < LB -> short; a long is closed when c < max(UB, VWAP) (short: c > min(LB, VWAP)).
+    c > max(UB, VWAP) -> long, c < min(LB, VWAP) -> short; a long is closed when c < max(UB, VWAP)
+    (short: c > min(LB, VWAP)), i.e. the VWAP/boundary trailing stop of the paper.
 Flat at FLAT_LABEL (filled next bar). Size = min(MAXPOS, TV / sigma_daily_14) contracts (vol targeting),
 sigma_daily_14 = std of the previous 14 daily close-to-close returns (raw prices).
 """
@@ -82,9 +83,9 @@ def make(lookback=14, mult=1.0, step=30, tv=0.012, maxpos=2.0, flat_label="14:25
                     elif p == -1 and px > (min(lb, vw) if use_vwap else lb):
                         p = 0
                 if check[i]:
-                    if px > ub:
+                    if px > (max(ub, vw) if use_vwap else ub):
                         p = 1
-                    elif px < lb:
+                    elif px < (min(lb, vw) if use_vwap else lb):
                         p = -1
                 pos[i] = p * size
         return pd.Series(pos, index=b.index)
