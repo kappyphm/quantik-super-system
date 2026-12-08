@@ -159,3 +159,50 @@ def test_payos_webhook_signature_verified(monkeypatch):
     )
     assert good.status_code == 200, good.text
     assert good.json()["success"] is True
+
+
+def test_payos_webhook_confirmation_payload_with_nulls_and_unknown_order(monkeypatch):
+    """PayOS signs null fields as empty strings and confirms webhook URLs
+    with a sample order code that does not exist in our database."""
+    import hashlib
+    import hmac
+
+    monkeypatch.setattr(main_module.settings, "payos_checksum_key", "test-checksum")
+    data = {
+        "orderCode": 987654321,
+        "amount": 2000,
+        "description": "payos-confirm-webhook",
+        "accountNumber": None,
+        "reference": None,
+        "transactionDateTime": "2026-12-09 03:14:37",
+        "currency": "VND",
+        "paymentLinkId": "test-payment-link",
+        "code": "00",
+        "desc": "success",
+        "counterAccountBankId": None,
+        "counterAccountBankName": None,
+        "counterAccountName": None,
+        "counterAccountNumber": None,
+        "virtualAccountName": None,
+        "virtualAccountNumber": None,
+    }
+    raw = "&".join(
+        f"{key}={'' if value is None else value}"
+        for key, value in sorted(data.items())
+    )
+    signature = hmac.new(
+        b"test-checksum", raw.encode(), hashlib.sha256
+    ).hexdigest()
+
+    bad = client.post(
+        "/api/v1/payments/payos/webhook",
+        json={"code": "00", "data": data, "signature": "bad"},
+    )
+    assert bad.status_code == 400
+
+    confirmed = client.post(
+        "/api/v1/payments/payos/webhook",
+        json={"code": "00", "data": data, "signature": signature},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json() == {"success": True}
