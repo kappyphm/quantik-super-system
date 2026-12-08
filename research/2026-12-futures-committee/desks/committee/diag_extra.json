@@ -1,0 +1,86 @@
+{
+ "paired": {
+  "risk_size__c10_orw": {
+   "diff_dev_ann": 109.97872588748044,
+   "diff_dev_nwt": 1.8611157819773572,
+   "diff_ho_ann": -2.971317108643118,
+   "diff_ho_nwt": -0.02874620858613209,
+   "dsr_orbcluster": 0.9999998099973827,
+   "sr0_orbcluster": 0.5708288855839985
+  },
+  "risk_size__a_orw": {
+   "diff_dev_ann": 92.83651955769315,
+   "diff_dev_nwt": 2.364887164048309,
+   "diff_ho_ann": -78.73374296082532,
+   "diff_ho_nwt": -1.1984848009012314,
+   "dsr_orbcluster": 0.9999995750823029,
+   "sr0_orbcluster": 0.5708288855839985
+  },
+  "risk_exit__c10": {
+   "diff_dev_ann": 8.0376796047985,
+   "diff_dev_nwt": 0.18440579367667234,
+   "diff_ho_ann": 49.73684210526278,
+   "diff_ho_nwt": 0.6024908750209226,
+   "dsr_orbcluster": 0.9999495890529173,
+   "sr0_orbcluster": 0.5708288855839985
+  },
+  "intraday_pmorb__ORB15_plus_PMaddon": {
+   "diff_dev_ann": 55.48374876499664,
+   "diff_dev_nwt": 1.9005792895555513,
+   "diff_ho_ann": 62.52501315789522,
+   "diff_ho_nwt": 1.018352886271268,
+   "dsr_orbcluster": 0.9998584825198288,
+   "sr0_orbcluster": 0.5708288855839985
+  },
+  "intraday_noisearea__NA_chk30_vwap1": {
+   "diff_dev_ann": -30.51636414961217,
+   "diff_dev_nwt": -0.5536107571876882,
+   "diff_ho_ann": -309.90197368421116,
+   "diff_ho_nwt": -2.8565253117363474
+  },
+  "intraday_orbfilter__ORB15_NR4": {
+   "diff_dev_ann": -127.45082286520797,
+   "diff_dev_nwt": -2.282208343995394,
+   "diff_ho_ann": -270.6803289473689,
+   "diff_ho_nwt": -2.233552339909739
+  },
+  "baseline__ORB30": {
+   "diff_dev_ann": 34.904756527875314,
+   "diff_dev_nwt": 0.8266566637003259,
+   "diff_ho_ann": -176.0874868421064,
+   "diff_ho_nwt": -2.492759515841268
+  }
+ },
+ "orb_cluster": {
+  "members": [
+   "intraday_noisearea__NA_chk30_vwap0",
+   "intraday_noisearea__NA_chk15_vwap0",
+   "risk_size__c10_orw",
+   "baseline__ORB30",
+   "risk_size__a_orw",
+   "risk_size__a_reg",
+   "intraday_orbidx__ORB15_idx_concurrentOR",
+   "risk_exit__e6",
+   "risk_size__a_ddc",
+   "risk_exit__c15",
+   "risk_size__a_kelly",
+   "risk_size__c10_vt_ewma",
+   "risk_size__a_reg_vol",
+   "intraday_orbidx__ORB15_idx_concurrentOpen",
+   "risk_size__a_vt_rv20",
+   "baseline__ORB15",
+   "intraday_orbfilter__ORB15_wrel_le1.0",
+   "risk_size__a_reg_shock",
+   "risk_exit__d",
+   "risk_size__a_vt_ewma",
+   "risk_exit__e12",
+   "intraday_noisearea__NA_chk30_vwap1",
+   "risk_exit__c10",
+   "intraday_orbfilter__ORB15_wrel_le0.75",
+   "intraday_pmorb__ORB15_plus_PMaddon",
+   "intraday_noisearea__NA_chk15_vwap1",
+   "risk_exit__b"
+  ],
+  "V": 0.07910258949231741
+ }
+}
