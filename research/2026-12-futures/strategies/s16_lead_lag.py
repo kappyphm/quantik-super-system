@@ -27,10 +27,24 @@ def signal(data, span, win):
     return (bdev / sd).reindex(b.index)
 
 
-def make(span=12, K=2.0, H=3, win=2000, start="09:20", last="14:10", sign=1.0, size=1.0):
+def signal_breadth(data, span, win):
+    """Breadth lead: VNINDEX 5-min return minus VN30 5-min return (bp), summed over `span` bars
+    within the day, standardized by its rolling std (past bars only)."""
+    b = data.bars
+    j = b[["date", "atc"]].join(data.idx5[["c"]].rename(columns={"c": "ic"}), how="left") \
+        .join(data.vni5[["c"]].rename(columns={"c": "vc"}), how="left")
+    j.loc[j.atc, ["ic", "vc"]] = np.nan
+    g = j.groupby("date")
+    dv = (g.vc.pct_change(fill_method=None) - g.ic.pct_change(fill_method=None)) * 1e4
+    dv = dv.groupby(j.date).transform(lambda s: s.rolling(span, min_periods=1).sum())
+    sd = dv.rolling(win, min_periods=win // 2).std()
+    return (dv / sd).reindex(b.index)
+
+
+def make(span=12, K=2.0, H=3, win=2000, start="09:20", last="14:10", sign=1.0, size=1.0, kind="basis"):
     def positions(data):
         b = data.bars
-        z = signal(data, span, win).values
+        z = (signal(data, span, win) if kind == "basis" else signal_breadth(data, span, win)).values
         lab = b.index.strftime("%H:%M").values
         dates = b.date.values
         pos = np.zeros(len(b))
