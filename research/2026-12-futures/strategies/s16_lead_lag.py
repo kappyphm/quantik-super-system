@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np, pandas as pd
 import vnf
 
-P = dict(span=12, K=2.0, H=3, win=2000, start="09:20", last="14:10")
+P = dict(span=6, K=2.5, H=1, win=2000, start="09:20", last="14:10")  # chosen on PRE, 35 trials
 
 
 def signal(data, span, win):
@@ -68,6 +68,7 @@ positions = make(**P)
 
 if __name__ == "__main__":
     out = vnf.run("S16", "Lead-lag basis deviation F1M vs VN30 (5m)", positions,
-                  meta={"family": "lead-lag futures/index", "year": 1990, "params": P},
-                  variants={})
+                  meta={"family": "lead-lag futures/index", "year": 1990, "params": P, "trials": 35},
+                  variants={"basis_K3": make(span=6, K=3.0, H=1),
+                            "breadth_vni_vn30_K3H6": make(span=1, K=3.0, H=6, kind="breadth")})
     print(vnf.summary_line(out))

@@ -97,5 +97,9 @@ positions = make()
 if __name__ == "__main__":
     out = vnf.run("S01", "Noise-area intraday momentum (Zarattini-Aziz-Barbon 2024)", positions,
                   meta={"family": "intraday momentum noise area", "year": 2024,
-                        "params": {}, "trials": 0})
+                        "params": {"lookback": 14, "mult": 1.0, "step": 30, "tv": 0.012, "maxpos": 2.0,
+                                   "flat_label": "14:25 (exit at ATC)", "use_vwap": True},
+                        "trials": 24, "params_from": "dev_eval on PRE; paper defaults kept (plateau)"},
+                  variants={"step60": make(step=60), "step15": make(step=15),
+                            "unsized_1lot": make(sized=False), "exit_1425_not_atc": make(flat_label="14:20")})
     print(vnf.summary_line(out))

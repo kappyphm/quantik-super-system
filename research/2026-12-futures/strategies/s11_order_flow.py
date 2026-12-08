@@ -17,7 +17,7 @@ import numpy as np, pandas as pd
 from scipy.stats import norm
 import vnf
 
-P = dict(sig="avg", thr_in=1.0, thr_out=0.0, start="09:30", last_entry="14:00", sigma_n=1000)
+P = dict(sig="avg", thr_in=1.0, thr_out=0.5, start="09:30", last_entry="14:00", sigma_n=1000)
 
 
 def features(data: vnf.Data, sigma_n=1000) -> pd.DataFrame:
@@ -89,7 +89,45 @@ def positions(data: vnf.Data, sig=None, thr_in=None, thr_out=None, start=None, l
     return vnf.intraday_flat(b, out, "14:20")
 
 
+def price_momentum_control(data: vnf.Data, thr_in=1.0) -> pd.Series:
+    """Control: same rules on the price-only z = (c - open)/(sigma*sqrt(n)), no volume information."""
+    b = data.bars
+    dp = b.c.diff()
+    nd = (b.date != b.date.shift()).values
+    dp[nd] = (b.c - b.o)[nd]
+    sig = dp.rolling(1000, min_periods=200).std().shift(1)
+    g = b.groupby("date")
+    n = g.cumcount() + 1
+    z = ((b.c - g.o.transform("first")) / (sig * np.sqrt(n))).values.copy()
+    z[b.atc.values] = np.nan
+    lab = b.index.strftime("%H:%M").values
+    dates = b.date.values
+    pos = np.zeros(len(b))
+    p = 0
+    for i in range(len(b)):
+        if i == 0 or dates[i] != dates[i - 1]:
+            p = 0
+        zi = z[i]
+        if lab[i] >= "14:20":
+            p = 0
+        elif np.isfinite(zi):
+            if p == 0 and "09:30" <= lab[i] <= "14:00":
+                p = 1 if zi > thr_in else (-1 if zi < -thr_in else 0)
+            elif (p > 0 and zi < 0) or (p < 0 and zi > 0):
+                p = 0
+        pos[i] = p
+    return vnf.intraday_flat(b, pd.Series(pos, index=b.index), "14:20")
+
+
+VARIANTS = {
+    "tick_rule_only_thr0.75_out0": lambda d: positions(d, sig="tr", thr_in=0.75, thr_out=0.0),
+    "bvc_only_thr1.0_out0": lambda d: positions(d, sig="bvc", thr_in=1.0, thr_out=0.0),
+    "price_momentum_control_thr1.0": price_momentum_control,
+}
+
 if __name__ == "__main__":
     out = vnf.run("S11", "Order-flow imbalance (BVC + 1m tick rule) intraday continuation", positions,
-                  meta={"family": "order flow imbalance (Cont-Kukanov-Stoikov 2014, ELO 2012 BVC)", "params": P})
+                  meta={"family": "order flow imbalance (Cont-Kukanov-Stoikov 2014, ELO 2012 BVC)", "params": P,
+                        "trial_count": 29, "selection": "dev_eval PRE grid: sig x thr_in x thr_out x start (26) + 1 initial + 2 price-momentum controls"},
+                  variants=VARIANTS)
     print(vnf.summary_line(out))

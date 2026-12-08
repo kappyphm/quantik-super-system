@@ -256,7 +256,7 @@ def simulate(bars: pd.DataFrame, target: pd.Series, slip_ticks: float = 1.0):
     nights[last_bar] = gaps
     cost += np.abs(q) * last_bar * nights * NIGHT_FEE
     out = pd.DataFrame({"q": q, "pnl_gross": pnl, "cost": cost, "pnl": pnl - cost, "c": c,
-                        "date": bars.date.values}, index=bars.index)
+                        "raw_c": bars.raw_c.values, "date": bars.date.values}, index=bars.index)
     trades = _trades(out, o)
     return out, trades
 
@@ -332,8 +332,9 @@ def block_boot_sharpe(x, reps=2000, bl=10, seed=1):
 def daily_returns(sim: pd.DataFrame) -> pd.DataFrame:
     g = sim.groupby("date")
     d = pd.DataFrame({"pnl": g.pnl.sum(), "gross": g.pnl_gross.sum(), "cost": g.cost.sum(),
-                      "c": g.c.last(), "expo": g.q.apply(lambda x: float((x != 0).mean()))})
-    d["px"] = d.c.shift(1).fillna(d.c)
+                      "c": g.c.last(), "raw_c": g.raw_c.last(), "expo": g.q.apply(lambda x: float((x != 0).mean()))})
+    # notional uses the UNADJUSTED price of the contract (the back-adjusted level drifts from it)
+    d["px"] = d.raw_c.shift(1).fillna(d.raw_c)
     d["ret"] = d.pnl / d.px                  # return on notional of 1 contract
     d["rom"] = d.pnl / (MARGIN * d.px)       # return on margin
     return d
