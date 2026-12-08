@@ -84,25 +84,25 @@ def today_with_afternoon_addon(bars: Sequence[IntradayBar]) -> dict:
 # daily P&L including flat days, 1 tick slippage; "manual" = 5-minute delay and 2 ticks.
 LIBRARY: tuple[StrategySpec, ...] = (
     StrategySpec(
-        "orb15", "Phá biên mở cửa 15 phút", "reference", OrbParams(), "strategy_orb15",
+        "orb15", "Phá biên mở cửa 15 phút", "reference", OrbParams(), "orb15",
         {"dev_sharpe": 1.78, "dev_nw_t": 4.37, "holdout_sharpe": 1.58, "holdout_nw_t": 2.52,
          "holdout_manual_sharpe": 1.12},
     ),
     StrategySpec(
         "orb15_atr_trail", "ORB15 · cắt lỗ dời theo ATR", "experimental", OrbParams(trail_atr_k=1.0),
-        "strategy_orb15_atr_trail",
+        "orb15_atr_trail",
         {"dev_sharpe": 2.03, "dev_nw_t": 5.16, "holdout_sharpe": 1.96, "holdout_nw_t": 2.97,
          "holdout_manual_sharpe": 1.46},
     ),
     StrategySpec(
         "orb15_atr_trail_sized", "ORB15 · cắt lỗ dời theo ATR · khối lượng theo độ rộng biên", "experimental",
-        OrbParams(trail_atr_k=1.0, size_by_range=True), "strategy_orb15_atr_trail_sized",
+        OrbParams(trail_atr_k=1.0, size_by_range=True), "orb15_atr_trail_orw",
         {"dev_sharpe": 2.34, "dev_nw_t": 6.02, "holdout_sharpe": 1.64, "holdout_nw_t": 2.54,
          "holdout_manual_sharpe": 1.15},
     ),
     StrategySpec(
         "orb15_afternoon_addon", "ORB15 · thêm phá biên phiên chiều", "experimental", OrbParams(),
-        "strategy_orb15_afternoon_addon",
+        "orb15_pm_addon",
         {"dev_sharpe": 1.99, "dev_nw_t": 4.88, "holdout_sharpe": 1.70, "holdout_nw_t": 2.74,
          "holdout_manual_sharpe": 1.25},
         trades_fn=orb_with_afternoon_addon, today_fn=today_with_afternoon_addon,
