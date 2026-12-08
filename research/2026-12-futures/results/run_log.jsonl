@@ -21,3 +21,4 @@
 {"id": "S02", "time": "2026-12-08T00:31:36.169193", "name": "Statistical jump model regime (long/flat)", "oos6_sharpe": 0.0}
 {"id": "S07", "time": "2026-12-08T00:33:30.779257", "name": "Meta-labeling RF on 5m Donchian breakout, triple barrier, LdP sizing", "oos6_sharpe": 3.40599077162896}
 {"id": "S03", "time": "2026-12-08T00:34:03.096286", "name": "LightGBM intraday forecast (walk-forward, quarterly refit)", "oos6_sharpe": 5.484973511009927}
+{"id": "S03", "time": "2026-12-08T00:37:08.876353", "name": "LightGBM intraday forecast (walk-forward, quarterly refit)", "oos6_sharpe": 5.484973511009927}
