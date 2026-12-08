@@ -106,8 +106,8 @@ def fit_jm(X, lam, K=2, seed=SEED):
 _CACHE = {}
 
 
-def regime_series(data, lam, train_days=TRAIN_DAYS):
-    """Daily bear indicator (1 = bear) indexed by VNINDEX dates, causal."""
+def regime_series(data, lam, train_days=TRAIN_DAYS, K=2):
+    """Daily regime rank (0 = lowest in-sample mean return) indexed by VNINDEX dates, causal."""
     v = data.vni_d_long.c
     v = v[v.index >= DATA_START]
     F = features(v).iloc[60:]                 # warm-up of the EWMs
@@ -132,45 +132,51 @@ def regime_series(data, lam, train_days=TRAIN_DAYS):
         a = max(0, pos_rd - train_days)
         if pos_rd - a < 500:
             continue
-        key = (lam, train_days, rd, dates[a], len(dates[:pos_rd]))
+        key = (lam, train_days, K, rd, dates[a], len(dates[:pos_rd]))
         if key not in _CACHE:
             Xtr = Xall[a:pos_rd]
             mu, sd = Xtr.mean(0), Xtr.std(0)
             Z = (Xtr - mu) / sd
-            theta, s = fit_jm(Z, lam)
+            theta, s = fit_jm(Z, lam, K=K)
             r = F.ret.values[a:pos_rd]
-            m = [r[s == k].mean() if (s == k).any() else -np.inf for k in range(2)]
-            bear_k = int(np.argmin(m))
-            _CACHE[key] = (mu, sd, theta, bear_k)
-        mu, sd, theta, bear_k = _CACHE[key]
+            m = [r[s == k].mean() if (s == k).any() else -np.inf for k in range(K)]
+            rank = np.argsort(np.argsort(m))          # state -> rank by mean return
+            _CACHE[key] = (mu, sd, theta, rank)
+        mu, sd, theta, rank = _CACHE[key]
         end = dates.get_loc(refits[i + 1]) if i + 1 < len(refits) else len(dates)
         Zrun = (Xall[a:end] - mu) / sd
         st = filtered_states(Zrun, theta, lam)
-        seg = (st == bear_k).astype(float)[pos_rd - a:]
+        seg = rank[st].astype(float)[pos_rd - a:]
         bear.iloc[pos_rd:end] = seg
     return bear
 
 
-def make_positions(lam=50.0, bear_pos=0.0, train_days=TRAIN_DAYS):
+def make_positions(lam=50.0, pos_map=(0.0, 1.0), train_days=TRAIN_DAYS):
+    """pos_map[i] = VN30F1M position when the filtered regime has mean-return rank i."""
+    K = len(pos_map)
+    pm = np.asarray(pos_map, float)
+
     def positions(data: vnf.Data) -> pd.Series:
         b = data.bars
-        bear = regime_series(data, lam, train_days).dropna()
+        rg = regime_series(data, lam, train_days, K).dropna()
         sessions = pd.DatetimeIndex(b.date.unique())
-        bear = bear.reindex(sessions)        # VNINDEX day missing -> keep previous decision
-        dp = pd.Series(np.where(bear.values == 1, bear_pos, 1.0), index=sessions)
-        dp[bear.isna().values] = np.nan
+        rg = rg.reindex(sessions)            # VNINDEX day missing -> keep previous decision
+        ok = rg.notna().values
+        vals = np.full(len(rg), np.nan)
+        vals[ok] = pm[rg.values[ok].astype(int)]
+        dp = pd.Series(vals, index=sessions)
         dp = dp.ffill().fillna(0.0)
         return vnf.daily_to_bars(b, dp)
     return positions
 
 
 LAM = 50.0
-BEAR_POS = -1.0
-positions = make_positions(LAM, BEAR_POS)
+POS_MAP = (0.0, 1.0)
+positions = make_positions(LAM, POS_MAP)
 
 
 if __name__ == "__main__":
     out = vnf.run("S02", "Statistical jump model regime (long/short)", positions,
                   meta={"family": "regime switching, statistical jump model", "year": 2024,
-                        "lam": LAM, "bear_pos": BEAR_POS, "train_days": TRAIN_DAYS})
+                        "lam": LAM, "pos_map": POS_MAP, "train_days": TRAIN_DAYS})
     print(vnf.summary_line(out))

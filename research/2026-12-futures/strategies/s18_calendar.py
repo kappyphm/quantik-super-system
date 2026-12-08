@@ -103,7 +103,19 @@ def make(mon_short=True, wed_long=True, wed_mode="cc", tom=False, pre_tet=False,
     return positions
 
 
-positions = make()
+# final configuration (chosen on PRE via dev_eval): long VN30F1M from Tuesday ATC to Wednesday ATC
+positions = make(mon_short=False, wed_long=True, wed_mode="cc")
+
+VARIANTS = {
+    "WED_ID": make(mon_short=False, wed_long=True, wed_mode="id"),
+    "MON_SHORT+WED_CC": make(mon_short=True, wed_long=True, wed_mode="cc"),
+    "TOM": make(mon_short=False, wed_long=False, tom=True),
+    "ALL5": make(mon_short=True, wed_long=True, wed_mode="cc", tom=True, pre_tet=True, expiry_pm=True),
+}
 
 if __name__ == "__main__":
-    pass
+    out = vnf.run("S18", "Calendar: long Tue ATC -> Wed ATC (day-of-week)", positions, variants=VARIANTS,
+                  meta={"family": "calendar / expiration effects", "year": "1987-2008",
+                        "trial_count": 158, "trial_note": "~150 conditional-mean comparisons in exploration + 8 dev_eval configs",
+                        "params_from": "dev_eval on PRE"})
+    print(vnf.summary_line(out))
