@@ -35,8 +35,17 @@ def main(ids=None):
         if m is None or not hasattr(m, "positions"):
             print(sid, "no module/positions(); skipped")
             continue
-        target = m.positions(data)
+        fn = m.positions
+        fc = o.get("meta", {}).get("final_cfg")
+        if fc is not None and hasattr(m, "make"):   # strategy whose final run used make(final_cfg)
+            fn = m.make(fc)
+        target = fn(data)
         main_, sim, d, tr = vnf.evaluate(bars, target, 1.0)
+        # P&L in points does not depend on the notional fix: it must reproduce the original run
+        drift = max(abs(main_[w].get("pnl_pts", 0) - o["main"][w].get("pnl_pts", 0)) for w in ("PRE", "OOS6", "OOS3"))
+        if drift > 1e-6:
+            print(sid, f"positions do not reproduce the original run (pnl drift {drift:.3f} pts); not rewritten")
+            continue
         o["main"] = main_
         o["cost_sensitivity"] = {}
         for t in (0.0, 2.0):

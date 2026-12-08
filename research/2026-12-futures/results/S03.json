@@ -248,5 +248,6 @@
    "2026-11-05 09:00:00"
   ],
   "mismatches": []
- }
+ },
+ "rescored": "metrics recomputed with notional = unadjusted price; positions unchanged"
 }
