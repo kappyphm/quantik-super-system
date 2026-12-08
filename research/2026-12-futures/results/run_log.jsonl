@@ -12,3 +12,4 @@
 {"id": "S17", "time": "2026-12-08T00:24:14.510029", "name": "IBS next-session reversal, active-day filter", "oos6_sharpe": -0.9198644868920988}
 {"id": "S12", "time": "2026-12-08T00:24:20.636120", "name": "US overnight (VIX) lead -> VN30F1M next-session", "oos6_sharpe": 2.4138746203918857}
 {"id": "S05", "time": "2026-12-08T00:24:26.764403", "name": "EOD market intraday momentum (Baltussen r_ROD -> ATC)", "oos6_sharpe": 0.36997701618365714}
+{"id": "S04", "time": "2026-12-08T00:24:45.999601", "name": "ORB 2023-24 (range/RVOL/ATR stop) final", "oos6_sharpe": 1.6902834399358533}
