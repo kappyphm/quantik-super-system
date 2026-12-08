@@ -112,6 +112,42 @@ def strategy_summaries(underlying: str, end: date, calendar: ExpiryCalendar) -> 
     return {"error": None, "strategies": out}
 
 
+class CachedIntraday:
+    """Strategy library state per underlying and market date, kept a short time and shared by
+    every caller: one provider fetch per ``ttl_seconds`` however many users refresh."""
+
+    def __init__(self, compute=None, *, holidays: frozenset[date], ttl_seconds: float = 60.0,
+                 clock=time.monotonic, today=None):
+        self._compute = compute or strategy_summaries
+        self._calendar = ExpiryCalendar(holidays)
+        self._ttl = ttl_seconds
+        self._clock = clock
+        self._today = today or vn_today
+        self._lock = threading.Lock()
+        self._entries: dict[tuple, tuple[float, dict | None]] = {}
+        self._key_locks: dict[tuple, threading.Lock] = {}
+
+    def __call__(self, underlying: str) -> dict | None:
+        key = (underlying, self._today())
+        with self._lock:
+            hit = self._entries.get(key)
+            if hit and self._clock() < hit[0]:
+                return hit[1]
+            key_lock = self._key_locks.setdefault(key, threading.Lock())
+        with key_lock:
+            with self._lock:
+                hit = self._entries.get(key)
+                if hit and self._clock() < hit[0]:
+                    return hit[1]
+            value = self._compute(underlying, key[1], self._calendar)
+            now = self._clock()
+            with self._lock:
+                self._entries = {k: v for k, v in self._entries.items() if v[0] > now}
+                self._entries[key] = (now + self._ttl, value)
+                self._key_locks.pop(key, None)
+            return value
+
+
 def summarize(underlying: str, start: date, end: date, *, holidays: frozenset[date] = frozenset(),
               capital_vnd: float = 1_000_000_000.0, rate: float = 0.04,
               costs: CostModel = CostModel(), params: TrendParams = TrendParams(),

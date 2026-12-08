@@ -38,7 +38,7 @@ from app.security import verify_access_token
 from app.futures.api import build_router as build_futures_router
 from app.futures.access import PlanReader
 from app.futures.contracts import parse_holidays
-from app.futures.run import CachedSummary, summarize as futures_summary
+from app.futures.run import CachedIntraday, CachedSummary, summarize as futures_summary
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}$")
 
@@ -97,6 +97,7 @@ def create_app(
     fetch_listing_fn=None,
     futures_summary_fn=None,
     futures_plan_fn=None,
+    futures_intraday_fn=None,
 ) -> FastAPI:
     settings = settings or Settings()
     settings.enforce_runtime_config()
@@ -473,7 +474,9 @@ def create_app(
         require_account_id, identity,
         futures_summary_fn or CachedSummary(futures_summary, holidays=parse_holidays(settings.market_holidays),
                                             ttl_seconds=settings.futures_cache_ttl_seconds),
-        futures_plan_fn or PlanReader(settings)))
+        futures_plan_fn or PlanReader(settings),
+        futures_intraday_fn or CachedIntraday(holidays=parse_holidays(settings.market_holidays),
+                                              ttl_seconds=settings.futures_intraday_cache_ttl_seconds)))
 
     return app
 

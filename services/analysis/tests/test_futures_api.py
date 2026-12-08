@@ -259,3 +259,50 @@ def test_repeat_request_is_served_from_cache_but_still_consumes_quota(live):
         assert live["client"].get("/api/v1/futures/VN30", headers=live["headers"]).status_code == 200
     assert len(live["seen"]) == 1
     assert len(live["identity"].consume_calls) == 2
+
+
+def test_intraday_refresh_needs_pro_and_uses_no_quota(live, plans):
+    c, h = live["client"], live["headers"]
+    resp = c.get("/api/v1/futures/VN30/intraday", headers=h)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["error"] is None and {s["id"] for s in body["strategies"]} >= {"orb15"}
+    assert live["identity"].consume_calls == []
+    plans.code = "free"
+    assert c.get("/api/v1/futures/VN30/intraday", headers=h).json()["code"] == "PLAN_REQUIRED"
+    assert c.get("/api/v1/futures/VN30/intraday").status_code == 401
+    assert live["identity"].consume_calls == []
+
+
+def test_intraday_refresh_unknown_or_unresearched_underlying(live):
+    c, h = live["client"], live["headers"]
+    assert c.get("/api/v1/futures/VN50/intraday", headers=h).json()["code"] == "UNKNOWN_UNDERLYING"
+    assert c.get("/api/v1/futures/VN100/intraday", headers=h).json()["code"] == "NO_INTRADAY_STRATEGIES"
+
+
+def test_intraday_refresh_matches_the_contract(live):
+    import json
+    from pathlib import Path
+
+    spec = json.loads((Path(__file__).resolve().parents[3] / "packages/contracts/analysis.openapi.json").read_text())
+    assert "/api/v1/futures/{underlying}/intraday" in spec["paths"]
+    body = live["client"].get("/api/v1/futures/VN30/intraday", headers=live["headers"]).json()
+    schema = spec["components"]["schemas"]["FuturesIntraday"]
+    assert set(schema["required"]) <= set(body) and set(body) <= set(schema["properties"])
+
+
+def test_intraday_cache_shares_one_fetch_per_ttl():
+    from app.futures.run import CachedIntraday
+
+    calls, now = [], [0.0]
+
+    def compute(underlying, end, calendar):
+        calls.append((underlying, end))
+        return {"error": None, "strategies": [], "n": len(calls)}
+
+    cache = CachedIntraday(compute, holidays=frozenset(), ttl_seconds=60, clock=lambda: now[0],
+                           today=lambda: date(2026, 12, 8))
+    assert cache("VN30")["n"] == 1 and cache("VN30")["n"] == 1
+    now[0] = 61
+    assert cache("VN30")["n"] == 2
+    assert calls == [("VN30", date(2026, 12, 8))] * 2
