@@ -29,7 +29,7 @@ Mã lỗi: SCREENING_QUOTA_EXCEEDED khi hết quota đọc.
 - Board v2 thay v1 khi board public chuyển sang mô hình quant (ADR 0012); v1 được gỡ cùng 21 tiêu chí.
 
 ## Hợp đồng tương lai chỉ số
-- GET /api/v1/futures/{underlying}?start=&capital= (underlying VN30 hoặc VN100) -> FuturesSummary: hợp đồng gần nhất và ngày đáo hạn, basis so với chỉ số, ATR, biến động, tín hiệu xu hướng, khối lượng gợi ý theo vốn, kết quả backtest, 10 giao dịch gần nhất và tối đa 250 phiên giá gần nhất (không lưu). Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), trừ 1 quota analysis, hoàn lại khi không tạo được kết quả vì bất kỳ lỗi nào (503 với mã lỗi nguồn hoặc FUTURES_UNAVAILABLE). Kết quả cache trong bộ nhớ 20 phút, cache hit vẫn trừ quota. Chỉ có hợp đồng tháng gần nhất, chưa có đường cong kỳ hạn.
+- GET /api/v1/futures/{underlying}?start=&capital= (underlying VN30 hoặc VN100) -> FuturesSummary: hợp đồng gần nhất và ngày đáo hạn, basis so với chỉ số, ATR, biến động, xu hướng ngày (bối cảnh chưa kiểm định), thư viện chiến lược trong phiên VN30F (`intraday`: trạng thái hôm nay, sức khoẻ edge, backtest, số liệu kiểm định), khối lượng gợi ý theo vốn, kết quả backtest, 10 giao dịch gần nhất và tối đa 250 phiên giá gần nhất (không lưu). Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), trừ 1 quota analysis, hoàn lại khi không tạo được kết quả vì bất kỳ lỗi nào (503 với mã lỗi nguồn hoặc FUTURES_UNAVAILABLE). Kết quả cache trong bộ nhớ 20 phút, cache hit vẫn trừ quota. Chỉ có hợp đồng tháng gần nhất, chưa có đường cong kỳ hạn.
 Mã lỗi: UNKNOWN_UNDERLYING, INVALID_RANGE, QUOTA_EXCEEDED, DNSE_CREDENTIAL_MISSING, PROVIDER_ERROR, NO_DATA.
 
 ## Thị trường, danh mục, gói
