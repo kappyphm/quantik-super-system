@@ -45,7 +45,7 @@ def test_deep_report_full_shape_uptrend():
     scored = score_symbol("FPT", bars, index)
     deep = build_deep_report("FPT", bars, index, scored)
 
-    assert deep["policy"] == "absolute-deep-1"
+    assert deep["policy"] == "absolute-deep-2"
     assert deep["data_quality"]["status"] == "PASS"
     assert deep["data_quality"]["hard_fail"] is False
     assert deep["liquidity"]["adv20_vnd"] > 0
