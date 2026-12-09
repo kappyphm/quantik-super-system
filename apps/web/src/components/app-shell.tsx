@@ -33,6 +33,7 @@ import {
 } from "@/lib/api";
 import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
 import { LocaleToggle } from "@/components/locale-toggle";
+import { loginHrefForCurrentPage } from "@/lib/next-path";
 
 function navItems(t: Translate) {
   return [
@@ -91,8 +92,19 @@ export function redirectIfAuthError(
 ): boolean {
   if (!isAuthError(error)) return false;
   clearSession();
-  router.replace("/login");
+  router.replace(loginHrefForCurrentPage());
   return true;
+}
+
+function subscribeLocation(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+
+/** Login link that returns to the current page after signing in. */
+export function useLoginHref(): string {
+  usePathname();
+  return useSyncExternalStore(subscribeLocation, loginHrefForCurrentPage, () => "/login");
 }
 
 export function ErrorNotice({ message }: { message: string }) {
@@ -105,15 +117,16 @@ export function ErrorNotice({ message }: { message: string }) {
 
 export function LoginRequired() {
   const t = useT();
+  const href = useLoginHref();
   return (
     <section className="panel p-6 max-[640px]:p-[18px]">
-      <h1 className="my-3.5 text-[clamp(24px,4vw,36px)] font-normal">
+      <h2 className="my-3.5 text-[clamp(24px,4vw,36px)] font-normal">
         {t("can_dang_nhap")}
-      </h1>
+      </h2>
       <p className="my-3 leading-[1.7]">
-        {t("dang_nhap_de_quan_ly_tai_khoan_va_mua_goi_phan_t")}
+        {t("dang_nhap_de_tiep_tuc_quay_lai_trang_nay")}
       </p>
-      <Link href="/login" className="btn-primary">
+      <Link href={href} className="btn-primary">
         {t("dang_nhap")}
       </Link>
     </section>
@@ -202,6 +215,7 @@ export function AppShell({
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const loggedIn = useLoggedIn();
+  const loginHref = useLoginHref();
   const t = useT();
   useDocumentLang();
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "dark" as const);
@@ -238,7 +252,7 @@ export function AppShell({
       .catch((err: unknown) => {
         if (!cancelled && isAuthError(err)) {
           clearSession();
-          router.replace("/login");
+          router.replace(loginHrefForCurrentPage());
         }
       });
     return () => {
@@ -387,7 +401,7 @@ export function AppShell({
                 </button>
               </span>
             ) : (
-              <Link href="/login" className="text-sm text-[var(--accent)]">
+              <Link href={loginHref} className="text-sm text-[var(--accent)]">
                 {t("dang_nhap")}
               </Link>
             )}

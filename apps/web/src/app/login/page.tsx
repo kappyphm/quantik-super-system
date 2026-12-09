@@ -11,6 +11,7 @@ import {
   setSession,
 } from "@/lib/api";
 import { useLoggedIn } from "@/components/app-shell";
+import { nextOrDefault, rememberNext } from "@/lib/next-path";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
 
@@ -42,12 +43,13 @@ function LoginContent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const next = nextOrDefault(searchParams.get("next"));
   const urlError = searchParams.get("error");
   const urlErrorText = urlError ? errorText(urlError, t) : null;
 
   useEffect(() => {
-    if (loggedIn) router.replace("/account");
-  }, [loggedIn, router]);
+    if (loggedIn) router.replace(next);
+  }, [loggedIn, next, router]);
 
   async function onGoogle() {
     if (busy) return;
@@ -64,6 +66,7 @@ function LoginContent() {
         setError(t("dia_chi_dang_nhap_khong_hop_le"));
         return;
       }
+      rememberNext(next);
       window.location.href = url.href;
     } catch (err) {
       setError(errorMessage(err));
@@ -80,7 +83,7 @@ function LoginContent() {
     try {
       const response = await demoExchange(code.trim());
       setSession(response.access_token, response.account.id, response.refresh_token);
-      router.replace("/account");
+      router.replace(next);
     } catch (err) {
       setError(errorMessage(err));
     } finally {

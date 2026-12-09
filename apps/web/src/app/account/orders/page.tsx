@@ -3,7 +3,8 @@
 import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { PaymentResult, usePaymentReturn } from "./payment-result";
 import {
   AppShell,
   ErrorNotice,
@@ -21,6 +22,8 @@ export default function AccountOrdersPage() {
   const t = useT();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const paymentReturn = usePaymentReturn();
+  const onOrders = useCallback((next: Order[]) => setOrders(next), []);
 
   useEffect(() => {
     if (!ready) return;
@@ -50,6 +53,9 @@ export default function AccountOrdersPage() {
   return (
     <AppShell title={t("don_hang")}>
       <div className="flex flex-col gap-4">
+        {paymentReturn ? (
+          <PaymentResult result={paymentReturn} orders={orders} onOrders={onOrders} />
+        ) : null}
         {error ? <ErrorNotice message={error} /> : null}
         {orders === null && !error ? <LoadingText /> : null}
         {orders !== null && orders.length === 0 ? (

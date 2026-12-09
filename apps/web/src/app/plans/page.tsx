@@ -1,5 +1,6 @@
 "use client";
 
+import { loginHref } from "@/lib/next-path";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -107,7 +108,7 @@ function PlanCard({
           {buyingCode === plan.code ? t("dang_tao_don") : t("tiep_tuc_thanh_toan")}
         </button>
       ) : (
-        <Link href="/login" className="btn-primary w-full">
+        <Link href={loginHref("/plans")} className="btn-primary w-full">
           {t("dang_nhap_de_mua")}
         </Link>
       )}
