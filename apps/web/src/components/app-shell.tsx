@@ -372,14 +372,14 @@ export function AppShell({
               /
             </kbd>
           </form>
-          <div className="flex shrink-0 items-center gap-3.5 max-[700px]:ml-auto">
-            <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)]">
+          <div className="flex shrink-0 items-center gap-3.5 max-[700px]:ml-auto max-[700px]:gap-2.5">
+            <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)] max-[700px]:hidden">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
               {contextLabel(pathname, t)}
             </span>
             {loggedIn ? (
               <span className="flex items-center gap-3 text-sm">
-                <Link href="/account" className="max-w-40 truncate hover:underline">
+                <Link href="/account" className="max-w-40 truncate hover:underline max-[700px]:max-w-24">
                   {me?.account.display_name || me?.account.email || t("tai_khoan")}
                 </Link>
                 <button type="button" onClick={onLogout} className="hover:underline">

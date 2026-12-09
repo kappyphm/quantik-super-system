@@ -370,3 +370,47 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Quant report visuals */
+@keyframes q-draw-in {
+  from { stroke-dashoffset: 1; }
+}
+
+@keyframes q-ring-in {
+  from { stroke-dashoffset: 100; }
+}
+
+@keyframes q-radar-in {
+  from { opacity: 0; transform: scale(0.2); }
+}
+
+@keyframes q-grow-x {
+  from { transform: scaleX(0); }
+}
+
+.q-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: q-draw-in 1100ms var(--ease-out) both;
+}
+
+.q-ring-arc {
+  animation: q-ring-in 1100ms var(--ease-out) both;
+}
+
+.q-radar-shape {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: q-radar-in 800ms var(--ease-out) both;
+}
+
+.q-bar,
+.q-grow-right {
+  transform-origin: left center;
+  animation: q-grow-x 800ms var(--ease-out) both;
+}
+
+.q-grow-left {
+  transform-origin: right center;
+  animation: q-grow-x 800ms var(--ease-out) both;
+}
