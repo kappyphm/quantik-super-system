@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
@@ -621,7 +622,7 @@ function AnalysisContent() {
 
         <Panel title={t("lich_su_phan_tich")}>
           {historyLoading ? (
-            <p className="px-[22px] py-4 text-sm text-[var(--muted)]">{t("dang_tai")}</p>
+            <LoadingText className="px-[22px] py-4" />
           ) : history.length === 0 ? (
             <p className="px-[22px] py-4 text-sm text-[var(--muted)]">
               {t("chua_co_yeu_cau_phan_tich_nao")}

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -52,7 +53,7 @@ export default function AccountPaymentsPage() {
     <AppShell title={t("lich_su_thanh_toan")}>
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice message={error} /> : null}
-        {payments === null && !error ? <p>{t("dang_tai")}</p> : null}
+        {payments === null && !error ? <LoadingText /> : null}
         {payments !== null && payments.length === 0 ? (
           <p>{t("chua_co_thanh_toan_nao")}</p>
         ) : null}

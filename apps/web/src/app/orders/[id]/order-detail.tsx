@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -105,7 +106,7 @@ export default function OrderDetail({ id }: { id: string }) {
             {notice}
           </p>
         ) : null}
-        {order === null && !error ? <p>{t("dang_tai")}</p> : null}
+        {order === null && !error ? <LoadingText /> : null}
 
         {order ? (
           <>

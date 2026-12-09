@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -351,7 +352,7 @@ export default function PortfolioPage() {
     >
       <div className="flex flex-col gap-6">
         {error ? <ErrorNotice message={error} /> : null}
-        {loading ? <p>{t("dang_tai")}</p> : null}
+        {loading ? <LoadingText /> : null}
 
         {positions !== null && positions.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-3">

@@ -406,11 +406,13 @@ export function AppShell({
           id="workspace"
           className="mx-auto max-w-[1660px] p-8 max-[1250px]:px-6 max-[1250px]:py-7 max-[900px]:px-5 max-[900px]:py-[26px] max-[700px]:px-[18px] max-[700px]:pt-6 max-[700px]:pb-8"
         >
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <PageHeading title={title} description={description}>
-            {actions}
-          </PageHeading>
-          {children}
+          <div className="motion-enter">
+            {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+            <PageHeading title={title} description={description}>
+              {actions}
+            </PageHeading>
+            {children}
+          </div>
         </main>
       </div>
     </div>

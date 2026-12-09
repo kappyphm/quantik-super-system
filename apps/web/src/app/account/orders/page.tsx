@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -50,7 +51,7 @@ export default function AccountOrdersPage() {
     <AppShell title={t("don_hang")}>
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice message={error} /> : null}
-        {orders === null && !error ? <p>{t("dang_tai")}</p> : null}
+        {orders === null && !error ? <LoadingText /> : null}
         {orders !== null && orders.length === 0 ? (
           <p>{t("chua_co_don_hang_nao")}</p>
         ) : null}

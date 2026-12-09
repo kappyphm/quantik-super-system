@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -145,7 +146,7 @@ export default function ScreenerPage() {
     return (
       <AppShell {...heading}>
         <div className="scr-board">
-          {checkingLatest ? <p role="status">{t("dang_tai")}</p> : null}
+          {checkingLatest ? <LoadingText lines={4} /> : null}
           {!checkingLatest && noRun ? (
             <section className="scr-empty" role="status">
               <h2>{t("chua_co_phien_quet_nao_duoc_cong_bo")}</h2>
@@ -168,7 +169,7 @@ export default function ScreenerPage() {
 
   return (
     <AppShell {...heading}>
-      <div className="scr-board">
+      <div className="scr-board motion-stagger">
         <div className="scr-view-switch" role="group" aria-label={t("quet_toan_san")}>
           {groups(t).map((item) => (
             <button
@@ -191,7 +192,7 @@ export default function ScreenerPage() {
         ) : null}
 
         {error ? <ErrorNotice message={error} /> : null}
-        {loading ? <p role="status">{t("dang_tai")}</p> : null}
+        {loading ? <LoadingText lines={6} /> : null}
         {!loading && noRun ? (
           <section className="scr-empty" role="status">
             <h2>{t("chua_co_phien_quet_nao_duoc_cong_bo")}</h2>
@@ -269,7 +270,7 @@ export default function ScreenerPage() {
         ) : null}
 
         {selected ? (
-          <section className="scr-detail" aria-label={`${selected.symbol} · ${t("chi_tiet_screening")}`}>
+          <section className="scr-detail motion-pop" aria-label={`${selected.symbol} · ${t("chi_tiet_screening")}`}>
             <div className="scr-heading">
               <h3>
                 {selected.symbol} · {t("chi_tiet_screening")}
@@ -325,7 +326,7 @@ const BAR_COLUMNS = [70, 118, 166, 214, 262, 310, 358, 406];
 
 function ScanActivation({ t, onActivate }: { t: Translate; onActivate: () => void }) {
   return (
-    <section className="scr-gate" aria-label={t("kich_hoat_ket_qua")}>
+    <section className="scr-gate motion-pop" aria-label={t("kich_hoat_ket_qua")}>
       <div className="scr-gate-copy">
         <span className="scr-tag">
           <i /> {t("phan_tich_toan_thi_truong")}
