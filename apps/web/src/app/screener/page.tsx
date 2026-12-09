@@ -16,25 +16,16 @@ import {
   errorMessage,
   getLatestScreening,
   getScreeningBoard,
-  getScreeningResults,
   type ScreeningRow,
   type ScreeningRunHeader,
 } from "@/lib/api";
 import { useT, type Translate } from "@/lib/i18n";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { formatNumber, formatSignedPct } from "@/components/quant/format";
-import { assessment, detailFacts, priceOf, rejectionText, runStatus, volumeRatio } from "./labels";
+import { formatNumber } from "@/components/quant/format";
+import { assessment, detailFacts, rejectionText, runStatus } from "./labels";
+import { ScreeningSheet } from "./screening-sheet";
+import { SHEET_COLUMN_COUNT } from "./sheet-columns";
 import "./screener.css";
-
-function groups(t: Translate) {
-  return [
-    { value: "overall", label: t("tong_the") },
-    { value: "distribution", label: t("phan_phoi") },
-    { value: "strong", label: t("manh") },
-    { value: "accumulation", label: t("tich_luy") },
-    { value: "all", label: t("tat_ca") },
-  ];
-}
 
 function isQuotaError(err: unknown): boolean {
   return err instanceof ApiError && err.code === "SCREENING_QUOTA_EXCEEDED";
@@ -46,7 +37,6 @@ export default function ScreenerPage() {
   const t = useT();
   const [activated, setActivated] = useState(false);
   const [checkingLatest, setCheckingLatest] = useState(true);
-  const [group, setGroup] = useState("overall");
   const [header, setHeader] = useState<ScreeningRunHeader | null>(null);
   const [rows, setRows] = useState<ScreeningRow[]>([]);
   const [noRun, setNoRun] = useState(false);
@@ -104,10 +94,7 @@ export default function ScreenerPage() {
           setRows([]);
           return;
         }
-        const data =
-          group === "overall"
-            ? await getScreeningBoard(latest.run.run_id)
-            : await getScreeningResults(latest.run.run_id, group);
+        const data = await getScreeningBoard(latest.run.run_id);
         if (cancelled) return;
         setNoRun(false);
         setQuotaExhausted(false);
@@ -129,21 +116,22 @@ export default function ScreenerPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, activated, group, router]);
+  }, [ready, activated, router]);
 
-  function onGroupChange(value: string) {
-    setGroup(value);
-    setLoading(true);
-    setError(null);
-    setSelected(null);
-  }
 
-  const rankOf = (row: ScreeningRow) =>
-    group === "distribution" ? row.rank_distribution : row.rank_overall;
+
+  const best = rows
+    .filter((row) => row.rank_overall != null)
+    .sort((a, b) => (a.rank_overall as number) - (b.rank_overall as number))
+    .slice(0, 5);
+  const caution = rows
+    .filter((row) => row.rank_distribution != null)
+    .sort((a, b) => (a.rank_distribution as number) - (b.rank_distribution as number))
+    .slice(0, 5);
 
   const heading = {
     title: t("quet_toan_san"),
-    description: t("hai_bang_xep_hang_theo_ban_quet_gan_nhat_da_cong"),
+    description: t("mo_ta_quet_5_5", { n: SHEET_COLUMN_COUNT }),
   };
 
   if (!ready) {
@@ -182,18 +170,6 @@ export default function ScreenerPage() {
   return (
     <AppShell {...heading}>
       <div className="scr-board motion-stagger">
-        <div className="scr-view-switch" role="group" aria-label={t("quet_toan_san")}>
-          {groups(t).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={group === item.value}
-              onClick={() => onGroupChange(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
 
         {quotaExhausted ? (
           <section className="scr-empty" role="status">
@@ -237,103 +213,25 @@ export default function ScreenerPage() {
 
         {!loading && rows.length > 0 ? (
           <>
-            <div className="scr-table-frame scr-desktop-only">
-              <div className="scr-scroll">
-                <table className="scr-table">
-                  <thead>
-                    <tr>
-                      <th>{t("ma_2")}</th>
-                      <th>{t("hang")}</th>
-                      <th>{t("diem_tong_2")}</th>
-                      <th>{t("danh_gia_2")}</th>
-                      <th className="scr-num">{t("gia")}</th>
-                      <th className="scr-num">{t("thay_doi_1_phien")}</th>
-                      <th className="scr-num">{t("thay_doi_20_phien")}</th>
-                      <th className="scr-num">{t("kl_so_tb20")}</th>
-                      <th>{t("dat_dieu_kien_cung")}</th>
-                      <th>{t("ly_do_loai")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => {
-                      const price = priceOf(row);
-                      const tag = assessment(row.assessment, t);
-                      const ratio = volumeRatio(row);
-                      return (
-                        <tr
-                          key={row.symbol}
-                          onClick={() => setSelected(row)}
-                          aria-selected={selected?.symbol === row.symbol}
-                        >
-                          <td>
-                            <button
-                              type="button"
-                              className="scr-symbol"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setSelected(row);
-                              }}
-                            >
-                              {row.symbol}
-                            </button>
-                          </td>
-                          <td>{rankOf(row) ?? "-"}</td>
-                          <td>
-                            <ScoreBar value={row.overall_score} />
-                          </td>
-                          <td>
-                            <span className={`scr-chip scr-chip-${tag.tone}`}>{tag.label}</span>
-                          </td>
-                          <td className="scr-num">{formatNumber(price.close, 2)}</td>
-                          <td className={`scr-num ${toneOf(price.change1d)}`}>{formatSignedPct(price.change1d)}</td>
-                          <td className={`scr-num ${toneOf(price.change20d)}`}>{formatSignedPct(price.change20d)}</td>
-                          <td className="scr-num">{ratio == null ? "-" : `×${formatNumber(ratio, 2)}`}</td>
-                          <td className={row.hard_pass ? "scr-positive" : "scr-negative"}>
-                            {row.hard_pass ? t("co") : t("khong")}
-                          </td>
-                          <td className="scr-wrap">{rejectionText(row.rejection_reasons, t) || "-"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <ul className="scr-cards scr-mobile-only">
-              {rows.map((row) => {
-                const price = priceOf(row);
-                const tag = assessment(row.assessment, t);
-                const reasons = rejectionText(row.rejection_reasons, t);
-                return (
-                  <li key={row.symbol}>
-                    <button
-                      type="button"
-                      className="scr-card"
-                      aria-pressed={selected?.symbol === row.symbol}
-                      onClick={() => setSelected(row)}
-                    >
-                      <span className="scr-card-top">
-                        <span className="scr-card-rank">#{rankOf(row) ?? "-"}</span>
-                        <b className="scr-card-symbol">{row.symbol}</b>
-                        <span className={`scr-chip scr-chip-${tag.tone}`}>{tag.label}</span>
-                      </span>
-                      <ScoreBar value={row.overall_score} />
-                      <span className="scr-card-facts">
-                        <span>
-                          {t("gia")} <b>{formatNumber(price.close, 2)}</b>
-                        </span>
-                        <span className={toneOf(price.change1d)}>{formatSignedPct(price.change1d)}</span>
-                        <span className={row.hard_pass ? "scr-positive" : "scr-negative"}>
-                          {row.hard_pass ? t("dat_dieu_kien") : t("chua_dat_dieu_kien")}
-                        </span>
-                      </span>
-                      {reasons ? <span className="scr-card-reason">{reasons}</span> : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <ScreeningSheet
+              kind="opportunity"
+              title={t("sheet_title_best")}
+              description={t("sheet_desc_best")}
+              rows={best}
+              rankOf={(row) => row.rank_overall}
+              selected={selected?.symbol ?? null}
+              onSelect={setSelected}
+            />
+            <ScreeningSheet
+              kind="caution"
+              title={t("sheet_title_caution")}
+              description={t("sheet_desc_caution")}
+              rows={caution}
+              rankOf={(row) => row.rank_distribution}
+              selected={selected?.symbol ?? null}
+              onSelect={setSelected}
+            />
+            <p className="scr-notice">{t("sheet_disclaimer")}</p>
           </>
         ) : null}
 
@@ -384,23 +282,6 @@ export default function ScreenerPage() {
         ) : null}
       </div>
     </AppShell>
-  );
-}
-
-function toneOf(value: number | null): string {
-  if (value == null || value === 0) return "";
-  return value > 0 ? "scr-positive" : "scr-negative";
-}
-
-function ScoreBar({ value }: { value: number }) {
-  const clamped = Math.max(0, Math.min(100, value));
-  return (
-    <span className="scr-score">
-      <span className="scr-score-track" aria-hidden="true">
-        <span style={{ width: `${clamped}%` }} />
-      </span>
-      <span className="scr-score-value">{formatNumber(clamped, 0)}</span>
-    </span>
   );
 }
 

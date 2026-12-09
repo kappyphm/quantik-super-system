@@ -4,7 +4,15 @@ import { CircleHelp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 /** Small "?" button that explains a term on hover, focus or tap. */
-export function TermHint({ label, children }: { label: string; children: string }) {
+export function TermHint({
+  label,
+  children,
+  placement = "top",
+}: {
+  label: string;
+  children: string;
+  placement?: "top" | "bottom";
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const ref = useRef<HTMLSpanElement>(null);
@@ -37,7 +45,7 @@ export function TermHint({ label, children }: { label: string; children: string 
         aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(true)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--accent)]"
@@ -48,7 +56,9 @@ export function TermHint({ label, children }: { label: string; children: string 
         <span
           id={id}
           role="tooltip"
-          className="motion-pop absolute bottom-[calc(100%+8px)] left-1/2 z-30 w-[min(280px,80vw)] -translate-x-1/2 rounded border border-[var(--border)] bg-[var(--surface)] p-3 text-left text-[13px] leading-[1.6] font-normal text-[var(--text)] shadow-[0_16px_40px_#0006]"
+          className={`motion-pop absolute ${
+            placement === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]"
+          } left-1/2 z-30 w-[min(280px,80vw)] -translate-x-1/2 rounded border border-[var(--border)] bg-[var(--surface)] p-3 text-left text-[13px] leading-[1.6] font-sans font-normal tracking-normal whitespace-normal normal-case text-[var(--text)] shadow-[0_16px_40px_#0006]`}
         >
           {children}
         </span>
