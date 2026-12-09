@@ -2,12 +2,23 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import type { ScreeningRow } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import type { AnalysisReport, ScreeningRow } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import { useT, type Translate } from "@/lib/i18n";
 import { TermHint } from "@/components/quant/term-hint";
+import { assessment } from "./labels";
 import { SHEET_COLUMNS, SHEET_COLUMN_COUNT, SHEET_GROUPS, type CellValue } from "./sheet-columns";
 
-function Cell({ value }: { value: CellValue }) {
+export type QuantReports = Record<string, AnalysisReport | null | undefined>;
+
+function Cell({ value, t }: { value: CellValue; t: Translate }) {
+  if (value == null) {
+    return (
+      <span className="scr-missing" aria-label={t("chua_co_du_lieu")}>
+        —
+      </span>
+    );
+  }
   if (value.bar != null) {
     const clamped = Math.max(0, Math.min(100, value.bar));
     return (
@@ -19,18 +30,26 @@ function Cell({ value }: { value: CellValue }) {
       </span>
     );
   }
-  const tone = value.tone ? `scr-tone-${value.tone}` : "";
   if (value.chip) return <span className={`scr-chip scr-chip-${value.tone ?? "neutral"}`}>{value.text}</span>;
-  return <span className={tone}>{value.text}</span>;
+  return <span className={value.tone ? `scr-tone-${value.tone}` : undefined}>{value.text}</span>;
 }
 
-/** One of the two five-stock sheets: frozen symbol column, grouped headers, a "?" per column. */
+function analyseHref(symbol: string) {
+  return `/analysis?symbol=${encodeURIComponent(symbol)}`;
+}
+
+/**
+ * One of the two five-stock sheets. Screening supplies the stocks and their order;
+ * Quant columns come from the user's latest report for each symbol, when one exists.
+ */
 export function ScreeningSheet({
   kind,
   title,
   description,
   rows,
   rankOf,
+  reports,
+  session,
   selected,
   onSelect,
 }: {
@@ -39,6 +58,8 @@ export function ScreeningSheet({
   description: string;
   rows: ScreeningRow[];
   rankOf: (row: ScreeningRow) => number | null;
+  reports: QuantReports;
+  session: string | null;
   selected: string | null;
   onSelect: (row: ScreeningRow) => void;
 }) {
@@ -98,46 +119,73 @@ export function ScreeningSheet({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
-                    <tr
-                      key={row.symbol}
-                      onClick={() => onSelect(row)}
-                      aria-selected={selected === row.symbol}
-                    >
-                      <th scope="row">
-                        <span className="scr-symbol-line">
-                          <small>{String(rankOf(row) ?? "-").padStart(2, "0")}</small>
-                          <button
-                            type="button"
-                            className="scr-symbol"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onSelect(row);
-                            }}
-                          >
-                            {row.symbol}
-                          </button>
-                          <Link
-                            className="scr-quant-link"
-                            href={`/analysis?symbol=${encodeURIComponent(row.symbol)}`}
-                            aria-label={t("phan_tich_quant_ma", { symbol: row.symbol })}
-                            title={t("phan_tich_quant_ma", { symbol: row.symbol })}
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            <ArrowUpRight size={13} aria-hidden="true" />
-                          </Link>
-                        </span>
-                      </th>
-                      {SHEET_COLUMNS.map((column) => (
-                        <td
-                          key={column.key}
-                          className={[column.align === "right" ? "scr-num" : "", column.wide ? "scr-wrap" : ""].join(" ").trim() || undefined}
-                        >
-                          <Cell value={column.value(row, t)} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                  {rows.map((row) => {
+                    const report = reports[row.symbol] ?? null;
+                    const loadingReport = reports[row.symbol] === undefined;
+                    const tag = assessment(row.assessment, t);
+                    const reportSession = report?.last_session ?? null;
+                    return (
+                      <tr key={row.symbol} onClick={() => onSelect(row)} aria-selected={selected === row.symbol}>
+                        <th scope="row">
+                          <span className="scr-symbol-line">
+                            <small>{String(rankOf(row) ?? "-").padStart(2, "0")}</small>
+                            <button
+                              type="button"
+                              className="scr-symbol"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onSelect(row);
+                              }}
+                            >
+                              {row.symbol}
+                            </button>
+                            <Link
+                              className="scr-quant-link"
+                              href={analyseHref(row.symbol)}
+                              aria-label={t("phan_tich_quant_ma", { symbol: row.symbol })}
+                              title={t("phan_tich_quant_ma", { symbol: row.symbol })}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <ArrowUpRight size={13} aria-hidden="true" />
+                            </Link>
+                          </span>
+                          <span className={`scr-chip scr-chip-${tag.tone} scr-chip-small`}>{tag.label}</span>
+                        </th>
+                        {SHEET_COLUMNS.map((column) => {
+                          const className =
+                            [column.align === "right" ? "scr-num" : "", column.wide ? "scr-wrap" : ""].join(" ").trim() ||
+                            undefined;
+                          if (column.key === "action" && !report) {
+                            return (
+                              <td key={column.key} className={className}>
+                                {loadingReport ? (
+                                  <span className="skeleton block h-3 w-20" aria-hidden="true" />
+                                ) : (
+                                  <Link
+                                    href={analyseHref(row.symbol)}
+                                    className="scr-analyse-link"
+                                    onClick={(event) => event.stopPropagation()}
+                                  >
+                                    {t("phan_tich_ma_nay")}
+                                  </Link>
+                                )}
+                              </td>
+                            );
+                          }
+                          return (
+                            <td key={column.key} className={className}>
+                              <Cell value={column.value({ row, report, t })} t={t} />
+                              {column.key === "action" && reportSession && session && reportSession !== session ? (
+                                <small className="scr-report-session">
+                                  {t("bao_cao_phien", { date: formatDate(reportSession) })}
+                                </small>
+                              ) : null}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -145,42 +193,54 @@ export function ScreeningSheet({
 
           <ul className="scr-cards scr-mobile-only">
             {rows.map((row) => {
-              const values = Object.fromEntries(SHEET_COLUMNS.map((column) => [column.key, column.value(row, t)]));
+              const report = reports[row.symbol] ?? null;
+              const tag = assessment(row.assessment, t);
+              const value = (key: string) =>
+                SHEET_COLUMNS.find((column) => column.key === key)?.value({ row, report, t }) ?? null;
               return (
                 <li key={row.symbol}>
-                  <button
-                    type="button"
-                    className="scr-card"
-                    aria-pressed={selected === row.symbol}
-                    onClick={() => onSelect(row)}
-                  >
-                    <span className="scr-card-top">
+                  <div className="scr-card" data-selected={selected === row.symbol || undefined}>
+                    <button type="button" className="scr-card-top" onClick={() => onSelect(row)}>
                       <span className="scr-card-rank">#{rankOf(row) ?? "-"}</span>
                       <b className="scr-card-symbol">{row.symbol}</b>
-                      <Cell value={values.assessment} />
-                    </span>
-                    <Cell value={values.score} />
-                    <span className="scr-card-facts">
-                      <span>
-                        {t("gia")} <b>{values.close.text}</b>
-                      </span>
-                      <Cell value={values.change1d} />
-                      <span>
-                        20 {t("phien")} <Cell value={values.change20d} />
-                      </span>
-                      <span>
-                        KL <b>{values.vol_ratio.text}</b>
-                      </span>
-                    </span>
-                    <span className="scr-card-facts">
-                      <span>
-                        {t("assess_strong")} <b>{values.strong.text}</b>
-                      </span>
-                      <span>
-                        {t("assess_distribution")} <b>{values.distribution.text}</b>
-                      </span>
-                    </span>
-                  </button>
+                      <span className={`scr-chip scr-chip-${tag.tone}`}>{tag.label}</span>
+                    </button>
+                    {report ? (
+                      <>
+                        <span className="scr-card-facts">
+                          <Cell value={value("action")} t={t} />
+                          <Cell value={value("score")} t={t} />
+                        </span>
+                        <span className="scr-card-facts">
+                          <span>
+                            {t("sheet_col_net_forecast")} <Cell value={value("net_forecast")} t={t} />
+                          </span>
+                          <span>
+                            {t("lbl_sharpe")} <Cell value={value("sharpe")} t={t} />
+                          </span>
+                        </span>
+                        {report.deep?.trade_plan?.valid ? (
+                          <span className="scr-card-facts">
+                            <span>
+                              Entry <b>{value("entry")?.text}</b>
+                            </span>
+                            <span>
+                              SL <b>{value("stop_loss")?.text}</b>
+                            </span>
+                            <span>
+                              TP1 <b>{value("take_profit_1")?.text}</b>
+                            </span>
+                          </span>
+                        ) : null}
+                      </>
+                    ) : reports[row.symbol] === null ? (
+                      <Link href={analyseHref(row.symbol)} className="scr-analyse-link">
+                        {t("phan_tich_ma_nay")} ↗
+                      </Link>
+                    ) : (
+                      <span className="skeleton block h-3 w-32" aria-hidden="true" />
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -192,7 +252,7 @@ export function ScreeningSheet({
         <span>
           {SHEET_COLUMN_COUNT} {t("cot")} · {t("cuon_ngang_de_xem")} ↔
         </span>
-        <span>{t("bam_dau_hoi_de_xem_dinh_nghia")}</span>
+        <span>{t("sheet_footer_quant")}</span>
       </p>
     </section>
   );

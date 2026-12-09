@@ -15,6 +15,7 @@ import {
   ApiError,
   errorMessage,
   getLatestScreening,
+  getLatestReportBySymbol,
   getScreeningBoard,
   type ScreeningRow,
   type ScreeningRunHeader,
@@ -23,9 +24,31 @@ import { useT, type Translate } from "@/lib/i18n";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatNumber } from "@/components/quant/format";
 import { assessment, detailFacts, rejectionText, runStatus } from "./labels";
-import { ScreeningSheet } from "./screening-sheet";
+import { ScreeningSheet, type QuantReports } from "./screening-sheet";
 import { SHEET_COLUMN_COUNT } from "./sheet-columns";
 import "./screener.css";
+
+function topBy(rows: ScreeningRow[], key: "rank_overall" | "rank_distribution"): ScreeningRow[] {
+  return rows
+    .filter((row) => row[key] != null)
+    .sort((a, b) => (a[key] as number) - (b[key] as number))
+    .slice(0, 5);
+}
+
+function reportSymbols(rows: ScreeningRow[]): string[] {
+  return [...new Set([...topBy(rows, "rank_overall"), ...topBy(rows, "rank_distribution")].map((row) => row.symbol))];
+}
+
+/** Latest Quant report per symbol, read-only; a failed read counts as no report. */
+async function fetchReports(symbols: string[]): Promise<QuantReports> {
+  const results = await Promise.allSettled(symbols.map((symbol) => getLatestReportBySymbol(symbol)));
+  return Object.fromEntries(
+    symbols.map((symbol, index) => {
+      const result = results[index];
+      return [symbol, result.status === "fulfilled" && result.value ? result.value.report : null];
+    }),
+  );
+}
 
 function isQuotaError(err: unknown): boolean {
   return err instanceof ApiError && err.code === "SCREENING_QUOTA_EXCEEDED";
@@ -44,6 +67,7 @@ export default function ScreenerPage() {
   const [error, setError] = useState<string | null>(null);
   const [quotaExhausted, setQuotaExhausted] = useState(false);
   const [selected, setSelected] = useState<ScreeningRow | null>(null);
+  const [reports, setReports] = useState<QuantReports>({});
   const detailRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -100,6 +124,11 @@ export default function ScreenerPage() {
         setQuotaExhausted(false);
         setHeader(data.header);
         setRows(data.rows);
+        const symbols = reportSymbols(data.rows);
+        setReports(Object.fromEntries(symbols.map((symbol) => [symbol, undefined])));
+        void fetchReports(symbols).then((loaded) => {
+          if (!cancelled) setReports(loaded);
+        });
       } catch (err) {
         if (cancelled) return;
         if (isQuotaError(err)) {
@@ -120,14 +149,8 @@ export default function ScreenerPage() {
 
 
 
-  const best = rows
-    .filter((row) => row.rank_overall != null)
-    .sort((a, b) => (a.rank_overall as number) - (b.rank_overall as number))
-    .slice(0, 5);
-  const caution = rows
-    .filter((row) => row.rank_distribution != null)
-    .sort((a, b) => (a.rank_distribution as number) - (b.rank_distribution as number))
-    .slice(0, 5);
+  const best = topBy(rows, "rank_overall");
+  const caution = topBy(rows, "rank_distribution");
 
   const heading = {
     title: t("quet_toan_san"),
@@ -219,6 +242,8 @@ export default function ScreenerPage() {
               description={t("sheet_desc_best")}
               rows={best}
               rankOf={(row) => row.rank_overall}
+              reports={reports}
+              session={header?.data_session ?? null}
               selected={selected?.symbol ?? null}
               onSelect={setSelected}
             />
@@ -228,6 +253,8 @@ export default function ScreenerPage() {
               description={t("sheet_desc_caution")}
               rows={caution}
               rankOf={(row) => row.rank_distribution}
+              reports={reports}
+              session={header?.data_session ?? null}
               selected={selected?.symbol ?? null}
               onSelect={setSelected}
             />
