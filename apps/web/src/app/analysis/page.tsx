@@ -11,7 +11,6 @@ import {
 import {
   AppShell,
   ErrorNotice,
-  PageHeading,
   Panel,
   redirectIfAuthError,
   LoginRequired,
@@ -218,7 +217,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
           </div>
         </dl>
         {deep.action?.reason_codes && deep.action.reason_codes.length > 0 ? (
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-3 text-sm text-[var(--muted)]">
             {t("ma_ly_do")}: {deep.action.reason_codes.join(", ")}
           </p>
         ) : null}
@@ -227,7 +226,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
       <section className="panel p-5">
         <h3 className="text-base font-semibold">{t("ke_hoach_giao_dich")}</h3>
         {plan?.valid ? null : (
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-sm text-[var(--muted)]">
             {t("ke_hoach_chua_hop_le")}{plan?.reason ? `: ${plan.reason}` : ""}.
           </p>
         )}
@@ -310,7 +309,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
             return (
               <div key={axis} className="flex items-center gap-3 text-sm">
                 <span className="w-44 shrink-0">{label(RADAR_LABELS, axis, t)}</span>
-                <span className="h-2 flex-1 rounded bg-zinc-200 dark:bg-zinc-800">
+                <span className="h-2 flex-1 rounded bg-[var(--raised)]">
                   <span
                     className="block h-2 rounded bg-[var(--accent)]"
                     style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }}
@@ -350,14 +349,14 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-zinc-200 text-left dark:border-zinc-800">
+              <tr className="border-b border-[var(--border)] text-left text-[var(--muted)]">
                 <th className="py-2 pr-3 font-medium">Module</th>
                 <th className="py-2 font-medium">{t("ket_qua")}</th>
               </tr>
             </thead>
             <tbody>
               {Object.entries(modules).map(([name, mod]) => (
-                <tr key={name} className="border-b border-zinc-100 dark:border-zinc-900">
+                <tr key={name} className="border-b border-[var(--border)]">
                   <td className="py-2 pr-3 font-medium">{label(MODULE_LABELS, name, t)}</td>
                   <td className="py-2">{moduleSummary(mod, t)}</td>
                 </tr>
@@ -366,7 +365,7 @@ function DeepReportView({ report }: { report: AnalysisReport }) {
           </table>
         </div>
         {Object.keys(errors).length > 0 ? (
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-3 text-sm text-[var(--muted)]">
             {t("thanh_phan_loi")}:{" "}
             {Object.entries(errors)
               .map(([name, reason]) => `${label(MODULE_LABELS, name, t)} (${reason})`)
@@ -535,18 +534,20 @@ function AnalysisContent() {
 
   if (!ready) {
     return (
-      <AppShell title={t("phan_tich_2")}>
+      <AppShell
+        title={t("phan_tich_quant")}
+        description={t("hieu_tin_hieu_xem_cac_kich_ban_va_biet_nhung_rui")}
+      >
         <LoginRequired />
       </AppShell>
     );
   }
 
   return (
-    <AppShell title={t("phan_tich_2")}>
-      <PageHeading
-        title={t("phan_tich_quant")}
-        description={t("hieu_tin_hieu_xem_cac_kich_ban_va_biet_nhung_rui")}
-      >
+    <AppShell
+      title={t("phan_tich_quant")}
+      description={t("hieu_tin_hieu_xem_cac_kich_ban_va_biet_nhung_rui")}
+      actions={
         <form onSubmit={onSubmit} className="flex items-center gap-2.5">
           <input
             id="analysis-symbol"
@@ -557,13 +558,14 @@ function AnalysisContent() {
             onChange={(event) => setSymbol(event.target.value.toUpperCase())}
             required
             autoComplete="off"
-            className="min-h-[42px] w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-3 uppercase"
+            className="min-h-11 w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-3 font-mono uppercase"
           />
-          <button type="submit" disabled={submitting} className="btn-primary">
+          <button type="submit" disabled={submitting} className="btn-secondary">
             {submitting ? t("dang_gui_yeu_cau") : t("chon_ma")}
           </button>
         </form>
-      </PageHeading>
+      }
+    >
       <div className="flex flex-col gap-6">
 
         {error ? <ErrorNotice message={error} /> : null}
@@ -594,7 +596,7 @@ function AnalysisContent() {
             </dl>
 
             {!isTerminalAnalysisStatus(job.status) ? (
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm text-[var(--muted)]">
                 {t("dang_cho_ket_qua")}
               </p>
             ) : null}

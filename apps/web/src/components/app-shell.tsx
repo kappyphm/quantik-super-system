@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -105,11 +106,11 @@ export function ErrorNotice({ message }: { message: string }) {
 export function LoginRequired() {
   const t = useT();
   return (
-    <section className="panel p-6">
-      <h1 className="mb-3 text-[32px] leading-tight font-semibold tracking-[-1px]">
+    <section className="panel p-6 max-[640px]:p-[18px]">
+      <h1 className="my-3.5 text-[clamp(24px,4vw,36px)] font-normal">
         {t("can_dang_nhap")}
       </h1>
-      <p className="mb-5 leading-7">
+      <p className="my-3 leading-[1.7]">
         {t("dang_nhap_de_quan_ly_tai_khoan_va_mua_goi_phan_t")}
       </p>
       <Link href="/login" className="btn-primary">
@@ -129,17 +130,19 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-wrap items-center justify-between gap-6">
+    <div className="mb-7 flex items-center justify-between gap-6 max-[900px]:items-start max-[900px]:gap-4 max-[700px]:mb-[22px] max-[700px]:flex-wrap">
       <div>
-        <h1 className="mb-2 text-[32px] leading-[1.2] font-semibold tracking-[-1.1px]">
+        <h1 className="mb-[9px] text-[32px] leading-[1.2] font-semibold tracking-[-1.1px] max-[900px]:text-[30px]">
           {title}
         </h1>
         {description ? (
-          <p className="m-0 text-base text-[var(--muted)]">{description}</p>
+          <p className="m-0 text-base text-[var(--muted)] max-[900px]:text-[15px] max-[700px]:leading-[1.65]">
+            {description}
+          </p>
         ) : null}
       </div>
       {children ? (
-        <div className="flex shrink-0 items-center gap-2.5">{children}</div>
+        <div className="flex shrink-0 items-center gap-2.5 max-[700px]:gap-2">{children}</div>
       ) : null}
     </div>
   );
@@ -185,11 +188,13 @@ function contextLabel(pathname: string, t: Translate): string {
 
 export function AppShell({
   title,
+  eyebrow,
   description,
   actions,
   children,
 }: {
   title: string;
+  eyebrow?: string;
   description?: string;
   actions?: ReactNode;
   children: ReactNode;
@@ -274,20 +279,28 @@ export function AppShell({
       ) : null}
       <aside
         id="terminal-navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[216px] flex-col gap-2 border-r border-[var(--border)] bg-[var(--surface)] px-3 py-5 max-[900px]:w-[192px] max-[700px]:transition-transform max-[700px]:duration-200 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[216px] flex-col border-r border-[var(--border)] bg-[var(--surface)] px-4 pt-[29px] pb-6 max-[900px]:w-[192px] max-[900px]:px-3 max-[700px]:w-[250px] max-[700px]:transition-transform max-[700px]:duration-[220ms] ${
           mobile ? "max-[700px]:translate-x-0" : "max-[700px]:-translate-x-full"
         }`}
       >
         <Link
           href="/"
           aria-label={t("quantik_trang_chu")}
-          className="flex items-center gap-[11px] px-3 text-[25px] font-semibold tracking-[-1px]"
+          className="flex items-center gap-[11px] px-3 text-[25px] font-semibold tracking-[-1px] max-[900px]:gap-2 max-[900px]:px-2 max-[900px]:text-[22px] max-[700px]:text-[25px]"
         >
+          <Image
+            src="/quantik-logo.jpg"
+            width={38}
+            height={38}
+            alt=""
+            className="rounded object-cover max-[900px]:h-8 max-[900px]:w-8 max-[700px]:h-[38px] max-[700px]:w-[38px]"
+            priority
+          />
           <span>
             Quan<span className="text-[var(--accent)]">Tik</span>
           </span>
         </Link>
-        <nav aria-label={t("dieu_huong_chinh")} className="mt-6 flex flex-col gap-1">
+        <nav aria-label={t("dieu_huong_chinh")} className="mt-12 grid gap-[7px] max-[700px]:mt-[34px]">
           {navItems(t).map(({ href, label, icon: Icon }) => {
             const active =
               pathname === href ||
@@ -299,13 +312,13 @@ export function AppShell({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 onClick={() => setMobile(false)}
-                className={`flex items-center gap-3 rounded px-3 py-2.5 text-sm ${
+                className={`flex items-center gap-3 rounded px-3 py-[13px] text-[15px] font-medium max-[900px]:gap-[9px] max-[900px]:px-[9px] max-[900px]:py-3 max-[900px]:text-sm max-[700px]:px-3 max-[700px]:py-3.5 max-[700px]:text-base ${
                   active
-                    ? "border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    ? "border border-[color-mix(in_srgb,var(--accent)_18%,transparent)] bg-[var(--accent-soft)] text-[var(--accent)]"
                     : "border border-transparent text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
                 }`}
               >
-                <Icon size={20} />
+                <Icon size={20} className="shrink-0" />
                 <span>{label}</span>
                 {active ? <ChevronRight size={16} className="ml-auto" /> : null}
               </Link>
@@ -393,6 +406,7 @@ export function AppShell({
           id="workspace"
           className="mx-auto max-w-[1660px] p-8 max-[1250px]:px-6 max-[1250px]:py-7 max-[900px]:px-5 max-[900px]:py-[26px] max-[700px]:px-[18px] max-[700px]:pt-6 max-[700px]:pb-8"
         >
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
           <PageHeading title={title} description={description}>
             {actions}
           </PageHeading>

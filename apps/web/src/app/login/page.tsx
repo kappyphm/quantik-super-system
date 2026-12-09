@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
@@ -90,13 +91,23 @@ function LoginContent() {
   return (
     <div className="terminal flex min-h-screen items-center justify-center p-4" data-theme="dark">
       <section className="panel w-[min(100%,460px)] p-9 max-[640px]:px-[22px] max-[640px]:py-[26px]">
-        <div className="mb-[26px] flex items-center justify-between gap-3 text-2xl font-semibold tracking-[-1px]">
-          <span>
-            Quan<span className="text-[var(--accent)]">Tik</span>
+        <div className="mb-[26px] flex items-center justify-between gap-3 text-2xl font-semibold">
+          <span className="flex items-center gap-3">
+            <Image
+              src="/quantik-logo.jpg"
+              width={38}
+              height={38}
+              alt=""
+              className="rounded"
+              priority
+            />
+            <span>
+              Quan<span className="text-[var(--accent)]">Tik</span>
+            </span>
           </span>
           <LocaleToggle className="tracking-normal" />
         </div>
-        <h1 className="my-3.5 text-[26px] font-semibold">{t("dang_nhap_he_thong")}</h1>
+        <h1 className="my-3.5 text-[26px] font-normal">{t("dang_nhap_he_thong")}</h1>
         <p className="my-3 text-[13px] leading-7 text-[var(--muted)]">
           {t("mot_tai_khoan_de_truy_cap_thi_truong_va_phan_tic")}
         </p>

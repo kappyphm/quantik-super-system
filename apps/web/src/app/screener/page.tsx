@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AppShell,
   ErrorNotice,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/api";
 import { useT, type Translate } from "@/lib/i18n";
 import { formatDateTime, joinReasons, summarizeRecord } from "@/lib/format";
+import "./screener.css";
 
 function groups(t: Translate) {
   return [
@@ -127,9 +128,14 @@ export default function ScreenerPage() {
     setSelected(null);
   }
 
+  const heading = {
+    title: t("quet_toan_san"),
+    description: t("hai_bang_xep_hang_theo_ban_quet_gan_nhat_da_cong"),
+  };
+
   if (!ready) {
     return (
-      <AppShell title={t("quet_toan_san")}>
+      <AppShell {...heading}>
         <LoginRequired />
       </AppShell>
     );
@@ -137,38 +143,23 @@ export default function ScreenerPage() {
 
   if (!activated) {
     return (
-      <AppShell title={t("quet_toan_san")}>
-        <div className="flex flex-col gap-6">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {t("hai_bang_xep_hang_theo_ban_quet_gan_nhat_da_cong")}
-          </p>
-          {checkingLatest ? <p>{t("dang_tai")}</p> : null}
+      <AppShell {...heading}>
+        <div className="scr-board">
+          {checkingLatest ? <p role="status">{t("dang_tai")}</p> : null}
           {!checkingLatest && noRun ? (
-            <p>{t("chua_co_phien_quet_nao_duoc_cong_bo")}</p>
+            <section className="scr-empty" role="status">
+              <h2>{t("chua_co_phien_quet_nao_duoc_cong_bo")}</h2>
+            </section>
           ) : null}
           {error ? <ErrorNotice message={error} /> : null}
           {!checkingLatest && !noRun ? (
-          <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-            <p className="text-xs font-semibold tracking-wide text-orange-600">
-              {t("phan_tich_toan_thi_truong")}
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold">
-              {t("khai_mo_goc_nhin_toan_san")}
-            </h2>
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              {t("kham_pha_cac_ma_noi_bat_cac_ma_can_than_trong_va")}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
+            <ScanActivation
+              t={t}
+              onActivate={() => {
                 setActivated(true);
                 setLoading(true);
               }}
-              className="mt-4 rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
-            >
-              {t("kich_hoat_ket_qua")}
-            </button>
-          </section>
+            />
           ) : null}
         </div>
       </AppShell>
@@ -176,23 +167,15 @@ export default function ScreenerPage() {
   }
 
   return (
-    <AppShell title={t("quet_toan_san")}>
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {t("hai_bang_xep_hang_theo_ban_quet_gan_nhat_da_cong")}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2">
+    <AppShell {...heading}>
+      <div className="scr-board">
+        <div className="scr-view-switch" role="group" aria-label={t("quet_toan_san")}>
           {groups(t).map((item) => (
             <button
               key={item.value}
               type="button"
+              aria-pressed={group === item.value}
               onClick={() => onGroupChange(item.value)}
-              className={
-                group === item.value
-                  ? "rounded bg-orange-500 px-3 py-1.5 text-sm font-medium text-white"
-                  : "rounded border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
-              }
             >
               {item.label}
             </button>
@@ -200,36 +183,35 @@ export default function ScreenerPage() {
         </div>
 
         {quotaExhausted ? (
-          <section className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
-            <h2 className="font-semibold">{t("ban_da_dung_het_luot_quet_loc_hom_nay")}</h2>
-            <p className="mt-1 text-sm">
-              {t("nang_cap_goi_de_xem_them_ket_qua_quet_toan_san")}
-            </p>
-            <Link
-              href="/plans"
-              className="mt-3 inline-block rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
-            >
-              {t("xem_cac_goi_phan_tich")}
-            </Link>
+          <section className="scr-empty" role="status">
+            <h2>{t("ban_da_dung_het_luot_quet_loc_hom_nay")}</h2>
+            <p>{t("nang_cap_goi_de_xem_them_ket_qua_quet_toan_san")}</p>
+            <Link href="/plans">{t("xem_cac_goi_phan_tich")}</Link>
           </section>
         ) : null}
 
         {error ? <ErrorNotice message={error} /> : null}
-        {loading ? <p>{t("dang_tai")}</p> : null}
-        {!loading && noRun ? <p>{t("chua_co_phien_quet_nao_duoc_cong_bo")}</p> : null}
+        {loading ? <p role="status">{t("dang_tai")}</p> : null}
+        {!loading && noRun ? (
+          <section className="scr-empty" role="status">
+            <h2>{t("chua_co_phien_quet_nao_duoc_cong_bo")}</h2>
+          </section>
+        ) : null}
 
         {!loading && header ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {t("phien_du_lieu_2")}: {header.data_session ?? "-"} ·{" "}
-            {t("phien_muc_tieu")}: {header.target_session ?? "-"} ·{" "}
-            {header.eligible_count}/{header.symbol_count} {t("ma_dat_dieu_kien")} ·{" "}
-            {t("trang_thai")}: {header.status} · {t("cap_nhat")}:{" "}
-            {formatDateTime(header.latest_attempt)}
-          </p>
+          <div className="scr-heading">
+            <p>
+              {t("phien_du_lieu_2")}: {header.data_session ?? "-"} ·{" "}
+              {t("phien_muc_tieu")}: {header.target_session ?? "-"} ·{" "}
+              {header.eligible_count}/{header.symbol_count} {t("ma_dat_dieu_kien")} ·{" "}
+              {t("trang_thai")}: {header.status} · {t("cap_nhat")}:{" "}
+              {formatDateTime(header.latest_attempt)}
+            </p>
+          </div>
         ) : null}
 
         {!loading && header && header.stale_sessions > 0 ? (
-          <p className="text-sm text-amber-600 dark:text-amber-400">
+          <p className="scr-notice" role="status">
             {t("stale_du_lieu_dang_cham_sessions_phien_so_voi_phie", {
               sessions: header.stale_sessions,
               expected: header.expected_session ?? "-",
@@ -238,103 +220,177 @@ export default function ScreenerPage() {
         ) : null}
 
         {!loading && !noRun && header && rows.length === 0 && !quotaExhausted ? (
-          <p>{t("phien_quet_nay_chua_co_ket_qua")}</p>
+          <p className="scr-hint">{t("phien_quet_nay_chua_co_ket_qua")}</p>
         ) : null}
 
         {!loading && rows.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                  <th className="px-2 py-2 font-medium">{t("hang")}</th>
-                  <th className="px-2 py-2 font-medium">{t("ma_2")}</th>
-                  <th className="px-2 py-2 font-medium">{t("diem_tong_2")}</th>
-                  <th className="px-2 py-2 font-medium">{t("danh_gia_2")}</th>
-                  <th className="px-2 py-2 font-medium">{t("gia")}</th>
-                  <th className="px-2 py-2 font-medium">{t("dat_dieu_kien_cung")}</th>
-                  <th className="px-2 py-2 font-medium">{t("ly_do_loai")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.symbol}
-                    onClick={() => setSelected(row)}
-                    className="cursor-pointer border-b border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                  >
-                    <td className="px-2 py-2">
-                      {group === "distribution"
-                        ? (row.rank_distribution ?? "-")
-                        : (row.rank_overall ?? "-")}
-                    </td>
-                    <td className="px-2 py-2 font-medium">{row.symbol}</td>
-                    <td className="px-2 py-2">{row.overall_score}</td>
-                    <td className="px-2 py-2">{row.assessment}</td>
-                    <td className="px-2 py-2">{summarizeRecord(row.price_summary)}</td>
-                    <td className="px-2 py-2">{row.hard_pass ? t("co") : t("khong")}</td>
-                    <td className="px-2 py-2">{joinReasons(row.rejection_reasons)}</td>
+          <div className="scr-table-frame">
+            <div className="scr-scroll">
+              <table className="scr-table">
+                <thead>
+                  <tr>
+                    <th>{t("ma_2")}</th>
+                    <th>{t("hang")}</th>
+                    <th>{t("diem_tong_2")}</th>
+                    <th>{t("danh_gia_2")}</th>
+                    <th>{t("gia")}</th>
+                    <th>{t("dat_dieu_kien_cung")}</th>
+                    <th>{t("ly_do_loai")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={row.symbol}
+                      onClick={() => setSelected(row)}
+                      aria-selected={selected?.symbol === row.symbol}
+                    >
+                      <td>
+                        <span className="scr-symbol">{row.symbol}</span>
+                      </td>
+                      <td>
+                        {group === "distribution"
+                          ? (row.rank_distribution ?? "-")
+                          : (row.rank_overall ?? "-")}
+                      </td>
+                      <td>{row.overall_score}</td>
+                      <td>{row.assessment}</td>
+                      <td>{summarizeRecord(row.price_summary)}</td>
+                      <td className={row.hard_pass ? "scr-positive" : "scr-negative"}>
+                        {row.hard_pass ? t("co") : t("khong")}
+                      </td>
+                      <td className="scr-wrap">{joinReasons(row.rejection_reasons)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : null}
 
         {selected ? (
-          <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{selected.symbol} · {t("chi_tiet_screening")}</h2>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="text-sm underline"
-              >
+          <section className="scr-detail" aria-label={`${selected.symbol} · ${t("chi_tiet_screening")}`}>
+            <div className="scr-heading">
+              <h3>
+                {selected.symbol} · {t("chi_tiet_screening")}
+              </h3>
+              <button type="button" onClick={() => setSelected(null)} className="scr-button">
                 {t("dong")}
               </button>
             </div>
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div>
-                <dt className="text-zinc-500">{t("diem_tong_2")}</dt>
-                <dd>{selected.overall_score}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("danh_gia_2")}</dt>
-                <dd>{selected.assessment}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("hang_tong_the")}</dt>
-                <dd>{selected.rank_overall ?? "-"}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("hang_phan_phoi")}</dt>
-                <dd>{selected.rank_distribution ?? "-"}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("dat_dieu_kien_cung")}</dt>
-                <dd>{selected.hard_pass ? t("co") : t("khong")}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("gia")}</dt>
-                <dd>{summarizeRecord(selected.price_summary)}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("boi_canh_khoi_luong")}</dt>
-                <dd>{summarizeRecord(selected.volume_context)}</dd>
-              </div>
-              <div>
-                <dt className="text-zinc-500">{t("ly_do_loai")}</dt>
-                <dd>{joinReasons(selected.rejection_reasons) || "-"}</dd>
-              </div>
+            <dl className="scr-metrics">
+              <Metric label={t("diem_tong_2")} value={selected.overall_score} />
+              <Metric label={t("danh_gia_2")} value={selected.assessment} />
+              <Metric label={t("hang_tong_the")} value={selected.rank_overall ?? "-"} />
+              <Metric label={t("hang_phan_phoi")} value={selected.rank_distribution ?? "-"} />
+              <Metric
+                label={t("dat_dieu_kien_cung")}
+                value={selected.hard_pass ? t("co") : t("khong")}
+              />
+              <Metric label={t("gia")} value={summarizeRecord(selected.price_summary)} />
+              <Metric
+                label={t("boi_canh_khoi_luong")}
+                value={summarizeRecord(selected.volume_context)}
+              />
+              <Metric
+                label={t("ly_do_loai")}
+                value={joinReasons(selected.rejection_reasons) || "-"}
+              />
             </dl>
-            <Link
-              href={`/analysis?symbol=${encodeURIComponent(selected.symbol)}`}
-              className="mt-4 inline-block rounded bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
-            >
-              {t("mo_quant_de_phan_tich_chuyen_sau")}
-            </Link>
+            <div className="scr-actions">
+              <Link
+                href={`/analysis?symbol=${encodeURIComponent(selected.symbol)}`}
+                className="scr-primary"
+              >
+                {t("mo_quant_de_phan_tich_chuyen_sau")} ↗
+              </Link>
+            </div>
           </section>
         ) : null}
       </div>
     </AppShell>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="scr-metric">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+const BAR_COLUMNS = [70, 118, 166, 214, 262, 310, 358, 406];
+
+function ScanActivation({ t, onActivate }: { t: Translate; onActivate: () => void }) {
+  return (
+    <section className="scr-gate" aria-label={t("kich_hoat_ket_qua")}>
+      <div className="scr-gate-copy">
+        <span className="scr-tag">
+          <i /> {t("phan_tich_toan_thi_truong")}
+        </span>
+        <h2>
+          {t("khai_mo_goc_nhin")}
+          <br />
+          <em>{t("toan_san_2")}</em>
+        </h2>
+        <p>{t("kham_pha_cac_ma_noi_bat_cac_ma_can_than_trong_va")}</p>
+        <button type="button" className="scr-activate" onClick={onActivate}>
+          {t("kich_hoat_ket_qua")} <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+      <div className="scr-gate-art">
+        <svg className="scr-artwork" viewBox="0 0 540 320" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="scan-beam" x1="0" y1="320" x2="540" y2="0" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#ff792b" stopOpacity="0" />
+              <stop offset=".5" stopColor="#ff792b" />
+              <stop offset="1" stopColor="#ff792b" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M40 230 290 88 500 210 250 352Z" fill="#0f3528" fillOpacity=".42" stroke="#2d7758" />
+          <path d="M40 190 290 48 500 170 250 312Z" stroke="#2d7758" strokeOpacity=".45" />
+          <path d="M10 253 294 87 539 227" stroke="url(#scan-beam)" strokeWidth="3" />
+          {BAR_COLUMNS.map((x, i) => {
+            const color = i === 3 || i === 6 ? "#ff792b" : "#55dfaa";
+            return (
+              <g key={x} transform={`translate(${x} ${190 - i * 13})`} stroke={color}>
+                <path d="M0-30V38" />
+                <rect
+                  x="-6"
+                  y={i % 2 ? -9 : -17}
+                  width="12"
+                  height={i % 2 ? 30 : 23}
+                  fill={color}
+                />
+              </g>
+            );
+          })}
+          <circle cx="292" cy="122" r="55" stroke="#7be8b7" strokeOpacity=".6" />
+          <path d="m330 163 45 44" stroke="#ff792b" strokeWidth="8" />
+          <path d="M292 43V60M292 184V201M213 122H230M354 122H371" stroke="#7be8b7" />
+        </svg>
+        <span>
+          {t("du_lieu_cong_bo")}
+          <br />
+          {t("khong_phai")} <b>{t("loi_khuyen")}</b>
+        </span>
+      </div>
+      <div className="scr-gate-features">
+        <div>
+          <b>01 / {t("toan_thi_truong")}</b>
+          <span>{t("tong_hop_theo_san_va_doanh_nghiep")}</span>
+        </div>
+        <div>
+          <b>02 / {t("co_hoi_rui_ro")}</b>
+          <span>{t("so_sanh_cac_ma_noi_bat_va_can_than_trong")}</span>
+        </div>
+        <div>
+          <b>03 / {t("tung_co_phieu")}</b>
+          <span>{t("mo_chi_tiet_danh_gia_cho_ma_ban_chon")}</span>
+        </div>
+      </div>
+    </section>
   );
 }

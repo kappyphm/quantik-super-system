@@ -55,33 +55,32 @@ export default function AccountOrdersPage() {
           <p>{t("chua_co_don_hang_nao")}</p>
         ) : null}
         {orders !== null && orders.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+          <div className="panel data-table" tabIndex={0} role="region" aria-label={t("don_hang")}>
+            <table>
               <thead>
-                <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                  <th className="px-2 py-2 font-medium">{t("ma_tham_chieu")}</th>
-                  <th className="px-2 py-2 font-medium">{t("goi")}</th>
-                  <th className="px-2 py-2 font-medium">{t("so_tien")}</th>
-                  <th className="px-2 py-2 font-medium">{t("trang_thai")}</th>
-                  <th className="px-2 py-2 font-medium">{t("ngay_tao")}</th>
-                  <th className="px-2 py-2 font-medium">{t("ngay_thanh_toan")}</th>
-                  <th className="px-2 py-2 font-medium"></th>
+                <tr>
+                  <th>{t("ma_tham_chieu")}</th>
+                  <th>{t("goi")}</th>
+                  <th>{t("so_tien")}</th>
+                  <th>{t("trang_thai")}</th>
+                  <th>{t("ngay_tao")}</th>
+                  <th>{t("ngay_thanh_toan")}</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((order) => (
                   <tr
                     key={order.id}
-                    className="border-b border-zinc-200 dark:border-zinc-800"
                   >
-                    <td className="px-2 py-2">{order.reference_code}</td>
-                    <td className="px-2 py-2">{order.plan_code}</td>
-                    <td className="px-2 py-2">{formatVnd(order.amount_vnd)}</td>
-                    <td className="px-2 py-2">{orderStatusLabel(order.status)}</td>
-                    <td className="px-2 py-2">{formatDateTime(order.created_at)}</td>
-                    <td className="px-2 py-2">{formatDateTime(order.paid_at)}</td>
-                    <td className="px-2 py-2">
-                      <Link href={`/orders/${order.id}`} className="hover:underline">
+                    <td>{order.reference_code}</td>
+                    <td>{order.plan_code}</td>
+                    <td>{formatVnd(order.amount_vnd)}</td>
+                    <td>{orderStatusLabel(order.status)}</td>
+                    <td>{formatDateTime(order.created_at)}</td>
+                    <td>{formatDateTime(order.paid_at)}</td>
+                    <td>
+                      <Link href={`/orders/${order.id}`} className="text-link">
                         {t("chi_tiet")}
                       </Link>
                     </td>

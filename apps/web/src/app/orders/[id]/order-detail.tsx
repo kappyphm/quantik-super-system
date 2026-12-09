@@ -101,7 +101,7 @@ export default function OrderDetail({ id }: { id: string }) {
       <div className="flex flex-col gap-6">
         {error ? <ErrorNotice message={error} /> : null}
         {notice ? (
-          <p className="rounded border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">
+          <p role="status" className="notice">
             {notice}
           </p>
         ) : null}
@@ -149,7 +149,7 @@ export default function OrderDetail({ id }: { id: string }) {
                     type="button"
                     onClick={onPay}
                     disabled={paying || cancelling}
-                    className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+                    className="btn-primary"
                   >
                     {paying ? t("dang_tao_lien_ket") : t("thanh_toan_qua_payos")}
                   </button>
@@ -158,7 +158,7 @@ export default function OrderDetail({ id }: { id: string }) {
                       type="button"
                       onClick={() => setConfirmCancel(true)}
                       disabled={paying || cancelling}
-                      className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-zinc-700"
+                      className="btn-secondary"
                     >
                       {t("huy_don_hang")}
                     </button>
@@ -171,7 +171,7 @@ export default function OrderDetail({ id }: { id: string }) {
                       type="button"
                       onClick={onCancel}
                       disabled={cancelling}
-                      className="rounded bg-red-700 px-4 py-2 font-medium text-white disabled:opacity-50"
+                      className="btn-secondary border-[var(--negative)] text-[var(--negative)]"
                     >
                       {cancelling ? t("dang_huy") : t("xac_nhan_huy")}
                     </button>
@@ -179,7 +179,7 @@ export default function OrderDetail({ id }: { id: string }) {
                       type="button"
                       onClick={() => setConfirmCancel(false)}
                       disabled={cancelling}
-                      className="rounded border border-zinc-300 px-4 py-2 font-medium disabled:opacity-50 dark:border-zinc-700"
+                      className="btn-secondary"
                     >
                       {t("giu_lai")}
                     </button>
@@ -189,7 +189,7 @@ export default function OrderDetail({ id }: { id: string }) {
             ) : null}
 
             <div>
-              <Link href="/account/orders" className="text-sm hover:underline">
+              <Link href="/account/orders" className="text-link text-sm">
                 {t("quay_lai_danh_sach_don_hang")}
               </Link>
             </div>
