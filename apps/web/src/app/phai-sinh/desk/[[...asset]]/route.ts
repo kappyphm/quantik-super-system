@@ -40,6 +40,8 @@ const ASSETS: Record<string, URL> = {
   "strategy-engine.js": new URL("../../../../../private/derivatives/strategy-engine.js", import.meta.url),
   "strategy.css": new URL("../../../../../private/derivatives/strategy.css.txt", import.meta.url),
   "strategy.js": new URL("../../../../../private/derivatives/strategy.js", import.meta.url),
+  "strategy-cards.js": new URL("../../../../../private/derivatives/strategy-cards.js", import.meta.url),
+  "strategy-library.js": new URL("../../../../../private/derivatives/strategy-library.js", import.meta.url),
   "workspace.css": new URL("../../../../../private/derivatives/workspace.css.txt", import.meta.url),
 };
 

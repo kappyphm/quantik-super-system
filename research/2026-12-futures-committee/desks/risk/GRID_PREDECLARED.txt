@@ -1,0 +1,30 @@
+Desk B (desk-risk) pre-declared grid, written before any run. Entry = baseline ORB15 (unchanged), one trade/day, no re-entry.
+All rule triggers on 5-min bar CLOSE, fill next 5-min bar OPEN (as baseline) unless stated. Flat at 14:25 close. Cost rt_cost(1).
+
+EXITS (family risk_exit): replace the baseline opposite-side stop with:
+ a  baseline opposite-side close stop (= baseline; not re-registered, identical series)
+ b  mid-range stop: long exit if C_k < (H+L)/2 of OR; short mirror
+ c10/c15 ATR trailing: ATR5_d = mean 5-min TR over all continuous bars of prior 14 sessions (TR within session; first bar TR=h-l).
+        D = k*ATR5*sqrt(12) (one-hour horizon scaling), k in {1.0,1.5}. Long stop_k = max_{j in [entry bar..k]} H_j - D; exit if C_k < stop_k. (no OR stop)
+ d  session-VWAP trail: VWAP_k = sum(tp*v)/sum(v) over 5-min bars 09:00..k, tp=(h+l+c)/3; long exit if C_k < VWAP_k (no OR stop)
+ e6/e12 time stop + baseline stop: at close of the N-th bar after entry bar (entry fills at open of bar k0, N-th bar = k0+N-1),
+        exit next open if dir*(C - entry) <= 0. Checked once.
+ f1/f2 profit target at m*W (W=OR hi-lo) from entry + baseline stop: limit; filled on bar j>=k0 if dir high/low trades through target by >=1 tick;
+        fill = target, or the bar open if open already beyond target.
+ Best exit = highest DEV Sharpe; 1-min realism check on it: (R1) stop checked on 1-min closes, fill next 1-min open; (R2) resting stop-market at the level, fill min(open,level)-1 tick (long).
+
+OVERLAYS (family risk_size), scale daily P&L w_t, all inputs known before session t entry:
+ r_t = log(close_t/close_{t-1}) daily futures (roll day: log(close/open)).
+ vt_ewma: sig_t = sqrt(EWMA lambda 0.94 of r^2) through t-1; vt_rv20: 20-day stdev through t-1.
+          w = min(target/sig, 2), target = expanding mean of sig through t-1 (min 60 obs; w=1 before).
+ orw: w = min(median W over prior 60 sessions / W_t, 2)  (W_t known at 09:15)
+ kelly: returns x_t = pnl_t/close_{t-1}; L_t = clip(0.25*mu/var over expanding x through t-1, 0, 5) (min 250 obs, w=0 before... use L of first estimate held flat before -> no: w=1*median? -> set w=0 before 250 obs? NO: set to first available L to avoid dropping year; pre-declared: before 250 obs use L at 250).
+          daily pnl = L_t * close_{t-1} * x_t  (so w_t = L_t; non-compounding)
+ ddc: S = sum of last 60 daily P&L through t-1; halve if S < -sd*sqrt(60), sd = expanding stdev daily P&L through t-1 (min 60).
+ reg_shock: skip if |r_{t-1}|>5%; reg_vol: skip if rv20_{t-1} pct rank in expanding history >0.90 (min 250); reg: either.
+ Overlays applied to baseline exit (a) series; then best exit x {top-2 overlays by DEV Sharpe}.
+ Reporting: Sharpe, NW t, plus risk-matched (scaled to same DEV stdev as baseline) maxDD, CVaR5%, worst day, mean w.
+
+EXECUTION (family risk_exec): best exit (and baseline) with latency L in {1,5,10} min on 1-min bars: signal at 5-min close T, fill at 1-min open at T+L (next available). Costs 0/1/2/3 ticks; break-even slippage ticks/side = (gross expectancy - 2*COMM)/(2*TICK).
+
+DECAY (family risk_decay): pause at day t if trailing-250-session NW t (lag5) < 1 AND trailing-250 expectancy per trade < 0.3 pts (through t-1). Resume when not both. Applied to baseline and to best combo.

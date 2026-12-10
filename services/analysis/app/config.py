@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # comma-separated ISO dates, updated every year from HOSE/HNX announcements.
     market_holidays: str = ""
     futures_cache_ttl_seconds: int = 1200
+    futures_intraday_cache_ttl_seconds: int = 60
 
     class Config:
         env_prefix = "QUANTIK_"

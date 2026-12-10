@@ -517,6 +517,49 @@
         }
       }
     },
+    "/api/v1/futures/{underlying}/intraday": {
+      "get": {
+        "summary": "Làm mới thư viện chiến lược trong phiên VN30F",
+        "description": "Trạng thái hôm nay, sức khoẻ edge, backtest và số liệu kiểm định của các chiến lược trong phiên. Cần access token của tài khoản gói Pro; không trừ quota (ADR 0019). Kết quả dùng chung cho mọi người dùng và giữ trong bộ nhớ tối đa QUANTIK_FUTURES_INTRADAY_CACHE_TTL_SECONDS (mặc định 60 giây). Không lưu giá.",
+        "parameters": [
+          {
+            "name": "underlying",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["VN30"] },
+            "description": "Không phân biệt hoa thường. VN100 trả 404 NO_INTRADAY_STRATEGIES."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK. Lỗi nến 5 phút trả mã trong error, strategies rỗng.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FuturesIntraday" } } }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          },
+          "404": {
+            "description": "UNKNOWN_UNDERLYING hoặc NO_INTRADAY_STRATEGIES",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE hoặc FUTURES_UNAVAILABLE",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
     "/api/v1/futures/{underlying}": {
       "get": {
         "summary": "Tóm tắt hợp đồng tương lai VN30 hoặc VN100",
@@ -980,7 +1023,19 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Xu hướng ngày, bối cảnh thị trường chưa kiểm định, không phải tín hiệu giao dịch (ADR 0018)"
+          },
+          "intraday": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FuturesIntraday"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thư viện chiến lược trong phiên trên nến 5 phút (ADR 0018). null với VN100 vì chưa nghiên cứu."
           },
           "sizing": {
             "$ref": "#/components/schemas/FuturesSizing"
@@ -1008,6 +1063,138 @@
             },
             "description": "Tối đa 250 phiên gần nhất của chuỗi hợp đồng tháng gần nhất, kèm giá đóng cửa chỉ số cùng phiên. Trả cho request này, không lưu."
           }
+        }
+      },
+      "FuturesIntraday": {
+        "type": "object",
+        "required": ["error", "strategies"],
+        "properties": {
+          "error": {
+            "type": ["string", "null"],
+            "description": "Mã lỗi khi không lấy được nến 5 phút; khi có lỗi strategies rỗng"
+          },
+          "strategies": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FuturesStrategy" }
+          }
+        }
+      },
+      "FuturesStrategy": {
+        "type": "object",
+        "required": ["id", "name", "status", "card_id", "evidence", "today", "health", "backtest", "trades"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["orb15", "orb15_atr_trail", "orb15_atr_trail_sized", "orb15_afternoon_addon"]
+          },
+          "name": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["reference", "experimental"],
+            "description": "reference: quy tắc tham chiếu, edge ngoài mẫu có thật nhưng chưa qua đủ cổng kiểm định. experimental: chưa kiểm định, chỉ để tìm hiểu và backtest."
+          },
+          "card_id": { "type": "string", "description": "Thẻ phương pháp trong nội dung giao diện" },
+          "evidence": { "$ref": "#/components/schemas/FuturesStrategyEvidence" },
+          "today": { "$ref": "#/components/schemas/FuturesStrategyToday" },
+          "health": { "$ref": "#/components/schemas/FuturesEdgeHealth" },
+          "backtest": { "$ref": "#/components/schemas/FuturesStrategyBacktest" },
+          "trades": {
+            "type": "array",
+            "maxItems": 10,
+            "items": { "$ref": "#/components/schemas/FuturesStrategyTrade" },
+            "description": "10 lệnh gần nhất trên khoảng 400 ngày gần nhất"
+          }
+        }
+      },
+      "FuturesStrategyEvidence": {
+        "type": "object",
+        "description": "Kết quả nghiên cứu cố định: DEV trước 2024-07-01, holdout từ 2024-07-01, trượt 1 bước; manual là khớp trễ 5 phút và trượt 2 bước",
+        "properties": {
+          "dev_sharpe": { "type": "number" },
+          "dev_nw_t": { "type": "number" },
+          "holdout_sharpe": { "type": "number" },
+          "holdout_nw_t": { "type": "number" },
+          "holdout_manual_sharpe": { "type": "number" }
+        }
+      },
+      "FuturesStrategyToday": {
+        "type": "object",
+        "required": ["session", "state", "leg"],
+        "properties": {
+          "session": { "type": ["string", "null"], "format": "date" },
+          "leg": { "type": "string", "enum": ["morning", "afternoon"] },
+          "state": {
+            "type": "string",
+            "enum": ["forming_range", "waiting", "long", "short", "exited", "no_trade"]
+          },
+          "range_high": { "type": ["number", "null"] },
+          "range_low": { "type": ["number", "null"] },
+          "signal_label": { "type": ["string", "null"], "description": "Giờ mở nến tín hiệu, HH:MM giờ Việt Nam" },
+          "entry_label": { "type": ["string", "null"] },
+          "entry_price": { "type": ["number", "null"], "description": "null khi đang long/short: khớp ở giá mở nến kế tiếp" },
+          "stop_level": { "type": ["number", "null"] },
+          "exit_signal_label": { "type": ["string", "null"] },
+          "exit_label": { "type": ["string", "null"] },
+          "exit_price": { "type": ["number", "null"] },
+          "exit_reason": { "type": ["string", "null"], "enum": ["opposite_side", "session_close", null] },
+          "pnl_points": { "type": ["number", "null"], "description": "Một hợp đồng, sau phí và trượt khứ hồi; theo giá đóng nến gần nhất khi còn vị thế" },
+          "size": { "type": ["number", "null"], "description": "Số hợp đồng gợi ý khi chiến lược chia khối lượng theo độ rộng biên" }
+        }
+      },
+      "FuturesEdgeHealth": {
+        "type": "object",
+        "required": ["status", "n"],
+        "properties": {
+          "status": { "type": "string", "enum": ["active", "paused", "insufficient_data"] },
+          "reason": { "type": ["string", "null"], "enum": ["EDGE_DECAYED", null] },
+          "n": { "type": "integer", "description": "Số lệnh trong cửa sổ 250 phiên" },
+          "expectancy_points": { "type": ["number", "null"] },
+          "t_stat": { "type": ["number", "null"], "description": "t Newey-West, lag 5" },
+          "window_start": { "type": ["string", "null"], "format": "date" },
+          "window_end": { "type": ["string", "null"], "format": "date" }
+        }
+      },
+      "FuturesStrategyBacktest": {
+        "type": "object",
+        "required": ["trades"],
+        "properties": {
+          "trades": { "type": "integer" },
+          "win_rate": { "type": ["number", "null"] },
+          "expectancy_points": { "type": ["number", "null"] },
+          "net_pnl_vnd": { "type": "integer" },
+          "max_drawdown_vnd": { "type": "integer", "description": "Số âm hoặc 0" },
+          "sharpe": { "type": ["number", "null"] },
+          "by_year": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "year": { "type": "integer" },
+                "trades": { "type": "integer" },
+                "win_rate": { "type": ["number", "null"] },
+                "expectancy_points": { "type": ["number", "null"] },
+                "net_pnl_vnd": { "type": "integer" }
+              }
+            }
+          }
+        }
+      },
+      "FuturesStrategyTrade": {
+        "type": "object",
+        "required": ["session", "side", "entry_price", "exit_price", "exit_reason", "pnl_vnd"],
+        "properties": {
+          "session": { "type": "string", "format": "date" },
+          "side": { "type": "integer", "enum": [-1, 1] },
+          "signal_label": { "type": "string" },
+          "entry_label": { "type": "string" },
+          "entry_price": { "type": "number" },
+          "exit_label": { "type": "string" },
+          "exit_price": { "type": "number" },
+          "exit_reason": { "type": "string", "enum": ["opposite_side", "session_close"] },
+          "gross_points": { "type": "number" },
+          "pnl_points": { "type": "number", "description": "Một hợp đồng" },
+          "pnl_vnd": { "type": "integer", "description": "Một hợp đồng" },
+          "size": { "type": "number", "description": "Số hợp đồng" }
         }
       },
       "FuturesBar": {

@@ -62,8 +62,8 @@ const futuresMethods = {
     formula:'Biên [L, U] lấy từ giá đóng trước nến tín hiệu. Long khi F > U, Δ₃F > 0 và Δ₃S ≥ max(0,1; 0,5 × Δ₃F); Short đối xứng. Mục tiêu tham chiếu cách biên bị phá một độ rộng U − L.'
   },
   orb: {
-    name:'Phá biên mở cửa 15 phút · Đã kiểm định',
-    rule:'Biên mở cửa là cao/thấp của 09:00–09:15. Nến đóng trên biên trên thì Long, dưới biên dưới thì Short, khớp ở nến kế tiếp; tối đa một lệnh mỗi phiên, không vào sau 14:15. Thoát khi giá đóng quay qua cạnh đối diện của biên, hoặc đóng hết lúc 14:25, không giữ qua ATC. Kiểm định ngoài mẫu trên VN30F1M 2018–2026 (nến 5 phút, sau phí và trượt 1 bước): Sharpe ≈ 1,5–1,7, t ≈ 3,8–5, tỉ lệ thắng ≈ 41%. Edge đang suy giảm (2024: Sharpe ≈ 0,5): tạm dừng khi t 250 phiên < 1 hoặc kỳ vọng < 0,3 điểm/lệnh.',
+    name:'Phá biên mở cửa 15 phút · Quy tắc tham chiếu',
+    rule:'Biên mở cửa là cao/thấp của 09:00–09:15. Nến đóng trên biên trên thì Long, dưới biên dưới thì Short, khớp ở nến kế tiếp; tối đa một lệnh mỗi phiên, không vào sau 14:15. Thoát khi giá đóng quay qua cạnh đối diện của biên, hoặc đóng hết lúc 14:25, không giữ qua ATC. Kiểm định lịch sử trên VN30F1M, nến 5 phút, sau phí và trượt 1 bước: 2018–06/2024 Sharpe 1,78 (t 4,4); ngoài mẫu từ 07/2024 Sharpe 1,58 (t 2,5), còn 1,12 khi khớp trễ 5 phút và trượt 2 bước. Chưa qua đủ năm cổng kiểm định. Tạm dừng khi t 250 phiên < 1 và kỳ vọng < 0,3 điểm/lệnh.',
     formula:'H, L = max(high), min(low) của 09:00–09:15. Long khi Cₜ > H, Short khi Cₜ < L. Dừng khi Cₜ < L (Long) hoặc Cₜ > H (Short). P&L = (thoát − vào) × hướng × 100.000 − phí − 2 × trượt.'
   },
   basisReentry: {

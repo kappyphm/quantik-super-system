@@ -31,7 +31,9 @@ Hệ số nhân của VN100 có một nguồn công ty chứng khoán ghi 10.000
 
 Ví dụ: S = 1.350, r = 4%, 30 ngày, không cổ tức: F* = 1.350·e^(0,04·30/365) ≈ 1.354,44. Với F = 1.355: basis 5 điểm, basis năm hoá ≈ 4,51%, mispricing ≈ 0,56 điểm, trong dải 5,4 điểm.
 
-## Tín hiệu xu hướng (`signals.py`)
+## Xu hướng ngày (`signals.py`)
+
+Bối cảnh thị trường chưa kiểm định, không phải tín hiệu giao dịch (ADR 0017).
 
 Chuỗi F1M đổi hợp đồng mỗi tháng nên giá hai hợp đồng không so được với nhau. Lợi suất ngày chỉ tính trong cùng một hợp đồng: close/close hôm trước; ngày đầu của hợp đồng mới tính close/open. Chuỗi điều chỉnh là tích luỹ các lợi suất này. Khoảng chênh giữa hai hợp đồng không bao giờ thành biến động giá. True range ngày đầu hợp đồng mới chỉ dùng high − low.
 
@@ -74,15 +76,29 @@ Ví dụ: 1 hợp đồng VN30 ở 1.350: danh nghĩa 135.000.000, ký quỹ 22.
 
 Dữ liệu đầu vào là chuỗi nến ngày của hợp đồng gần nhất, mỗi nến mang mã hợp đồng. Kết quả trên dữ liệu tổng hợp chỉ xác nhận hành vi phần mềm; hiệu quả của tín hiệu phải đo trên lịch sử thật của VN30F và VN100F.
 
+## Chiến lược trong phiên (`orb.py`, `strategies.py`)
+
+Chạy trên nến 5 phút liên tục (09:00–11:25, 13:00–14:25, nhãn theo giờ mở nến) của hợp đồng tháng gần nhất VN30F. Tín hiệu đọc ở giá đóng nến, khớp ở giá mở nến kế tiếp; một lệnh mỗi phiên cho mỗi chân; không vào sau 14:15; đóng ở giá đóng nến 14:25, không giữ qua ATC. Chi phí mỗi chiều 0,057 điểm phí và 1 bước giá trượt; 1 điểm = 100.000 VND một hợp đồng. Phiên đã kết thúc có dưới 40 nến (thiếu dữ liệu) không giao dịch.
+
+| Chiến lược | Trạng thái | Quy tắc |
+| --- | --- | --- |
+| `orb15` | Tham chiếu | Biên H, L = cao nhất, thấp nhất của nến 09:00, 09:05, 09:10. Đóng trên H thì Long, dưới L thì Short. Thoát khi giá đóng quay qua cạnh đối diện |
+| `orb15_atr_trail` | Chưa kiểm định | Như ORB15, cắt lỗ dời: Long thoát khi giá đóng < đỉnh cao nhất từ lúc vào − D, D = 1,0 × ATR5 × √12; ATR5 là true range trung bình của nến 5 phút trong 14 phiên trước. 14 phiên đầu không có ATR thì không giao dịch |
+| `orb15_atr_trail_sized` | Chưa kiểm định | Như trên, số hợp đồng = min(trung vị độ rộng biên của 60 phiên trước / độ rộng biên hôm nay, 2); dưới 20 độ rộng trong cửa sổ thì 1 |
+| `orb15_afternoon_addon` | Chưa kiểm định | ORB15 cộng chân chiều (biên 13:00, 13:05, 13:10, cùng quy tắc). Chân chiều bỏ qua khi lệnh sáng đang mở lúc chân chiều vào; khi chân chiều đã vào trước, không nhận phá biên buổi sáng sau đó |
+
+Lãi lỗ một lệnh: hướng × (giá ra − giá vào) − 0,314 điểm. Trạng thái trong phiên: `forming_range`, `waiting`, `long`, `short`, `exited`, `no_trade`; `entry_price` null khi đang chờ khớp ở nến kế tiếp. Sức khoẻ edge tính trên lệnh của 250 phiên gần nhất: `paused` khi t Newey-West (lag 5) < 1 và kỳ vọng < 0,3 điểm/lệnh, `insufficient_data` dưới 30 lệnh. Trạng thái trong phiên làm mới qua `GET /api/v1/futures/VN30/intraday` (gói Pro, không trừ quota, ADR 0019), kết quả dùng chung và giữ tối đa 60 giây; desk gọi lại mỗi phút trong giờ giao dịch. Nghiên cứu cho thấy edge của họ ORB còn khi khớp trễ 5 phút. Số liệu kiểm định cố định của từng chiến lược nằm trong `evidence` (giai đoạn phát triển trước 2024-07-01, ngoài mẫu từ 2024-07-01).
+
 ## Dữ liệu và chạy thật (`data.py`, `run.py`)
 
 - Nến ngày lấy bằng `vnstock.Market().futures("VN30F1M" | "VN100F1M").ohlcv(...)` và chỉ số bằng `Market().index("VN30" | "VN100")`, nguồn DNSE. Chuỗi F1M là hợp đồng gần nhất của từng phiên; mỗi nến được gắn hợp đồng theo lịch đáo hạn (ví dụ `41I1-2026-12`, chuyển sang `41I1-2027-01` từ 18/12/2026). Giá phải mang đơn vị điểm chỉ số, khác thì báo `UNEXPECTED_PRICE_UNIT`.
 - DNSE ký HMAC từng request nên `DNSE_API_KEY` và `DNSE_API_SECRET` phải có trong biến môi trường của tiến trình; thiếu thì báo `DNSE_CREDENTIAL_MISSING`. Mạng phải cho phép `openapi.dnse.com.vn`.
+- Nến 5 phút lấy bằng `Market().futures("VN30F1M").ohlcv(interval="5m")` cho khoảng 400 ngày gần nhất, giờ không kèm múi giờ hiểu là giờ Việt Nam.
 - Chạy: `python -m app.futures.run --underlying VN30 --start 2023-01-01` (hoặc `VN100`, có từ 10/10/2025). In tóm tắt gồm hợp đồng gần nhất, basis so với chỉ số, ATR, biến động, tín hiệu hôm nay, khối lượng gợi ý, kết quả backtest và 10 giao dịch gần nhất. Các tham số `--capital`, `--rate`, `--margin`, `--holidays`, `--out`.
 
 ## API
 
-`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Chỉ tài khoản gói Pro được dùng: route đọc gói hiệu lực từ `GET /api/v1/me` của identity bằng chính token người gọi, gói khác nhận 403 `PLAN_REQUIRED` và không bị trừ quota (`access.py`). Sau đó trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại khi không tạo được kết quả vì bất kỳ lỗi nào (lỗi nguồn trả mã của nguồn, lỗi khác trả 503 `FUTURES_UNAVAILABLE`). Ngày cuối là ngày hiện tại theo giờ Asia/Ho_Chi_Minh. Kết quả giữ trong bộ nhớ tiến trình `QUANTIK_FUTURES_CACHE_TTL_SECONDS` (mặc định 20 phút) theo underlying, khoảng ngày và vốn; request trùng trong lúc đang tính chờ kết quả của request đầu, cache hit vẫn trừ quota như phân tích. Mọi lượt gọi vnstock đi qua bộ giới hạn tốc độ provider dùng chung của Analysis. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn, kèm `bars`: tối đa 250 phiên gần nhất (OHLCV hợp đồng tháng gần nhất và giá đóng cửa chỉ số) chỉ trả cho request đó, không ghi xuống đĩa hay cơ sở dữ liệu. API chỉ trả hợp đồng tháng gần nhất (F1M): `term_structure` và `implied_carry` chưa được gọi trên đường live, nên chế độ xem đường cong kỳ hạn của desk chưa có dữ liệu thật.
+`GET /api/v1/futures/{underlying}` (`api.py`), schema `FuturesSummary` trong `packages/contracts/analysis.openapi.json`. Chỉ tài khoản gói Pro được dùng: route đọc gói hiệu lực từ `GET /api/v1/me` của identity bằng chính token người gọi, gói khác nhận 403 `PLAN_REQUIRED` và không bị trừ quota (`access.py`). Sau đó trừ 1 quota `analysis` qua identity trước khi nạp dữ liệu và hoàn lại khi không tạo được kết quả vì bất kỳ lỗi nào (lỗi nguồn trả mã của nguồn, lỗi khác trả 503 `FUTURES_UNAVAILABLE`). Ngày cuối là ngày hiện tại theo giờ Asia/Ho_Chi_Minh. Kết quả giữ trong bộ nhớ tiến trình `QUANTIK_FUTURES_CACHE_TTL_SECONDS` (mặc định 20 phút) theo underlying, khoảng ngày và vốn; request trùng trong lúc đang tính chờ kết quả của request đầu, cache hit vẫn trừ quota như phân tích. Mọi lượt gọi vnstock đi qua bộ giới hạn tốc độ provider dùng chung của Analysis. `start` mặc định 3 năm trước, tối đa 10 năm; `capital` mặc định 1 tỷ VND. Trả cùng nội dung với `run.py`, không kèm đường vốn, kèm `intraday`: thư viện chiến lược trong phiên với trạng thái hôm nay, sức khoẻ edge, backtest khoảng 400 ngày, 10 lệnh gần nhất và số liệu kiểm định (null với VN100; lỗi nến 5 phút trả mã lỗi trong `intraday.error` mà không làm hỏng phần còn lại), kèm `bars`: tối đa 250 phiên gần nhất (OHLCV hợp đồng tháng gần nhất và giá đóng cửa chỉ số) chỉ trả cho request đó, không ghi xuống đĩa hay cơ sở dữ liệu. API chỉ trả hợp đồng tháng gần nhất (F1M): `term_structure` và `implied_carry` chưa được gọi trên đường live, nên chế độ xem đường cong kỳ hạn của desk chưa có dữ liệu thật.
 
 ## Nguồn
 

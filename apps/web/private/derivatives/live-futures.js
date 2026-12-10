@@ -13,7 +13,7 @@ const liveFutures = (() => {
     IDENTITY_UNAVAILABLE:'Tạm thời chưa kiểm tra được gói. Vui lòng thử lại sau.',
     NETWORK_ERROR:'Không kết nối được tới máy chủ.'
   };
-  const signalText = {1:'Mua',[-1]:'Bán',0:'Đứng ngoài'};
+  const signalText = {1:'Tăng',[-1]:'Giảm',0:'Trung tính'};
   const reasonText = {TREND:'xu hướng đồng thuận',NO_AGREEMENT:'chưa đồng thuận',VOLATILITY_TOO_HIGH:'biến động quá cao'};
 
   async function refresh() {
@@ -32,16 +32,16 @@ const liveFutures = (() => {
     }
   }
 
-  async function load(underlying, retried) {
+  async function load(underlying, retried, suffix='') {
     const token = localStorage.getItem(TOKEN_KEY);
     let response;
     try {
-      response = await fetch('/api/analysis/api/v1/futures/'+underlying,{headers:token ? {Authorization:'Bearer '+token} : {}});
+      response = await fetch('/api/analysis/api/v1/futures/'+underlying+suffix,{headers:token ? {Authorization:'Bearer '+token} : {}});
     } catch {
       throw new Error('NETWORK_ERROR');
     }
     const body = await response.json().catch(() => ({}));
-    if (response.status===401 && !retried && await refresh()) return load(underlying,true);
+    if (response.status===401 && !retried && await refresh()) return load(underlying,true,suffix);
     if (!response.ok) throw new Error(body.code || body.detail?.code || 'HTTP_'+response.status);
     return body;
   }
@@ -64,7 +64,7 @@ const liveFutures = (() => {
     const signal = summary.signal;
     const backtest = summary.backtest;
     const facts = [
-      ['Tín hiệu xu hướng',signal ? signalText[signal.direction]+' · '+(reasonText[signal.reason] || signal.reason) : '—'],
+      ['Xu hướng ngày · tham khảo, chưa kiểm định',signal ? signalText[signal.direction]+' · '+(reasonText[signal.reason] || signal.reason) : '—'],
       ['ATR 14 phiên',summary.atr14_points===null ? '—' : number(summary.atr14_points,1)+' điểm'],
       ['Biến động 20 phiên (năm)',percent(summary.realized_vol_20)],
       ['Số HĐ gợi ý · vốn 1 tỷ',String(summary.sizing?.contracts ?? '—')],
@@ -83,7 +83,9 @@ const liveFutures = (() => {
     let first = null;
     for (const underlying of UNDERLYINGS) {
       try {
-        const live = entry(await load(underlying,false));
+        const summary = await load(underlying,false);
+        if (underlying==='VN30' && typeof strategyLibrary!=='undefined') strategyLibrary.render(summary.intraday);
+        const live = entry(summary);
         if (!live) {
           failures.push('Chưa tải được dữ liệu thị trường (NO_DATA).');
           continue;
@@ -99,7 +101,12 @@ const liveFutures = (() => {
     status.textContent = [...new Set(failures)].join(' ');
   }
 
-  return {start};
+  /** Refresh of the intraday strategy library; Pro only, no quota. */
+  function intraday(underlying) {
+    return load(underlying,false,'/intraday');
+  }
+
+  return {start, intraday, messages:MESSAGES};
 })();
 
 liveFutures.start();
