@@ -442,6 +442,16 @@ export const DICTIONARY = {
   xem_tai_khoan_va_cac_ky_goi: { vi: "Xem tài khoản và các kỳ gói →", en: "View account and plan terms →" },
   xoa: { vi: "Xoá", en: "Delete" },
   yeu_cau_phan_tich: { vi: "Yêu cầu phân tích", en: "Analysis requests" },
+  dang_tim_bao_cao_da_luu: { vi: "Đang tìm báo cáo đã lưu…", en: "Looking for a saved report…" },
+  bao_cao_da_luu_phien: { vi: "Báo cáo gần nhất của bạn · dữ liệu phiên {session} · tạo lúc {time}", en: "Your latest report · data as of {session} · created {time}" },
+  chua_co_bao_cao_cho_ma: { vi: "Chưa có báo cáo cho mã này. Tạo báo cáo mới để xem phân tích.", en: "No report for this symbol yet. Create one to see the analysis." },
+  chua_tai_duoc_bao_cao: { vi: "Chưa tải được báo cáo đã lưu. Thử tải lại, không cần tạo yêu cầu mới.", en: "Could not load the saved report. Try again; no new request is needed." },
+  tai_lai: { vi: "Tải lại", en: "Reload" },
+  tao_bao_cao_moi_1_luot: { vi: "Tạo báo cáo mới · 1 lượt", en: "Create new report · 1 credit" },
+  tao_bao_cao_moi_hint: { vi: "Xem báo cáo đã lưu không dùng lượt. Mỗi lần bấm tạo dùng 1 lượt phân tích trong ngày, kể cả khi hệ thống trả lại báo cáo vừa tính cho mã này.", en: "Viewing a saved report is free. Each create uses 1 of today's analysis credits, even when a just-computed report for this symbol is returned." },
+  chon_ma_de_xem_bao_cao: { vi: "Nhập mã và bấm Chọn mã để xem báo cáo đã lưu hoặc tạo báo cáo mới.", en: "Enter a symbol and press Analyze to see a saved report or create a new one." },
+  bao_cao_vua_tao_phien: { vi: "Báo cáo vừa tạo · dữ liệu phiên {session}", en: "Just created · data as of {session}" },
+  xem_bao_cao_gan_nhat: { vi: "Xem báo cáo gần nhất", en: "View latest saved report" },
 } as const;
 
 export type DictionaryKey = keyof typeof DICTIONARY;
