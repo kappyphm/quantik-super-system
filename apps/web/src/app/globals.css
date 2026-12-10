@@ -382,10 +382,6 @@ body {
 }
 
 /* Quant report visuals */
-@keyframes q-draw-in {
-  from { stroke-dashoffset: 1; }
-}
-
 @keyframes q-ring-in {
   from { stroke-dashoffset: 100; }
 }
@@ -396,12 +392,6 @@ body {
 
 @keyframes q-grow-x {
   from { transform: scaleX(0); }
-}
-
-.q-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: q-draw-in 1100ms var(--ease-out) both;
 }
 
 .q-ring-arc {
@@ -450,4 +440,14 @@ body {
   background: radial-gradient(circle, color-mix(in srgb, var(--positive) 22%, transparent), transparent 65%);
   animation: q-glow 900ms var(--ease-out) both;
   pointer-events: none;
+}
+
+@keyframes q-range-in {
+  from { opacity: 0; transform: scaleX(0.2); }
+  to { opacity: 0.55; transform: none; }
+}
+
+.q-range-band {
+  transform-origin: center;
+  animation: q-range-in 240ms var(--ease-out) both;
 }

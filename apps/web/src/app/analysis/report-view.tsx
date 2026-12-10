@@ -8,7 +8,8 @@ import { useT, type DictionaryKey, type Translate } from "@/lib/i18n";
 import { FactorRadar, type RadarAxis } from "@/components/quant/factor-radar";
 import { formatNumber, formatPct, formatPrice, formatSignedPct } from "@/components/quant/format";
 import { PriceLadder, type LadderLevel } from "@/components/quant/price-ladder";
-import { ScenarioFan } from "@/components/quant/scenario-fan";
+import { ScenarioRange } from "@/components/quant/scenario-range";
+import { FACTOR_LABELS, scoreDrivers } from "./drivers";
 import { ScoreRing } from "@/components/quant/score-ring";
 import { TermHint } from "@/components/quant/term-hint";
 
@@ -55,6 +56,8 @@ const REGIMES: Record<string, DictionaryKey> = {
   SIDEWAY: "regime_sideway",
   CRISIS: "regime_crisis",
   UNKNOWN: "regime_unknown",
+  NEUTRAL: "qm_regime_neutral",
+  WEAK: "qm_regime_weak",
 };
 
 const RADAR_AXES: [string, DictionaryKey, DictionaryKey][] = [
@@ -166,6 +169,7 @@ export function QuantReport({ report }: { report: AnalysisReport }) {
     return value == null ? [] : [{ key, label: t(label), hint: t(hint), value }];
   });
   const price = num(plan?.entry);
+  const drivers = scoreDrivers(deep);
 
   return (
     <div className="motion-stagger flex flex-col gap-5">
@@ -179,6 +183,7 @@ export function QuantReport({ report }: { report: AnalysisReport }) {
             <p className="text-sm text-[var(--muted)]">
               <b className="font-mono font-semibold text-[var(--accent)]">{report.symbol ?? ""}</b> ·{" "}
               {t("phien_du_lieu")} {report.last_session ?? "-"}
+              {price != null ? ` · ${t("gia_tham_chieu")} ${formatPrice(price)}` : ""}
             </p>
             <h3 className="mt-1 text-[26px] leading-tight font-semibold" style={{ color: `var(--${verdict.tone})` }}>
               {t(verdict.title)}
@@ -193,11 +198,6 @@ export function QuantReport({ report }: { report: AnalysisReport }) {
                   {t(rank.label)}
                 </span>
               ) : null}
-              {[...new Set(reasons)].map((key) => (
-                <span key={key} className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--muted)]">
-                  {t(key)}
-                </span>
-              ))}
             </div>
           </div>
         </div>
@@ -213,20 +213,127 @@ export function QuantReport({ report }: { report: AnalysisReport }) {
         </p>
       ) : null}
 
-      <div className="motion-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric
-          label={t("ky_vong_n_phien", { n: horizon })}
-          hint={t("ky_vong_n_phien_hint")}
-          value={formatSignedPct(netForecast)}
-          tone={netForecast == null ? undefined : netForecast > 0 ? "positive" : "negative"}
-          note={t("da_tru_phi_giao_dich")}
-        />
-        <Metric
-          label={t("rui_ro_lo_tren_3")}
-          hint={t("rui_ro_lo_tren_3_hint", { n: horizon })}
-          value={formatPct(lossRisk)}
-          tone={lossRisk == null ? undefined : lossRisk >= 0.35 ? "negative" : lossRisk >= 0.2 ? "neutral" : "positive"}
-        />
+      <Section title={t("vi_sao_mo_hinh_ket_luan")} hint={t("vi_sao_mo_hinh_ket_luan_hint")}>
+        <ul className="grid gap-2.5 text-sm leading-[1.6]">
+          {[...new Set(reasons)].slice(0, 1).map((key) => (
+            <li key={key} className="flex gap-2">
+              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: `var(--${verdict.tone})` }} />
+              <span>{t("dieu_kien_quyet_dinh", { reason: t(key) })}</span>
+            </li>
+          ))}
+          {drivers.supports.slice(0, 2).map((d) => (
+            <li key={d.key} className="flex gap-2">
+              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--positive)]" />
+              <span>
+                {t("yeu_to_nang_diem", {
+                  factor: t(FACTOR_LABELS[d.key]),
+                  value: formatNumber(d.value, 0),
+                  weight: formatPct(d.weight, 0),
+                  pull: formatNumber(d.pull, 1),
+                })}
+              </span>
+            </li>
+          ))}
+          {drivers.drags.slice(0, 1).map((d) => (
+            <li key={d.key} className="flex gap-2">
+              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--negative)]" />
+              <span>
+                {t("yeu_to_keo_diem", {
+                  factor: t(FACTOR_LABELS[d.key]),
+                  value: formatNumber(d.value, 0),
+                  weight: formatPct(d.weight, 0),
+                  pull: formatNumber(Math.abs(d.pull), 1),
+                })}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 rounded bg-[var(--background)] p-3 font-mono text-xs leading-[1.7] text-[var(--muted)]">
+          {t("cong_thuc_diem", {
+            raw: formatNumber(drivers.raw, 1),
+            m: drivers.multiplier == null ? "-" : formatNumber(drivers.multiplier, 2),
+            regime: translate(REGIMES, regime, t),
+            score: formatNumber(drivers.score, 1),
+          })}
+          {drivers.missing.length > 0
+            ? ` ${t("dau_vao_thieu", { list: drivers.missing.map((d) => t(FACTOR_LABELS[d.key])).join(", ") })}`
+            : ""}
+        </p>
+      </Section>
+
+      <Section title={t("kich_ban_rui_ro")} hint={t("kich_ban_hint")}>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+          {sim?.available !== false && price != null && num(sim?.return_p05) != null ? (
+            <ScenarioRange
+              price={price}
+              low={num(sim?.return_p05) as number}
+              mid={num(sim?.return_p50) ?? 0}
+              high={num(sim?.return_p95) ?? 0}
+              horizon={horizon}
+            />
+          ) : (
+            <p className="notice">{t("chua_co_mo_phong")}</p>
+          )}
+          <div className="grid content-start gap-3">
+            <Metric
+              label={t("ky_vong_n_phien", { n: horizon })}
+              hint={t("ky_vong_n_phien_hint")}
+              value={formatSignedPct(netForecast)}
+              tone={netForecast == null ? undefined : netForecast > 0 ? "positive" : "negative"}
+            />
+            <Metric
+              label={t("rui_ro_lo_tren_3")}
+              hint={t("rui_ro_lo_tren_3_hint", { n: horizon })}
+              value={formatPct(lossRisk)}
+              tone={lossRisk == null ? undefined : lossRisk >= 0.35 ? "negative" : lossRisk >= 0.2 ? "neutral" : "positive"}
+              note={t("rui_ro_lo_tren_3_note", { n: horizon })}
+            />
+          </div>
+        </div>
+      </Section>
+
+      {ladder ? (
+        <Section title={t("dieu_can_theo_doi")} hint={t("vung_gia_hint")}>
+          <p className="mb-2 text-sm text-[var(--muted)]">
+            {t("gia_tham_chieu_phien", { price: formatPrice(ladder.reference), session: report.last_session ?? "-" })}
+          </p>
+          {!plan?.valid ? (
+            <p className="mb-2 text-sm text-[var(--muted)]">
+              {t("chua_co_ke_hoach_dat_chuan")}
+              {plan?.reason && PLAN_REASONS[plan.reason] ? `: ${t(PLAN_REASONS[plan.reason])}` : "."}
+            </p>
+          ) : null}
+          <PriceLadder levels={ladder.levels} reference={ladder.reference} />
+          {plan?.valid ? (
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded bg-[var(--background)] p-3">
+                <dt className="text-xs text-[var(--muted)]">{t("ty_le_lai_lo")}</dt>
+                <dd className="mt-1 font-mono">1 : {formatNumber(num(plan.reward_risk), 1)}</dd>
+              </div>
+              <div className="rounded bg-[var(--background)] p-3 sm:col-span-2">
+                <dt className="text-xs text-[var(--muted)]">{t("khoi_luong_minh_hoa")}</dt>
+                <dd className="mt-1 font-mono">
+                  {formatPrice(num(plan.quantity_shares))} {t("co_phieu")}
+                </dd>
+                <dd className="mt-1 text-xs text-[var(--muted)]">
+                  {t("gia_dinh_tai_khoan", {
+                    account: formatVnd(num(plan.account_size_vnd)),
+                    risk: formatPct(num(plan.max_position_risk_pct), 0),
+                  })}
+                </dd>
+              </div>
+              <div className="rounded bg-[var(--background)] p-3">
+                <dt className="text-xs text-[var(--muted)]">{t("rui_ro_toi_da")}</dt>
+                <dd className="mt-1 font-mono">{formatVnd(num(plan.risk_vnd))}</dd>
+              </div>
+            </dl>
+          ) : null}
+        </Section>
+      ) : null}
+
+      <h3 className="mt-4 text-sm font-semibold tracking-wide text-[var(--muted)] uppercase">{t("phan_mo_rong")}</h3>
+
+      <div className="grid gap-3 sm:grid-cols-2">
         <Metric
           label={t("thanh_khoan")}
           hint={t("thanh_khoan_hint")}
@@ -245,58 +352,17 @@ export function QuantReport({ report }: { report: AnalysisReport }) {
         />
       </div>
 
-      {ladder ? (
-        <Section title={t("vung_gia_can_theo_doi")} hint={t("vung_gia_hint")}>
-          {!plan?.valid ? (
-            <p className="mb-2 text-sm text-[var(--muted)]">
-              {t("chua_co_ke_hoach_dat_chuan")}
-              {plan?.reason && PLAN_REASONS[plan.reason] ? `: ${t(PLAN_REASONS[plan.reason])}` : "."}
-            </p>
-          ) : null}
-          <PriceLadder levels={ladder.levels} reference={ladder.reference} />
-          {plan?.valid ? (
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-              <div className="rounded bg-[var(--background)] p-3">
-                <dt className="text-xs text-[var(--muted)]">{t("ty_le_lai_lo")}</dt>
-                <dd className="mt-1 font-mono">1 : {formatNumber(num(plan.reward_risk), 1)}</dd>
-              </div>
-              <div className="rounded bg-[var(--background)] p-3">
-                <dt className="text-xs text-[var(--muted)]">{t("khoi_luong_tham_khao")}</dt>
-                <dd className="mt-1 font-mono">
-                  {formatPrice(num(plan.quantity_shares))} {t("co_phieu")}
-                </dd>
-              </div>
-              <div className="rounded bg-[var(--background)] p-3">
-                <dt className="text-xs text-[var(--muted)]">{t("rui_ro_toi_da")}</dt>
-                <dd className="mt-1 font-mono">{formatVnd(num(plan.risk_vnd))}</dd>
-              </div>
-              <p className="text-xs text-[var(--muted)] sm:col-span-3">
-                {t("gia_dinh_tai_khoan", {
-                  account: formatVnd(num(plan.account_size_vnd)),
-                  risk: formatPct(num(plan.max_position_risk_pct), 0),
-                })}
-              </p>
-            </dl>
-          ) : null}
-        </Section>
-      ) : null}
-
-      {sim?.available !== false && price != null && num(sim?.return_p05) != null ? (
-        <Section title={t("kich_ban_n_phien_toi", { n: horizon })} hint={t("kich_ban_hint")}>
-          <ScenarioFan
-            price={price}
-            low={num(sim?.return_p05) as number}
-            mid={num(sim?.return_p50) ?? 0}
-            high={num(sim?.return_p95) ?? 0}
-            horizon={horizon}
-          />
-        </Section>
-      ) : null}
-
       {radar.length >= 3 ? (
-        <Section title={t("ho_so_7_yeu_to")} hint={t("ho_so_7_yeu_to_hint")}>
-          <FactorRadar axes={radar} title={t("ho_so_7_yeu_to")} />
-        </Section>
+        <details className="panel group">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-semibold">
+            {t("ho_so_7_yeu_to")}
+            <span aria-hidden="true" className="text-[var(--muted)] transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="border-t border-[var(--border)] p-5">
+            <p className="mb-4 text-sm text-[var(--muted)]">{t("ho_so_7_yeu_to_hint")}</p>
+            <FactorRadar axes={radar} title={t("ho_so_7_yeu_to")} />
+          </div>
+        </details>
       ) : null}
 
       <ModuleReader report={report} deep={deep} />
