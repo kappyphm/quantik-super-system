@@ -693,6 +693,7 @@ export async function getLatestReportBySymbol(symbol: string): Promise<LatestRep
   }
 }
 
-export function listAnalyses(limit = 20): Promise<AnalysisListResponse> {
-  return request<AnalysisListResponse>(ANALYSIS_BASE, `/analyses?limit=${limit}`);
+export function listAnalyses(limit = 20, cursor?: string | null): Promise<AnalysisListResponse> {
+  const after = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+  return request<AnalysisListResponse>(ANALYSIS_BASE, `/analyses?limit=${limit}${after}`);
 }
