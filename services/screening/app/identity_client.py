@@ -5,8 +5,9 @@ Contract (task Day 2): POST {IDENTITY_URL}/internal/entitlements/consume
 
 Behaviour:
   - IDENTITY_URL unset (QUANTIK_IDENTITY_URL) -> skip check, allow (dev smoke).
-  - identity unreachable -> allow only when QUANTIK_ENVIRONMENT=development
-    (logged), deny otherwise.
+  - identity unreachable or 5xx -> allow only when QUANTIK_ENVIRONMENT=development
+    (logged); otherwise raise IdentityUnavailable (IDENTITY_UNAVAILABLE, 503, at
+    the API layer) so an outage is not reported as an exhausted quota.
   - 2xx -> allowed; 402/403 -> denied (SCREENING_QUOTA_EXCEEDED at API layer).
 """
 from __future__ import annotations
@@ -18,6 +19,10 @@ import httpx
 from app.config import Settings
 
 logger = logging.getLogger(__name__)
+
+
+class IdentityUnavailable(Exception):
+    """Identity could not answer the entitlement check."""
 
 
 def consume_screening(
@@ -44,12 +49,16 @@ def consume_screening(
             logger.warning("identity unreachable (%s); allowing in development", exc)
             return True
         logger.warning("identity unreachable (%s); denying outside development", exc)
-        return False
+        raise IdentityUnavailable(str(exc)) from exc
     if response.status_code in (402, 403):
         return False
     if response.status_code >= 400:
         logger.warning("identity entitlement returned %s for %s", response.status_code, account_id)
-        return settings.environment == "development"
+        if settings.environment == "development":
+            return True
+        if response.status_code >= 500:
+            raise IdentityUnavailable(f"identity returned {response.status_code}")
+        return False
     try:
         body = response.json()
     except ValueError:

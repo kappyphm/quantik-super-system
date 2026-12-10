@@ -187,6 +187,7 @@ const ERROR_MESSAGES_VI: Record<string, string> = {
   PAYOS_UNAVAILABLE: "Không kết nối được tới PayOS. Vui lòng thử lại sau.",
   PAYOS_LINK_FAILED: "Không tạo được liên kết thanh toán PayOS.",
   SCREENING_QUOTA_EXCEEDED: "Bạn đã dùng hết lượt quét lọc hôm nay.",
+  IDENTITY_UNAVAILABLE: "Hệ thống tài khoản đang tạm gián đoạn, chưa kiểm tra được lượt của bạn. Vui lòng thử lại sau ít phút.",
   QUOTA_EXCEEDED: "Bạn đã dùng hết hạn mức hôm nay.",
   FEATURE_NOT_INCLUDED: "Gói hiện tại không bao gồm tính năng này.",
   CONCURRENT_LIMIT_EXCEEDED:
@@ -222,6 +223,7 @@ const ERROR_MESSAGES_EN: Record<string, string> = {
   PAYOS_UNAVAILABLE: "Could not reach PayOS. Please try again later.",
   PAYOS_LINK_FAILED: "Could not create a PayOS payment link.",
   SCREENING_QUOTA_EXCEEDED: "You have used all of today's screener views.",
+  IDENTITY_UNAVAILABLE: "The account service is briefly unavailable, so your credits could not be checked. Please try again in a few minutes.",
   QUOTA_EXCEEDED: "You have reached today's limit.",
   FEATURE_NOT_INCLUDED: "Your current plan does not include this feature.",
   CONCURRENT_LIMIT_EXCEEDED: "You have too many analyses running at once. Wait for one to finish, then try again.",

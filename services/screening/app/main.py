@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.observability import install as install_observability
 from app.db import init_db, session_scope
-from app.identity_client import consume_screening, screening_unlocked
+from app.identity_client import IdentityUnavailable, consume_screening, screening_unlocked
 from app.models import ScreeningResult, ScreeningRun
 from app.pipeline import get_published_run, get_run_results, run_screening
 from app.provider import RetryableProviderError
@@ -126,6 +126,14 @@ def latest(slot: str = "ALL", x_account_id: str = Header(default="anonymous")):
     return {"slot": slot.upper(), "run": header, "unlocked": unlocked}
 
 
+def _charge(account_id: str, run_id: str) -> bool:
+    """Quota check for a run read; an identity outage is a 503, not a quota denial."""
+    try:
+        return consume_screening(account_id, settings, reference=run_id)
+    except IdentityUnavailable:
+        raise HTTPException(status_code=503, detail="IDENTITY_UNAVAILABLE")
+
+
 @app.get("/api/v1/screenings/{run_id}/board")
 def board(run_id: str, x_account_id: str = Header(default="anonymous")):
     with session_scope(settings) as session:
@@ -133,7 +141,7 @@ def board(run_id: str, x_account_id: str = Header(default="anonymous")):
         # No published report -> 404 before any quota charge.
         if run is None or run.status != "PUBLISHED":
             raise HTTPException(status_code=404, detail="RUN_NOT_FOUND")
-        if not consume_screening(x_account_id, settings, reference=run_id):
+        if not _charge(x_account_id, run_id):
             raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
         rows = get_run_results(session, run_id, group="overall")
         return {"header": _run_header(run), "rows": [_board_row(r) for r in rows]}
@@ -146,7 +154,7 @@ def results(run_id: str, group: str = Query(default="all"), x_account_id: str = 
         # No published report -> 404 before any quota charge.
         if run is None or run.status != "PUBLISHED":
             raise HTTPException(status_code=404, detail="RUN_NOT_FOUND")
-        if not consume_screening(x_account_id, settings, reference=run_id):
+        if not _charge(x_account_id, run_id):
             raise HTTPException(status_code=402, detail="SCREENING_QUOTA_EXCEEDED")
         rows = get_run_results(session, run_id, group=group)
         return {

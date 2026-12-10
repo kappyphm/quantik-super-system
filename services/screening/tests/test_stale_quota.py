@@ -148,3 +148,52 @@ def test_board_charges_with_run_reference(monkeypatch):
     board = client.get(f"/api/v1/screenings/{run_id}/board")
     assert board.status_code == 200, board.text
     assert calls == [run_id]
+
+
+def test_identity_outage_is_503_not_quota_exceeded(monkeypatch):
+    from app.identity_client import IdentityUnavailable
+
+    monkeypatch.setattr(pipeline_module, "VnstockProvider", lambda settings=None: FakeProvider())
+    client = TestClient(main_module.app)
+    resp = client.post(
+        "/internal/screening/run",
+        json={"slot": "PM", "symbols": ["AAA", "BBB"], "expected_session": "2026-03-01"},
+        headers={"X-Internal-Token": "test-internal-token"},
+    )
+    run_id = resp.json()["run_id"]
+
+    def down(account_id, settings=None, reference=None):
+        raise IdentityUnavailable("connection refused")
+
+    monkeypatch.setattr(main_module, "consume_screening", down)
+    for path in (f"/api/v1/screenings/{run_id}/board", f"/api/v1/screenings/{run_id}/results"):
+        response = client.get(path)
+        assert response.status_code == 503
+        assert response.json()["detail"] == "IDENTITY_UNAVAILABLE"
+
+
+def test_consume_screening_distinguishes_outage_from_denial(monkeypatch):
+    import httpx
+    import pytest
+
+    from app import identity_client
+    from app.config import Settings
+
+    settings = Settings(identity_url="http://identity.test", environment="production")
+
+    def refuse(*args, **kwargs):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(identity_client.httpx, "post", refuse)
+    with pytest.raises(identity_client.IdentityUnavailable):
+        identity_client.consume_screening("acc", settings, reference="run")
+
+    monkeypatch.setattr(identity_client.httpx, "post", lambda *a, **k: httpx.Response(502))
+    with pytest.raises(identity_client.IdentityUnavailable):
+        identity_client.consume_screening("acc", settings, reference="run")
+
+    monkeypatch.setattr(identity_client.httpx, "post", lambda *a, **k: httpx.Response(403, json={"allowed": False}))
+    assert identity_client.consume_screening("acc", settings, reference="run") is False
+
+    monkeypatch.setattr(identity_client.httpx, "post", lambda *a, **k: httpx.Response(200, json={"allowed": True}))
+    assert identity_client.consume_screening("acc", settings, reference="run") is True
