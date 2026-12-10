@@ -672,6 +672,27 @@ export interface AnalysisListResponse {
   next_cursor: string | null;
 }
 
+export interface LatestReportResponse {
+  report_id: string;
+  job_id: string;
+  symbol: string;
+  created_at: string | null;
+  report: AnalysisReport;
+}
+
+/** The caller's most recent report for a symbol; read-only, does not use quota. Null when none exists. */
+export async function getLatestReportBySymbol(symbol: string): Promise<LatestReportResponse | null> {
+  try {
+    return await request<LatestReportResponse>(
+      ANALYSIS_BASE,
+      `/analyses/by-symbol/${encodeURIComponent(symbol)}`,
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export function listAnalyses(limit = 20): Promise<AnalysisListResponse> {
   return request<AnalysisListResponse>(ANALYSIS_BASE, `/analyses?limit=${limit}`);
 }

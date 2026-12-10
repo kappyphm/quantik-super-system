@@ -1,12 +1,12 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   AppShell,
   ErrorNotice,
-  PageHeading,
   Panel,
   redirectIfAuthError,
   LoginRequired,
@@ -334,22 +334,25 @@ export default function PortfolioPage() {
 
   if (!ready) {
     return (
-      <AppShell title={t("danh_muc")}>
+      <AppShell
+        title="Portfolio Intelligence"
+        eyebrow="QUANTIK / PORTFOLIO LAB"
+        description={t("hieu_nguon_rui_ro_kiem_chung_kich_ban_chu_dong_v")}
+      >
         <LoginRequired />
       </AppShell>
     );
   }
 
   return (
-    <AppShell title={t("danh_muc")}>
-      <p className="eyebrow">QUANTIK / PORTFOLIO LAB</p>
-      <PageHeading
-        title="Portfolio Intelligence"
-        description={t("hieu_nguon_rui_ro_kiem_chung_kich_ban_chu_dong_v")}
-      />
+    <AppShell
+      title="Portfolio Intelligence"
+      eyebrow="QUANTIK / PORTFOLIO LAB"
+      description={t("hieu_nguon_rui_ro_kiem_chung_kich_ban_chu_dong_v")}
+    >
       <div className="flex flex-col gap-6">
         {error ? <ErrorNotice message={error} /> : null}
-        {loading ? <p>{t("dang_tai")}</p> : null}
+        {loading ? <LoadingText /> : null}
 
         {positions !== null && positions.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-3">
