@@ -672,6 +672,21 @@ export const DICTIONARY = {
   qm_dir_flat: { vi: "Đi ngang", en: "Flat" },
   qm_dq_score: { vi: "Điểm chất lượng dữ liệu", en: "Data quality score" },
   qm_sessions: { vi: "Số phiên dữ liệu", en: "Sessions of data" },
+  qm_m_data: { vi: "Dữ liệu", en: "Data" },
+  qm_about_data: { vi: "Chất lượng chuỗi giá dùng để phân tích: số phiên, dữ liệu cũ, phiên thiếu, nến lỗi và điểm bị trừ.", en: "Quality of the price series used: sessions, staleness, missing sessions, bad bars and deductions." },
+  qm_r_liq_ok: { vi: "Thanh khoản đạt mức tối thiểu để giao dịch theo kế hoạch.", en: "Liquidity meets the minimum to trade the plan." },
+  qm_r_liq_low: { vi: "Thanh khoản dưới mức tối thiểu, trượt giá và rủi ro khó thoát lệnh cao.", en: "Liquidity is below the minimum; slippage and exit risk are high." },
+  qm_g_garch: { vi: "GARCH và biến động", en: "GARCH and volatility" },
+  qm_about_g_garch: { vi: "Biến động có điều kiện theo GARCH(1,1) và biến động thực tế theo các cửa sổ phiên.", en: "GARCH(1,1) conditional volatility and realised volatility over session windows." },
+  qm_g_technical: { vi: "Kỹ thuật", en: "Technicals" },
+  qm_about_g_technical: { vi: "Xu hướng, dòng tiền, vùng hỗ trợ kháng cự và tự tương quan lợi suất.", en: "Trend, money flow, support and resistance, and return autocorrelation." },
+  qm_g_alpha: { vi: "Alpha", en: "Alpha" },
+  qm_about_g_alpha: { vi: "Sức mạnh so với thị trường và các mô hình định hướng: động lượng, Hurst, hồi quy trung bình.", en: "Strength versus the market and the directional models: momentum, Hurst, mean reversion." },
+  qm_g_market: { vi: "Thị trường và ngành", en: "Market and sector" },
+  qm_g_decision: { vi: "Quyết định", en: "Decision" },
+  qm_g_commentary: { vi: "Nhận định", en: "Commentary" },
+  qm_about_g_commentary: { vi: "Tổng hợp bằng lời từ các module và quyết định của báo cáo.", en: "A written summary of the modules and the report's decision." },
+  qm_commentary_unavailable: { vi: "Báo cáo này chưa có phần nhận định bằng lời.", en: "This report has no written commentary yet." },
 } as const;
 
 export type DictionaryKey = keyof typeof DICTIONARY;

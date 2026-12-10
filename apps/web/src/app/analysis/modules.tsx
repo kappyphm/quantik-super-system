@@ -557,11 +557,20 @@ export function buildModules(report: AnalysisReport, deep: DeepReport, t: Transl
         </div>
       ),
     },
+    simple("liquidity", "qm_m_liquidity", "qm_about_liquidity", { ...liq, tier: typeof liq.tier === "string" ? t("hang_x", { tier: liq.tier }) : undefined }, [
+      { key: "tier", label: "thanh_khoan", hint: "thanh_khoan_hint", format: "text" },
+      { key: "adv20_vnd", label: "qm_adv20", format: "vnd" },
+      { key: "slippage_bps_per_side", label: "qm_slippage", hint: "qm_h_slippage", format: "bps" },
+      { key: "meets_min_adv20", label: "qm_meets_min_adv", format: "bool" },
+    ], (s) => {
+      const ok = s.meets_min_adv20;
+      return typeof ok === "boolean" ? <Reading tone={ok ? "positive" : "negative"}>{t(ok ? "qm_r_liq_ok" : "qm_r_liq_low")}</Reading> : null;
+    }),
     {
-      id: "liquidity",
-      title: "qm_m_liquidity",
-      about: "qm_about_liquidity",
-      available: Object.keys(liq).length > 0 || Object.keys(dq).length > 0,
+      id: "data",
+      title: "qm_m_data",
+      about: "qm_about_data",
+      available: Object.keys(dq).length > 0,
       body: () => {
         const deductions = Array.isArray(dq.deductions) ? dq.deductions.map(obj) : [];
         const score = num(dq.score);
@@ -571,15 +580,11 @@ export function buildModules(report: AnalysisReport, deep: DeepReport, t: Transl
               <Gauge value={score} min={0} max={100} tone={score >= 80 ? "positive" : score >= 60 ? "neutral" : "negative"} marks={[{ at: 60, label: "60" }]} leftLabel={t("qm_dq_score")} rightLabel={`${formatNumber(score, 0)}/100`} />
             ) : null}
             <FieldGrid
-              source={{ ...liq, tier: typeof liq.tier === "string" ? t("hang_x", { tier: liq.tier }) : undefined, ...Object.fromEntries(Object.entries(dq).map(([k, v]) => [`dq_${k}`, v])) }}
+              source={dq}
               fields={[
-                { key: "tier", label: "thanh_khoan", hint: "thanh_khoan_hint", format: "text" },
-                { key: "adv20_vnd", label: "qm_adv20", format: "vnd" },
-                { key: "slippage_bps_per_side", label: "qm_slippage", format: "bps" },
-                { key: "meets_min_adv20", label: "qm_meets_min_adv", format: "bool" },
-                { key: "dq_status", label: "qm_dq_status", format: "enum" },
-                { key: "dq_sessions", label: "qm_sessions", format: "int" },
-                { key: "dq_hard_fail", label: "qm_hard_fail", format: "bool" },
+                { key: "status", label: "qm_dq_status", format: "enum" },
+                { key: "sessions", label: "qm_sessions", format: "int" },
+                { key: "hard_fail", label: "qm_hard_fail", format: "bool" },
               ]}
             />
             {deductions.length > 0 ? (

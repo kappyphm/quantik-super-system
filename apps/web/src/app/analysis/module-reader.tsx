@@ -3,15 +3,43 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { AnalysisReport, DeepReport } from "@/lib/api";
-import { useT } from "@/lib/i18n";
-import { buildModules } from "./modules";
+import { useT, type DictionaryKey } from "@/lib/i18n";
+import { buildModules, type ModuleView } from "./modules";
+
+type Group = { id: string; title: DictionaryKey; about: DictionaryKey; parts: string[] };
+
+// The 16 sections of the original quant report, in its order.
+const GROUPS: Group[] = [
+  { id: "perf", title: "qm_m_stats", about: "qm_about_stats", parts: ["stats"] },
+  { id: "dist", title: "qm_m_dist", about: "qm_about_dist", parts: ["dist"] },
+  { id: "arima", title: "qm_m_arima", about: "qm_about_arima", parts: ["arima"] },
+  { id: "garch", title: "qm_g_garch", about: "qm_about_g_garch", parts: ["garch", "vol"] },
+  { id: "hmm", title: "qm_m_hmm", about: "qm_about_hmm", parts: ["hmm"] },
+  { id: "technical", title: "qm_g_technical", about: "qm_about_g_technical", parts: ["trend", "flow", "sr", "ac"] },
+  { id: "alpha", title: "qm_g_alpha", about: "qm_about_g_alpha", parts: ["alpha", "momentum_alpha", "hurst", "mean_reversion"] },
+  { id: "market", title: "qm_g_market", about: "boi_canh_vnindex_hint", parts: ["market"] },
+  { id: "agreement", title: "qm_m_agreement", about: "qm_about_agreement", parts: ["agreement"] },
+  { id: "simulation", title: "qm_m_simulation", about: "qm_about_simulation", parts: ["simulation"] },
+  { id: "cost", title: "qm_m_cost", about: "qm_about_cost", parts: ["cost"] },
+  { id: "plan", title: "qm_m_plan", about: "qm_about_plan", parts: ["plan"] },
+  { id: "liquidity", title: "qm_m_liquidity", about: "qm_about_liquidity", parts: ["liquidity"] },
+  { id: "data", title: "qm_m_data", about: "qm_about_data", parts: ["data"] },
+  { id: "decision", title: "qm_g_decision", about: "qm_about_score", parts: ["score"] },
+  { id: "commentary", title: "qm_g_commentary", about: "qm_about_g_commentary", parts: [] },
+];
+
+type Section = { id: string; title: DictionaryKey; about: DictionaryKey; available: boolean; parts: ModuleView[] };
 
 export { DATA_ISSUES } from "./modules";
 
 /** Numbered module navigation with one module shown at a time. */
 export function ModuleReader({ report, deep }: { report: AnalysisReport; deep: DeepReport }) {
   const t = useT();
-  const modules = buildModules(report, deep, t);
+  const built = buildModules(report, deep, t);
+  const modules: Section[] = GROUPS.map((group) => {
+    const parts = group.parts.flatMap((id) => built.filter((mod) => mod.id === id));
+    return { ...group, parts, available: parts.some((part) => part.available) };
+  });
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -48,7 +76,7 @@ export function ModuleReader({ report, deep }: { report: AnalysisReport; deep: D
         role="tablist"
         aria-label={t("qm_title")}
         onKeyDown={onKey}
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-4"
       >
         {modules.map((mod, i) => {
           const active = i === index;
@@ -110,7 +138,26 @@ export function ModuleReader({ report, deep }: { report: AnalysisReport; deep: D
             </button>
           </div>
         </div>
-        {current.available ? current.body() : <p className="notice">{t("qm_module_unavailable")}</p>}
+        {!current.available ? (
+          <p className="notice">{t(current.parts.length === 0 ? "qm_commentary_unavailable" : "qm_module_unavailable")}</p>
+        ) : current.parts.length === 1 ? (
+          current.parts[0].body()
+        ) : (
+          <div className="grid gap-8">
+            {current.parts.map((part, i) => (
+              <div key={part.id} className="motion-enter" style={{ animationDelay: `${i * 80}ms` }}>
+                <h5 className="text-[15px] font-semibold">
+                  <span className="mr-2 font-mono text-xs text-[var(--accent)]">
+                    {String(index + 1).padStart(2, "0")}.{i + 1}
+                  </span>
+                  {t(part.title)}
+                </h5>
+                <p className="mt-1 mb-4 max-w-[760px] text-sm leading-[1.7] text-[var(--muted)]">{t(part.about)}</p>
+                {part.available ? part.body() : <p className="notice">{t("qm_module_unavailable")}</p>}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
