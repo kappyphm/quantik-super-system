@@ -1,0 +1,10 @@
+# Research protocol (binding for every desk)
+
+- Data: `data/` (DNSE, 5-min `f1_5.csv`, 1-min `f1_1.csv`, daily `f1_1D.csv`, F2M `f2_*`, VN30 index `idx_*`). Load via `lib/core.py` (`panel("f1")` gives session x label pivots and daily frame with roll flags). Do not modify `lib/core.py`; put your code in `desks/<desk>/`.
+- Baseline to beat: `lib/baseline.py` ORB15 — full-sample Sharpe 1.70, NW t 4.96, 2023+ Sharpe 1.47 (1-tick costs).
+- DEVELOPMENT window: sessions < 2024-07-01. HOLDOUT: sessions >= 2024-07-01. Desks choose rules/parameters on DEVELOPMENT only and print DEVELOPMENT statistics only. Never print, plot or inspect holdout performance. The risk committee alone evaluates the holdout.
+- Pre-specify: parameters come from literature or a small pre-declared grid (write the grid in your notes BEFORE running). Every variant you run, including failures, must be registered with `core.register(family, name, daily_series_full_sample, params, agent)`: this is the trial count N for the Deflated Sharpe Ratio and PBO. Unregistered peeking is research fraud.
+- Costs: `core.rt_cost(1.0)` per round trip in the main case; overnight holding adds `core.HOLD` per calendar night; a roll held through costs one extra round trip. Signals at bar close, fills at next bar open (or a later bar), never same-bar. No entries in the ATC; intraday flat by 14:25 close unless the strategy is explicitly overnight.
+- Report per variant (DEV): n trades, expectancy pts, win%, Sharpe (daily incl. zero days), NW t, maxDD pts, Sharpe 2021-07..2024-06, correlation of daily P&L with baseline ORB15.
+- Output: `desks/<desk>/REPORT.md` with: hypotheses + mechanism + citation, exact math of each rule, grid, DEV results table, which 1-3 candidates you nominate, and honest negatives.
+- Do not touch the git repo /home/user/quantik-super-system. Do not install packages globally; use `.venv/bin/python` in the research root (numpy, pandas, scipy, statsmodels available; `uv pip install --python .venv/bin/python <pkg>` if needed).

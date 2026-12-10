@@ -128,6 +128,8 @@ export const DICTIONARY = {
   goi_hien_tai: { vi: "Gói hiện tại", en: "Current plan" },
   goi_phan_tich: { vi: "Gói phân tích", en: "Analysis plans" },
   goi_phan_tich_2: { vi: "Gói phân tích", en: "Plans" },
+  phong_phai_sinh_pro: { vi: "Phòng phái sinh · Pro", en: "Derivatives desk · Pro" },
+  hai_bang_xep_hang_theo_ban_quet_gan_nhat_da_cong: { vi: "Hai bảng xếp hạng theo bản quét gần nhất đã công bố.", en: "Two rankings from the latest published scan." },
   gtgd_tb_20_phien: { vi: "GTGD TB 20 phiên: {value} tỷ", en: "20-session avg value: {value}B VND" },
   han_muc_luot_phan_tich_dat_lai_luc_00_00_gio_vie: { vi: "Hạn mức lượt phân tích đặt lại lúc 00:00 giờ Việt Nam", en: "Analysis limits reset at 00:00 Vietnam time" },
   hang_phan_phoi: { vi: "Hạng phân phối", en: "Distribution rank" },
