@@ -8,7 +8,7 @@ consumed quota is refunded through the identity service.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from sqlalchemy import select
@@ -40,6 +40,46 @@ def _fail_job(session, identity: IdentityClient, job: Job, code: str, detail: st
     job.error_detail = detail
     session.commit()
     _refund_quietly(identity, job)
+
+
+STALE_ERROR_CODE = "JOB_STALE"
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def expire_stale_jobs(
+    session,
+    identity: IdentityClient,
+    account_id: str,
+    max_age_seconds: int,
+    now: datetime | None = None,
+) -> int:
+    """Fail and refund the account's PENDING/RUNNING jobs that have not moved
+    for longer than max_age_seconds.
+
+    A job is left behind when the process running it stops (restart, deploy)
+    or when the job it was queued behind dies without a result. Without this,
+    such jobs never end, keep their quota and count against active_limit.
+    """
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(seconds=max_age_seconds)
+    candidates = session.scalars(
+        select(Job).where(Job.account_id == account_id, Job.status.in_(("PENDING", "RUNNING")))
+    ).all()
+    stale = [job for job in candidates if (_aware(job.updated_at) or now) < cutoff]
+    for job in stale:
+        job.status = "FAILED"
+        job.error_code = STALE_ERROR_CODE
+        job.error_detail = f"no progress for more than {max_age_seconds} seconds"
+    if stale:
+        session.commit()
+        for job in stale:
+            _refund_quietly(identity, job)
+    return len(stale)
 
 
 def _queued_jobs(session, symbol: str) -> list[Job]:

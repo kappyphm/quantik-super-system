@@ -235,3 +235,65 @@ def test_list_analyses(make_client):
 
     other = client.get("/api/v1/analyses", headers=ctx["other_headers"])
     assert other.json()["jobs"] == []
+
+
+def _age_job(db, job_id, seconds):
+    from datetime import datetime, timedelta, timezone
+
+    with db.session() as session:
+        job = session.get(Job, job_id)
+        job.updated_at = datetime.now(timezone.utc) - timedelta(seconds=seconds)
+        session.commit()
+
+
+def test_orphaned_queued_job_expires_refunds_and_frees_the_slot(make_client):
+    ctx = make_client(active_limit=1)
+    client, headers, cache = ctx["client"], ctx["headers"], ctx["cache"]
+
+    # The job holding the FPT flight dies: its lock expires, nothing is cached.
+    token = cache.acquire_lock("FPT")
+    queued = client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers).json()
+    assert queued["queued"] is True
+    cache.release_lock("FPT", token)
+
+    # Still within the lock lifetime: left alone, and it holds the only slot.
+    blocked = client.post("/api/v1/analyses", json={"symbol": "HPG"}, headers=headers)
+    assert blocked.status_code == 429
+    refunds_before = len(ctx["identity"].refund_calls)
+
+    _age_job(ctx["db"], queued["job_id"], 1800 + 120)
+
+    view = client.get(f"/api/v1/analyses/{queued['job_id']}", headers=headers).json()
+    assert view["status"] == "FAILED"
+    assert view["error_code"] == "JOB_STALE"
+    assert len(ctx["identity"].refund_calls) == refunds_before + 1
+
+    retry = client.post("/api/v1/analyses", json={"symbol": "HPG"}, headers=headers)
+    assert retry.status_code == 202
+
+
+def test_running_job_left_by_a_restart_is_expired_on_list(make_client):
+    ctx = make_client()
+    client, headers = ctx["client"], ctx["headers"]
+    created = client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers).json()
+    with ctx["db"].session() as session:
+        job = session.get(Job, created["job_id"])
+        job.status = "RUNNING"
+        session.commit()
+    _age_job(ctx["db"], created["job_id"], 1800 + 120)
+
+    jobs = client.get("/api/v1/analyses", headers=headers).json()["jobs"]
+    assert jobs[0]["job_id"] == created["job_id"]
+    assert jobs[0]["status"] == "FAILED"
+    assert jobs[0]["error_code"] == "JOB_STALE"
+
+
+def test_recent_pending_job_is_not_expired(make_client):
+    ctx = make_client()
+    client, headers, cache = ctx["client"], ctx["headers"], ctx["cache"]
+    token = cache.acquire_lock("FPT")
+    queued = client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers).json()
+    _age_job(ctx["db"], queued["job_id"], 600)
+    view = client.get(f"/api/v1/analyses/{queued['job_id']}", headers=headers).json()
+    assert view["status"] == "PENDING"
+    cache.release_lock("FPT", token)
