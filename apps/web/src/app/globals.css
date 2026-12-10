@@ -285,6 +285,16 @@ body {
   to { opacity: 1; transform: none; }
 }
 
+@keyframes q-slide-left {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes q-slide-right {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: none; }
+}
+
 @keyframes q-shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }

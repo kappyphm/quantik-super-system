@@ -1,7 +1,8 @@
 "use client";
 
 import { ShieldAlert } from "lucide-react";
-import type { AnalysisReport, DeepModule, DeepReport } from "@/lib/api";
+import type { AnalysisReport, DeepReport } from "@/lib/api";
+import { DATA_ISSUES, ModuleReader } from "./module-reader";
 import { formatVnd } from "@/lib/format";
 import { useT, type DictionaryKey, type Translate } from "@/lib/i18n";
 import { FactorRadar, type RadarAxis } from "@/components/quant/factor-radar";
@@ -56,21 +57,6 @@ const REGIMES: Record<string, DictionaryKey> = {
   UNKNOWN: "regime_unknown",
 };
 
-const DATA_ISSUES: Record<string, DictionaryKey> = {
-  STALE_DATA: "dq_stale_data",
-  MISSING_SESSIONS: "dq_missing_sessions",
-  SHORT_HISTORY: "dq_short_history",
-  INSUFFICIENT_HISTORY: "dq_short_history",
-  ZERO_VOLUME: "dq_zero_volume",
-  ZERO_VOLUME_RATIO: "dq_zero_volume",
-  OHLC_INCONSISTENT: "dq_bad_bars",
-  NON_POSITIVE_PRICE: "dq_bad_bars",
-  DUPLICATE_DATES: "dq_bad_bars",
-  BAD_DATES: "dq_bad_bars",
-  FUTURE_DATA: "dq_bad_bars",
-  INDEX_UNAVAILABLE: "dq_index_unavailable",
-};
-
 const RADAR_AXES: [string, DictionaryKey, DictionaryKey][] = [
   ["context", "radar_context", "radar_context_hint"],
   ["directional_alpha", "radar_alpha", "radar_alpha_hint"],
@@ -81,45 +67,6 @@ const RADAR_AXES: [string, DictionaryKey, DictionaryKey][] = [
   ["trade_plan", "radar_plan", "radar_plan_hint"],
 ];
 
-const MODULE_LABELS: Record<string, DictionaryKey> = {
-  dist: "lbl_phan_phoi_loi_suat",
-  stats: "lbl_thong_ke_loi_suat",
-  vol: "lbl_bien_dong",
-  ac: "lbl_tu_tuong_quan",
-  arima: "lbl_arima_ar",
-  garch: "lbl_garch_1_1",
-  hmm: "lbl_che_do_xu_huong",
-  alpha: "lbl_alpha_so_chi_so",
-  sr: "lbl_ho_tro_khang_cu",
-  trend: "lbl_xu_huong",
-  flow: "lbl_dong_tien_cmf",
-  momentum_alpha: "lbl_dong_luong",
-  hurst: "lbl_hurst",
-  mean_reversion: "lbl_hoi_quy_trung_binh",
-};
-
-const GROUP_LABELS: Record<string, DictionaryKey> = {
-  strong: "lbl_manh",
-  accumulation: "lbl_tich_luy",
-  distribution: "lbl_phan_phoi",
-};
-
-const MODULE_FIELDS: [string, DictionaryKey][] = [
-  ["sharpe", "lbl_sharpe"],
-  ["cmf_20", "lbl_cmf20"],
-  ["state", "lbl_trang_thai"],
-  ["regime", "lbl_che_do"],
-  ["score", "lbl_diem"],
-  ["alpha_composite", "lbl_alpha"],
-  ["conditional_vol_annualized", "lbl_vol_garch_nam"],
-  ["next_return_forecast", "lbl_du_bao_1_phien"],
-  ["efficiency_ratio_20", "lbl_er20"],
-  ["support", "lbl_ho_tro"],
-  ["resistance", "lbl_khang_cu"],
-  ["is_gaussian", "lbl_chuan"],
-  ["vol_ratio", "lbl_ty_le_vol"],
-];
-
 function num(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -128,26 +75,6 @@ function translate(map: Record<string, DictionaryKey>, code: string | undefined,
   if (!code) return "-";
   const key = map[code];
   return key ? t(key) : code;
-}
-
-function moduleSummary(mod: DeepModule, t: Translate): string {
-  if (mod.available === false) return t("khong_kha_dung");
-  const parts: string[] = [];
-  for (const [field, label] of MODULE_FIELDS) {
-    const value = mod[field];
-    if (value === undefined || value === null) continue;
-    const text =
-      typeof value === "number"
-        ? formatNumber(value, 3)
-        : typeof value === "boolean"
-          ? value
-            ? t("co")
-            : t("khong")
-          : String(value);
-    parts.push(`${t(label)}: ${text}`);
-    if (parts.length >= 2) break;
-  }
-  return parts.length > 0 ? parts.join(" · ") : t("da_tinh");
 }
 
 function Metric({
@@ -210,82 +137,6 @@ function ladderLevels(deep: DeepReport, t: Translate): { levels: LadderLevel[]; 
     if (target != null) levels.push({ key: "target", label: t("chot_loi"), price: target, tone: "positive" });
   }
   return { levels, reference };
-}
-
-function TechnicalDetails({ report, deep }: { report: AnalysisReport; deep: DeepReport }) {
-  const t = useT();
-  const modules = deep.modules ?? {};
-  const groups = report.scoring?.groups ?? {};
-  const errors = deep.component_errors ?? {};
-  return (
-    <details className="panel group">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-medium">
-        {t("chi_tiet_ky_thuat")}
-        <span aria-hidden="true" className="text-[var(--muted)] transition-transform group-open:rotate-90">
-          ›
-        </span>
-      </summary>
-      <div className="motion-fade grid gap-6 border-t border-[var(--border)] px-5 py-5 text-sm">
-        <div>
-          <h4 className="mb-2 font-medium">{t("cham_diem_21_tieu_chi")}</h4>
-          <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5">
-              <dt className="text-[var(--muted)]">{t("diem_tong")}</dt>
-              <dd className="font-mono">{formatNumber(report.scoring?.overall_score ?? null, 1)}</dd>
-            </div>
-            {Object.entries(groups).map(([group, summary]) => (
-              <div key={group} className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5">
-                <dt className="text-[var(--muted)]">{translate(GROUP_LABELS, group, t)}</dt>
-                <dd className="font-mono">
-                  {formatNumber(summary.score ?? null, 1)} ({summary.true_count ?? "-"}/7)
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div>
-          <h4 className="mb-2 font-medium">{t("module_thanh_phan")}</h4>
-          <div className="data-table">
-            <table>
-              <tbody>
-                {Object.entries(modules).map(([name, mod]) => (
-                  <tr key={name}>
-                    <th scope="row" className="font-medium text-[var(--text)]">
-                      {translate(MODULE_LABELS, name, t)}
-                    </th>
-                    <td className="font-mono">{moduleSummary(mod, t)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {Object.keys(errors).length > 0 ? (
-            <p className="mt-3 text-[var(--muted)]">
-              {t("thanh_phan_loi")}: {Object.keys(errors).map((name) => translate(MODULE_LABELS, name, t)).join(", ")}
-            </p>
-          ) : null}
-        </div>
-        <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5">
-            <dt className="text-[var(--muted)]">{t("chat_luong_du_lieu")}</dt>
-            <dd className="font-mono">{formatNumber(num(deep.data_quality?.score), 0)}/100</dd>
-          </div>
-          <div className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5">
-            <dt className="text-[var(--muted)]">{t("chi_phi_vong")}</dt>
-            <dd className="font-mono">{formatPct(num(deep.cost?.roundtrip_bps) == null ? null : (deep.cost!.roundtrip_bps as number) / 10000, 2)}</dd>
-          </div>
-          <div className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5">
-            <dt className="text-[var(--muted)]">{t("so_phien")}</dt>
-            <dd className="font-mono">{report.bars_count ?? "-"}</dd>
-          </div>
-          <div className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5">
-            <dt className="text-[var(--muted)]">{t("phien_du_lieu")}</dt>
-            <dd className="font-mono">{report.last_session ?? "-"}</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  );
 }
 
 export function QuantReport({ report }: { report: AnalysisReport }) {
@@ -448,7 +299,7 @@ export function QuantReport({ report }: { report: AnalysisReport }) {
         </Section>
       ) : null}
 
-      <TechnicalDetails report={report} deep={deep} />
+      <ModuleReader report={report} deep={deep} />
     </div>
   );
 }
