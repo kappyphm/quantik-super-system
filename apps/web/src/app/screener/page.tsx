@@ -3,7 +3,7 @@
 import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   AppShell,
   ErrorNotice,
@@ -17,13 +17,14 @@ import {
   getLatestScreening,
   getLatestReportBySymbol,
   getScreeningBoard,
+  getScreeningResults,
   type ScreeningRow,
   type ScreeningRunHeader,
 } from "@/lib/api";
 import { useT, type Translate } from "@/lib/i18n";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { formatNumber } from "@/components/quant/format";
-import { assessment, detailFacts, rejectionText, runStatus } from "./labels";
+import { runStatus } from "./labels";
+import { CompactSheet } from "./compact-sheet";
 import { ScreeningSheet, type QuantReports } from "./screening-sheet";
 import { SHEET_COLUMN_COUNT } from "./sheet-columns";
 import "./screener.css";
@@ -35,8 +36,8 @@ function topBy(rows: ScreeningRow[], key: "rank_overall" | "rank_distribution"):
     .slice(0, 5);
 }
 
-function reportSymbols(rows: ScreeningRow[]): string[] {
-  return [...new Set([...topBy(rows, "rank_overall"), ...topBy(rows, "rank_distribution")].map((row) => row.symbol))];
+function reportSymbols(rows: ScreeningRow[], distRows: ScreeningRow[]): string[] {
+  return [...new Set([...topBy(rows, "rank_overall"), ...topBy(distRows, "rank_distribution")].map((row) => row.symbol))];
 }
 
 /** Latest Quant report per symbol, read-only; a failed read counts as no report. */
@@ -62,19 +63,14 @@ export default function ScreenerPage() {
   const [checkingLatest, setCheckingLatest] = useState(true);
   const [header, setHeader] = useState<ScreeningRunHeader | null>(null);
   const [rows, setRows] = useState<ScreeningRow[]>([]);
+  const [distRows, setDistRows] = useState<ScreeningRow[]>([]);
+  const [pendingRun, setPendingRun] = useState<ScreeningRunHeader | null>(null);
   const [noRun, setNoRun] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quotaExhausted, setQuotaExhausted] = useState(false);
-  const [selected, setSelected] = useState<ScreeningRow | null>(null);
+  const [selected, setSelected] = useState<{ kind: "opportunity" | "caution"; symbol: string } | null>(null);
   const [reports, setReports] = useState<QuantReports>({});
-  const detailRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!selected) return;
-    detailRef.current?.focus({ preventScroll: true });
-    detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [selected]);
 
   useEffect(() => {
     if (!ready) return;
@@ -87,6 +83,7 @@ export default function ScreenerPage() {
           setNoRun(true);
           return;
         }
+        setPendingRun(latest.run);
         if (latest.unlocked || latest.run.unlocked) {
           setActivated(true);
           setLoading(true);
@@ -118,13 +115,19 @@ export default function ScreenerPage() {
           setRows([]);
           return;
         }
-        const data = await getScreeningBoard(latest.run.run_id);
+        // /board only carries the overall group; the caution sheet needs the
+        // distribution ranking. Both are charged once per account per run.
+        const [data, dist] = await Promise.all([
+          getScreeningBoard(latest.run.run_id),
+          getScreeningResults(latest.run.run_id, "distribution"),
+        ]);
         if (cancelled) return;
         setNoRun(false);
         setQuotaExhausted(false);
         setHeader(data.header);
         setRows(data.rows);
-        const symbols = reportSymbols(data.rows);
+        setDistRows(dist.rows);
+        const symbols = reportSymbols(data.rows, dist.rows);
         setReports(Object.fromEntries(symbols.map((symbol) => [symbol, undefined])));
         void fetchReports(symbols).then((loaded) => {
           if (!cancelled) setReports(loaded);
@@ -150,7 +153,7 @@ export default function ScreenerPage() {
 
 
   const best = topBy(rows, "rank_overall");
-  const caution = topBy(rows, "rank_distribution");
+  const caution = topBy(distRows, "rank_distribution");
 
   const heading = {
     title: t("quet_toan_san"),
@@ -179,6 +182,7 @@ export default function ScreenerPage() {
           {!checkingLatest && !noRun ? (
             <ScanActivation
               t={t}
+              run={pendingRun}
               onActivate={() => {
                 setActivated(true);
                 setLoading(true);
@@ -234,9 +238,9 @@ export default function ScreenerPage() {
           <p className="scr-hint">{t("phien_quet_nay_chua_co_ket_qua")}</p>
         ) : null}
 
-        {!loading && rows.length > 0 ? (
+        {!loading && (rows.length > 0 || distRows.length > 0) ? (
           <>
-            <ScreeningSheet
+            <CompactSheet
               kind="opportunity"
               title={t("sheet_title_best")}
               description={t("sheet_desc_best")}
@@ -244,10 +248,10 @@ export default function ScreenerPage() {
               rankOf={(row) => row.rank_overall}
               reports={reports}
               session={header?.data_session ?? null}
-              selected={selected?.symbol ?? null}
-              onSelect={setSelected}
+              selected={selected?.kind === "opportunity" ? selected.symbol : null}
+              onSelect={(row) => setSelected(row ? { kind: "opportunity", symbol: row.symbol } : null)}
             />
-            <ScreeningSheet
+            <CompactSheet
               kind="caution"
               title={t("sheet_title_caution")}
               description={t("sheet_desc_caution")}
@@ -255,77 +259,47 @@ export default function ScreenerPage() {
               rankOf={(row) => row.rank_distribution}
               reports={reports}
               session={header?.data_session ?? null}
-              selected={selected?.symbol ?? null}
-              onSelect={setSelected}
+              selected={selected?.kind === "caution" ? selected.symbol : null}
+              onSelect={(row) => setSelected(row ? { kind: "caution", symbol: row.symbol } : null)}
             />
             <p className="scr-notice">{t("sheet_disclaimer")}</p>
+            <details className="scr-advanced">
+              <summary>{t("chi_so_nang_cao")}</summary>
+              <ScreeningSheet
+                kind="opportunity"
+                title={t("sheet_title_best")}
+                description={t("sheet_desc_best")}
+                rows={best}
+                rankOf={(row) => row.rank_overall}
+                reports={reports}
+                session={header?.data_session ?? null}
+                selected={null}
+                onSelect={() => undefined}
+              />
+              <ScreeningSheet
+                kind="caution"
+                title={t("sheet_title_caution")}
+                description={t("sheet_desc_caution")}
+                rows={caution}
+                rankOf={(row) => row.rank_distribution}
+                reports={reports}
+                session={header?.data_session ?? null}
+                selected={null}
+                onSelect={() => undefined}
+              />
+            </details>
           </>
-        ) : null}
-
-        {selected ? (
-          <section
-            ref={detailRef}
-            tabIndex={-1}
-            className="scr-detail motion-pop"
-            aria-label={`${selected.symbol} · ${t("chi_tiet_screening")}`}
-          >
-            <div className="scr-heading">
-              <h3>
-                {selected.symbol} · {t("chi_tiet_screening")}
-              </h3>
-              <button type="button" onClick={() => setSelected(null)} className="scr-button">
-                {t("dong")}
-              </button>
-            </div>
-            <dl className="scr-metrics">
-              <Metric label={t("diem_tong_2")} value={formatNumber(selected.overall_score, 0)} />
-              <Metric
-                label={t("danh_gia_2")}
-                value={(() => {
-                  const tag = assessment(selected.assessment, t);
-                  return <span className={`scr-chip scr-chip-${tag.tone}`}>{tag.label}</span>;
-                })()}
-              />
-              <Metric label={t("hang_tong_the")} value={selected.rank_overall ?? "-"} />
-              <Metric label={t("hang_phan_phoi")} value={selected.rank_distribution ?? "-"} />
-              {detailFacts(selected, t).map((fact) => (
-                <Metric key={fact.label} label={fact.label} value={fact.text} />
-              ))}
-              <Metric
-                label={t("dat_dieu_kien_cung")}
-                value={selected.hard_pass ? t("co") : t("khong")}
-              />
-              <Metric label={t("ly_do_loai")} value={rejectionText(selected.rejection_reasons, t) || "-"} />
-            </dl>
-            <div className="scr-actions">
-              <Link
-                href={`/analysis?symbol=${encodeURIComponent(selected.symbol)}`}
-                className="scr-primary"
-              >
-                {t("mo_quant_de_phan_tich_chuyen_sau")} ↗
-              </Link>
-            </div>
-          </section>
         ) : null}
       </div>
     </AppShell>
   );
 }
 
-function Metric({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="scr-metric">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
-}
-
 const BAR_COLUMNS = [70, 118, 166, 214, 262, 310, 358, 406];
 
-function ScanActivation({ t, onActivate }: { t: Translate; onActivate: () => void }) {
+function ScanActivation({ t, run, onActivate }: { t: Translate; run: ScreeningRunHeader | null; onActivate: () => void }) {
   return (
-    <section className="scr-gate motion-pop" aria-label={t("kich_hoat_ket_qua")}>
+    <section className="scr-gate motion-pop" aria-label={t("xem_ket_qua_quet")}>
       <div className="scr-gate-copy">
         <span className="scr-tag">
           <i /> {t("phan_tich_toan_thi_truong")}
@@ -337,8 +311,12 @@ function ScanActivation({ t, onActivate }: { t: Translate; onActivate: () => voi
         </h2>
         <p>{t("kham_pha_cac_ma_noi_bat_cac_ma_can_than_trong_va")}</p>
         <button type="button" className="scr-activate" onClick={onActivate}>
-          {t("kich_hoat_ket_qua")} <span aria-hidden="true">↗</span>
+          {run?.data_session
+            ? t("xem_ket_qua_quet_phien", { date: formatDate(run.data_session) })
+            : t("xem_ket_qua_quet")}{" "}
+          <span aria-hidden="true">↗</span>
         </button>
+        <p className="scr-gate-note">{t("xem_ket_qua_quet_note")}</p>
       </div>
       <div className="scr-gate-art">
         <svg className="scr-artwork" viewBox="0 0 540 320" fill="none" aria-hidden="true">

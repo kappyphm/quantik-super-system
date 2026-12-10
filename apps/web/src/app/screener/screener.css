@@ -141,3 +141,30 @@
 .scr-card { cursor: default; }
 .scr-card[data-selected] { border-color: var(--accent); background: var(--accent-soft); }
 .scr-card-top { width: 100%; border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; }
+
+/* Compact sheet */
+.scr-compact-table { width: 100%; }
+.scr-compact-table th, .scr-compact-table td { vertical-align: top; }
+.scr-compact-table tr[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.scr-rank { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.scr-rank small { color: var(--muted); font-family: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; }
+.scr-reasons { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.scr-reason { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; line-height: 1.5; }
+.scr-reason-positive { border-color: color-mix(in srgb, var(--positive) 45%, transparent); color: var(--positive); }
+.scr-reason-negative { border-color: color-mix(in srgb, var(--negative) 45%, transparent); color: var(--negative); }
+.scr-reason-more { font-size: 12px; color: var(--muted); align-self: center; }
+.scr-reason-empty { font-size: 13px; color: var(--muted); }
+.scr-quant { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.scr-quant small { color: var(--muted); }
+.scr-detail-row > td { padding: 0 !important; }
+.scr-detail-row .scr-detail { margin: 8px 0 12px; }
+.scr-card-session { color: var(--muted); font-size: 12px; }
+.scr-card-block { display: grid; gap: 4px; }
+.scr-card-block > small { color: var(--muted); font-size: 12px; }
+.scr-card-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 4px; }
+.scr-cards > li > .scr-detail { margin-top: 8px; }
+.scr-gate-note { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.scr-advanced { margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.scr-advanced > summary { cursor: pointer; padding: 14px 16px; font-weight: 500; }
+.scr-advanced[open] > summary { border-bottom: 1px solid var(--border); }
+.scr-advanced > .scr-sheet { margin: 12px; }
