@@ -516,6 +516,144 @@
           }
         }
       }
+    },
+    "/api/v1/futures/{underlying}": {
+      "get": {
+        "summary": "Tóm tắt hợp đồng tương lai VN30 hoặc VN100",
+        "description": "Nạp dữ liệu hợp đồng gần nhất và chỉ số từ nguồn cho riêng request này, không lưu giá. Cần access token của tài khoản gói Pro (kiểm tra qua identity trước khi trừ quota); trừ 1 quota analysis qua identity, hoàn lại khi không nạp được dữ liệu.",
+        "parameters": [
+          {
+            "name": "underlying",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "VN30",
+                "VN100"
+              ]
+            },
+            "description": "Không phân biệt hoa thường"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Phiên đầu, mặc định 3 năm trước; tối đa 10 năm"
+          },
+          {
+            "name": "capital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000000000000.0,
+              "default": 1000000000
+            },
+            "description": "Vốn (VND) để tính khối lượng và backtest"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuturesSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan) hoặc QUOTA_EXCEEDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNKNOWN_UNDERLYING",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_RANGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE, DNSE_CREDENTIAL_MISSING, PROVIDER_AUTH_FAILED, PROVIDER_ERROR, NO_DATA, UNEXPECTED_PRICE_UNIT, PROVIDER_COOLDOWN, FUTURES_UNAVAILABLE (quota refunded)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -608,6 +746,313 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "FuturesSignal": {
+        "type": "object",
+        "required": [
+          "session",
+          "direction",
+          "votes",
+          "reason"
+        ],
+        "properties": {
+          "session": {
+            "type": "string",
+            "format": "date"
+          },
+          "direction": {
+            "type": "integer",
+            "enum": [
+              -1,
+              0,
+              1
+            ]
+          },
+          "votes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                -1,
+                0,
+                1
+              ]
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "EMA 20/50, breakout 20 phiên, động lượng 10 phiên"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "TREND",
+              "NO_AGREEMENT",
+              "VOLATILITY_TOO_HIGH"
+            ]
+          }
+        }
+      },
+      "FuturesSizing": {
+        "type": "object",
+        "properties": {
+          "contracts": {
+            "type": "integer"
+          },
+          "by_risk": {
+            "type": "integer"
+          },
+          "by_margin": {
+            "type": "integer"
+          },
+          "stop_points": {
+            "type": "number"
+          },
+          "margin_vnd": {
+            "type": "number"
+          },
+          "leverage": {
+            "type": "number"
+          },
+          "loss_pct_margin_per_1pct_move": {
+            "type": "number"
+          }
+        }
+      },
+      "FuturesBasis": {
+        "type": "object",
+        "properties": {
+          "basis_points": {
+            "type": "number"
+          },
+          "basis_pct": {
+            "type": "number"
+          },
+          "annualized_basis": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fair_value": {
+            "type": "number"
+          },
+          "mispricing_points": {
+            "type": "number"
+          },
+          "outside_band": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FuturesBacktest": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "integer"
+          },
+          "net_pnl_vnd": {
+            "type": "number"
+          },
+          "gross_pnl_vnd": {
+            "type": "number"
+          },
+          "costs_vnd": {
+            "type": "number"
+          },
+          "final_equity_vnd": {
+            "type": "number"
+          },
+          "win_rate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_drawdown_pct": {
+            "type": "number"
+          },
+          "sharpe": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exposure": {
+            "type": "number"
+          },
+          "insufficient_trades": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FuturesTrade": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "integer"
+          },
+          "contracts": {
+            "type": "integer"
+          },
+          "entry_session": {
+            "type": "string",
+            "format": "date"
+          },
+          "entry_price": {
+            "type": "number"
+          },
+          "exit_session": {
+            "type": "string",
+            "format": "date"
+          },
+          "exit_price": {
+            "type": "number"
+          },
+          "pnl_points": {
+            "type": "number"
+          },
+          "net_pnl_vnd": {
+            "type": "number"
+          }
+        }
+      },
+      "FuturesSummary": {
+        "type": "object",
+        "required": [
+          "underlying",
+          "sessions",
+          "last_session",
+          "front_contract",
+          "front_expiry",
+          "last_close",
+          "backtest"
+        ],
+        "properties": {
+          "underlying": {
+            "type": "string",
+            "enum": [
+              "VN30",
+              "VN100"
+            ]
+          },
+          "sessions": {
+            "type": "integer"
+          },
+          "first_session": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_session": {
+            "type": "string",
+            "format": "date"
+          },
+          "front_contract": {
+            "type": "string",
+            "description": "Tiền tố mã HNX và tháng đáo hạn, ví dụ 41I1-2026-12"
+          },
+          "front_expiry": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_close": {
+            "type": "number"
+          },
+          "atr14_points": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "realized_vol_20": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FuturesSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sizing": {
+            "$ref": "#/components/schemas/FuturesSizing"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/FuturesBasis",
+            "description": "Có khi có giá đóng cửa chỉ số cùng phiên"
+          },
+          "backtest": {
+            "$ref": "#/components/schemas/FuturesBacktest"
+          },
+          "trades": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/FuturesTrade"
+            },
+            "description": "10 giao dịch gần nhất"
+          },
+          "bars": {
+            "type": "array",
+            "maxItems": 250,
+            "items": {
+              "$ref": "#/components/schemas/FuturesBar"
+            },
+            "description": "Tối đa 250 phiên gần nhất của chuỗi hợp đồng tháng gần nhất, kèm giá đóng cửa chỉ số cùng phiên. Trả cho request này, không lưu."
+          }
+        }
+      },
+      "FuturesBar": {
+        "type": "object",
+        "required": [
+          "session",
+          "contract",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "properties": {
+          "session": {
+            "type": "string",
+            "format": "date"
+          },
+          "contract": {
+            "type": "string",
+            "description": "hợp đồng tháng gần nhất của phiên, ví dụ 41I1-2026-12"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "spot": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "giá đóng cửa chỉ số cùng phiên, null nếu nguồn không có"
+          }
+        }
       }
     }
   }

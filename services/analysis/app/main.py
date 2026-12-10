@@ -35,6 +35,10 @@ from app.observability import install as install_observability
 from app.models import Job, Report
 from app.pipeline import QUOTA_KIND, run_analysis_job
 from app.security import verify_access_token
+from app.futures.api import build_router as build_futures_router
+from app.futures.access import PlanReader
+from app.futures.contracts import parse_holidays
+from app.futures.run import CachedSummary, summarize as futures_summary
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}$")
 
@@ -91,6 +95,8 @@ def create_app(
     identity: IdentityClient | None = None,
     fetch_bars_fn=None,
     fetch_listing_fn=None,
+    futures_summary_fn=None,
+    futures_plan_fn=None,
 ) -> FastAPI:
     settings = settings or Settings()
     settings.enforce_runtime_config()
@@ -462,6 +468,12 @@ def create_app(
         if owner is None or owner.account_id != account_id:
             raise HTTPException(status_code=404, detail={"code": "REPORT_NOT_FOUND"})
         return report_view(report)
+
+    app.include_router(build_futures_router(
+        require_account_id, identity,
+        futures_summary_fn or CachedSummary(futures_summary, holidays=parse_holidays(settings.market_holidays),
+                                            ttl_seconds=settings.futures_cache_ttl_seconds),
+        futures_plan_fn or PlanReader(settings)))
 
     return app
 

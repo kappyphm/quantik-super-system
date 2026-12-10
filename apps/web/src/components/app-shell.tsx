@@ -40,6 +40,7 @@ function navItems(t: Translate) {
     { href: "/screener", label: t("quet_toan_san"), icon: SlidersHorizontal },
     { href: "/analysis", label: t("phan_tich_quant"), icon: Sparkles },
     { href: "/portfolio", label: "Portfolio Intelligence", icon: Sparkles },
+    { href: "/phai-sinh", label: t("phong_phai_sinh_pro"), icon: SlidersHorizontal },
     { href: "/plans", label: t("goi_phan_tich_2"), icon: SlidersHorizontal },
     { href: "/account", label: t("tai_khoan"), icon: LayoutDashboard },
   ];

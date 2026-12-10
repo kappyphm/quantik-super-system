@@ -60,6 +60,11 @@ class _RateLimiter:
 _limiter = _RateLimiter()
 
 
+def throttle_provider() -> None:
+    """Wait for the shared provider rate limiter; every vnstock call goes through it."""
+    _limiter.acquire()
+
+
 def configure_rate_limiter(min_interval_seconds: float) -> None:
     global _limiter
     _limiter = _RateLimiter(min_interval_seconds)
