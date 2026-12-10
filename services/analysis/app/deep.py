@@ -9,14 +9,20 @@ with the standard library only (no extra packages):
   (section 6: hmmlearn is not a dependency), alpha vs index, support /
   resistance, trend, Chaikin money flow, momentum, Hurst.
 - Monte Carlo risk simulation: 1000 paths, 10-session horizon, 95% band,
-  deterministic seed derived from the symbol (section 5).
+  deterministic seed derived from the symbol. Paths use filtered historical
+  simulation (GARCH(1,1) variance recursion driven by bootstrapped
+  standardized residuals of the symbol) clipped to the exchange daily price
+  limit (decision 0020).
 - VNINDEX regime (section 7), directional agreement over the momentum and
   conditional-mean-reversion voters (section 8). The LightGBM cross-sectional
   voter is dropped by decision 0004 and reported as unavailable.
-- Round-trip cost, ATR stop/target grid and position sizing (section 9).
-- Final absolute score with the twelve documented factor weights and the
-  regime multiplier; the prototype cross-sectional half is dropped by
-  decision 0004 (section 9). Rank bands and radar axes follow section 9.
+- Round-trip cost, ATR stop/target grid chosen by simulated expectancy net of
+  cost, and position sizing (section 9, decision 0020).
+- Final absolute score with the twelve section-9 factors, weighted per
+  decision 0020, and the regime multiplier; the prototype cross-sectional
+  half is dropped by decision 0004. Rank bands and radar axes follow
+  section 9. BUY_NOW requires the top band, a non-adverse regime and a valid
+  trade plan (decision 0020).
 
 Every number is derived from the bars passed in; raw bars are never returned
 or persisted (decision 0002). A failing component is recorded in
@@ -34,7 +40,7 @@ import random
 from datetime import date, timedelta
 from typing import Any
 
-POLICY_VERSION = "absolute-deep-1"
+POLICY_VERSION = "absolute-deep-2"
 
 # Section 10 constants.
 LOOKBACK_DAYS = 252
@@ -59,21 +65,30 @@ SLIPPAGE_BPS = {"A": 4.0, "B": 7.0, "C": 12.0, "D": 25.0}
 # these ADV20 bands are the new-system policy (see module docstring).
 TIER_CUTOFFS_VND = (("A", 50_000_000_000), ("B", 20_000_000_000), ("C", MIN_ADV20_VALUE_VND))
 REGIME_MULTIPLIER = {"BULL": 1.08, "NEUTRAL": 1.0, "WEAK": 0.92, "BEAR": 0.85, "CRISIS": 0.70, "UNKNOWN": 1.0}
+# Weights per docs/decisions/0020-analysis-scoring-v2.md: the downside-risk
+# factor (lock_safety) and trend quality carry the score; short-horizon
+# momentum inputs are kept small because their historical rank IC on VN
+# equities did not survive 2023-2026 (docs/analysis/analysis-engine-validation.md).
 FACTOR_WEIGHTS = {
-    "sharpe": 0.08,
-    "forecast_ret": 0.12,
-    "forecast_conf": 0.05,
-    "cmf": 0.08,
-    "trend_quality": 0.10,
-    "alpha_composite": 0.10,
-    "hmm_regime": 0.07,
-    "lock_safety": 0.07,
-    "vol_regime": 0.05,
-    "distribution_quality": 0.04,
+    "sharpe": 0.02,
+    "forecast_ret": 0.10,
+    "forecast_conf": 0.01,
+    "cmf": 0.06,
+    "trend_quality": 0.15,
+    "alpha_composite": 0.08,
+    "hmm_regime": 0.06,
+    "lock_safety": 0.25,
+    "vol_regime": 0.04,
+    "distribution_quality": 0.01,
     "liquidity": 0.12,
-    "data_quality": 0.12,
+    "data_quality": 0.10,
 }
+BUY_NOW_MIN_SCORE = 80.0
+BUY_NOW_BLOCKED_REGIMES = ("CRISIS", "BEAR", "UNKNOWN")
 DQ_FAIL_THRESHOLD = 50.0
+# Split-conformal widening of the reported p05-p95 band, estimated on
+# 2019-2022 VN equity history (docs/analysis/analysis-engine-validation.md).
+BAND_CONFORMAL_SCALE = 1.28
 
 
 def _r(value: float | None, nd: int = 6) -> float | None:
@@ -357,6 +372,7 @@ def _arima(returns: list[float]) -> dict[str, Any]:
         aic = n * math.log(rss / n) + 2 * k if rss > 0 else float("inf")
         forecast = beta[0] + sum(beta[a] * returns[-a] for a in range(1, p + 1))
         candidate = {
+            "_aic_raw": aic,
             "available": True,
             "order": [p, 0, 0],
             "coefficients": [_r(v) for v in beta],
@@ -366,10 +382,11 @@ def _arima(returns: list[float]) -> dict[str, Any]:
             "stationary": sum(abs(v) for v in beta[1:]) < 1.0,
             "method": "ar-ols-on-returns-aic",
         }
-        if best is None or (candidate["aic"] or 0) < (best["aic"] or 0):
+        if best is None or candidate["_aic_raw"] < best["_aic_raw"]:
             best = candidate
     if best is None:
         raise ValueError("SINGULAR_DESIGN")
+    best.pop("_aic_raw")
     return best
 
 
@@ -384,16 +401,18 @@ def _garch(returns: list[float]) -> dict[str, Any]:
         raise ValueError("ZERO_VARIANCE")
 
     def loglik(alpha: float, beta: float) -> tuple[float, float]:
+        """Gaussian log-likelihood with sigma2_t known before e_t; returns the
+        one-step-ahead variance for the session after the last bar."""
         omega = uncond * (1 - alpha - beta)
         if omega <= 0:
             return float("-inf"), uncond
         var = uncond
         ll = 0.0
         for e in demeaned:
-            var = omega + alpha * e * e + beta * var
             if var <= 0:
                 return float("-inf"), var
             ll += -0.5 * (math.log(2 * math.pi * var) + e * e / var)
+            var = omega + alpha * e * e + beta * var
         return ll, var
 
     best: tuple[float, float, float, float] | None = None
@@ -407,6 +426,7 @@ def _garch(returns: list[float]) -> dict[str, Any]:
     if best is None:
         raise ValueError("GRID_FAILED")
     ll, alpha, beta, last_var = best
+    next_var = last_var  # loglik returns the one-step-ahead variance
     return {
         "available": True,
         "alpha": alpha,
@@ -415,9 +435,32 @@ def _garch(returns: list[float]) -> dict[str, Any]:
         "persistence": _r(alpha + beta, 4),
         "conditional_vol_daily": _r(math.sqrt(last_var)),
         "conditional_vol_annualized": _r(math.sqrt(last_var) * math.sqrt(252), 4),
+        "forecast_vol_daily": _r(math.sqrt(next_var)),
         "log_likelihood": _r(ll, 2),
         "method": "garch11-gaussian-grid-mle",
     }
+
+
+def _standardized_residuals(returns: list[float], garch: dict[str, Any] | None) -> list[float]:
+    """Returns divided by their GARCH(1,1) conditional volatility (filtered
+    historical simulation input). Without a GARCH fit, plain z-scores."""
+    m = _mean(returns)
+    demeaned = [r - m for r in returns]
+    if garch and garch.get("available") and garch.get("alpha") is not None:
+        alpha, beta = float(garch["alpha"]), float(garch["beta"])
+        uncond = _std(demeaned) ** 2
+        omega = uncond * (1 - alpha - beta)  # same variance targeting as _garch
+        var = uncond
+        out = []
+        for e in demeaned:
+            if var <= 0:
+                break
+            out.append(e / math.sqrt(var))  # sigma2_t uses shocks up to t-1 only
+            var = omega + alpha * e * e + beta * var
+        if len(out) == len(demeaned):
+            return out
+    s = _std(demeaned)
+    return [e / s for e in demeaned] if s > 0 else []
 
 
 def _hmm_fallback(bars: list[dict], closes: list[float]) -> dict[str, Any]:
@@ -635,23 +678,51 @@ def _seed_for(symbol: str) -> int:
     return int.from_bytes(hashlib.blake2b(symbol.encode(), digest_size=8).digest(), "big")
 
 
-def _simulate(symbol: str, closes: list[float], daily_vol: float | None) -> tuple[dict[str, Any], list[list[float]]]:
+def _simulate(
+    symbol: str,
+    closes: list[float],
+    garch: dict[str, Any] | None,
+    price_limit: float,
+) -> tuple[dict[str, Any], list[list[float]]]:
+    """Filtered historical simulation: GARCH(1,1) variance recursion driven by
+    bootstrapped standardized residuals of the symbol's own returns, with each
+    simulated session clipped to the exchange daily price limit."""
     returns = _returns(closes)
     if len(returns) < 20:
         raise ValueError("INSUFFICIENT_HISTORY")
     drift = FORECAST_DRIFT_SHRINK * _mean(returns[-60:])
-    vol = daily_vol if daily_vol else _std(returns[-20:])
-    if not vol or vol <= 0:
+    z = _standardized_residuals(returns, garch)
+    if len(z) < 20:
         raise ValueError("ZERO_VARIANCE")
+    hist_vol = _std(returns[-60:])
+    garch_ok = bool(garch and garch.get("available") and garch.get("forecast_vol_daily"))
+    if garch_ok:
+        alpha, beta = float(garch["alpha"]), float(garch["beta"])
+        uncond = _std([r - _mean(returns) for r in returns]) ** 2
+        omega = uncond * (1 - alpha - beta)
+        var0 = float(garch["forecast_vol_daily"]) ** 2
+    else:
+        alpha = beta = 0.0
+        omega = (hist_vol or _std(returns[-20:])) ** 2
+        var0 = omega
+    if var0 <= 0:
+        raise ValueError("ZERO_VARIANCE")
+    var_cap = (3.0 * hist_vol) ** 2 if hist_vol > 0 else var0 * 9.0
+    lim_lo, lim_hi = -price_limit, price_limit
     rng = random.Random(_seed_for(symbol))
+    n_z = len(z)
     terminals: list[float] = []
     paths: list[list[float]] = []
     for _ in range(MONTE_CARLO_SIMS):
         path = [0.0]
         acc = 0.0
+        var = var0
         for _step in range(FORECAST_HORIZON):
-            acc += drift + vol * rng.gauss(0.0, 1.0)
+            shock = math.sqrt(var) * z[rng.randrange(n_z)]
+            ret = _clamp(drift + shock, lim_lo, lim_hi)
+            acc += math.log1p(ret)
             path.append(acc)
+            var = min(omega + alpha * shock * shock + beta * var, var_cap) if garch_ok else var0
         paths.append(path)
         terminals.append(math.exp(acc) - 1)
     terminals.sort()
@@ -662,6 +733,10 @@ def _simulate(symbol: str, closes: list[float], daily_vol: float | None) -> tupl
 
     prob_up = sum(1 for t in terminals if t > 0) / len(terminals)
     lock_risk = sum(1 for t in terminals if t < -0.03) / len(terminals)
+    lo, hi = math.log1p(quantile(0.05)), math.log1p(quantile(0.95))
+    mid = (lo + hi) / 2.0
+    band_lo = math.expm1(mid + BAND_CONFORMAL_SCALE * (lo - mid))
+    band_hi = math.expm1(mid + BAND_CONFORMAL_SCALE * (hi - mid))
     summary = {
         "available": True,
         "sims": MONTE_CARLO_SIMS,
@@ -669,12 +744,20 @@ def _simulate(symbol: str, closes: list[float], daily_vol: float | None) -> tupl
         "confidence": CONFIDENCE,
         "prob_up": _r(prob_up, 4),
         "lock_risk_prob_loss_gt_3pct": _r(lock_risk, 4),
-        "return_p05": _r(quantile(0.05), 4),
+        "return_p05": _r(band_lo, 4),
         "return_p50": _r(quantile(0.50), 4),
-        "return_p95": _r(quantile(0.95), 4),
+        "return_p95": _r(band_hi, 4),
+        "band_scale": BAND_CONFORMAL_SCALE,
+        "band_method": "split-conformal-2019-2022",
         "drift_daily_shrunk": _r(drift),
-        "vol_daily": _r(vol),
-        "method": "gbm-monte-carlo-blake2b-seed",
+        "vol_daily": _r(math.sqrt(var0)),
+        "price_limit_pct": price_limit,
+        "innovations": "garch-filtered-bootstrap" if garch_ok else "iid-bootstrap",
+        # Historical validation shows no skill of prob_up over the base rate
+        # (docs/analysis/analysis-engine-validation.md); it is a model
+        # quantity, not a calibrated probability.
+        "prob_up_calibrated": False,
+        "method": "fhs-garch-bootstrap-limit-1",
     }
     return summary, paths
 
@@ -710,8 +793,19 @@ def _index_regime(index_bars: list[dict] | None) -> dict[str, Any]:
     }
 
 
-def _tick_size(price: float) -> float:
-    """HOSE tick steps (section 9); exchange is not part of the bar feed."""
+PRICE_LIMITS = {"HOSE": 0.07, "HNX": 0.10, "UPCOM": 0.15}
+
+
+def _exchange(exchange: str | None) -> str:
+    """Exchange is not part of the bar feed; HOSE rules apply when unknown."""
+    ex = (exchange or "").upper()
+    return ex if ex in PRICE_LIMITS else "HOSE"
+
+
+def _tick_size(price: float, exchange: str = "HOSE") -> float:
+    """Section 9 tick steps: HOSE by price band, HNX/UPCOM 100 VND."""
+    if exchange in ("HNX", "UPCOM"):
+        return 100.0
     if price < 10_000:
         return 10.0
     if price < 50_000:
@@ -719,8 +813,8 @@ def _tick_size(price: float) -> float:
     return 100.0
 
 
-def _round_tick(price: float) -> float:
-    tick = _tick_size(price)
+def _round_tick(price: float, exchange: str = "HOSE") -> float:
+    tick = _tick_size(price, exchange)
     return round(price / tick) * tick
 
 
@@ -731,41 +825,47 @@ def _trade_plan(
     net_forecast: float | None,
     adv20_vnd: float,
     avg_volume20: float | None,
+    roundtrip_bps: float,
+    exchange: str,
 ) -> dict[str, Any]:
+    """ATR stop/target grid chosen by simulated expectancy net of round-trip
+    cost. A path that hits neither level within the horizon contributes its
+    terminal return (not zero). Expectancy is in ATR units."""
     entry = closes[-1]
     if not atr or atr <= 0:
-        return {"valid": False, "reason": "ATR_UNAVAILABLE", "entry": _r(entry, 2), "method": "atr-grid-expectancy-1"}
-    best: tuple[float, float, float] | None = None
+        return {"valid": False, "reason": "ATR_UNAVAILABLE", "entry": _r(entry, 2), "method": "atr-grid-net-expectancy-2"}
+    total = len(paths) or 1
+    terminal_atr = [(math.exp(p[-1]) - 1.0) * entry / atr for p in paths]
+    cost_atr = roundtrip_bps / 10_000.0 * entry / atr
+    best: tuple[float, float, float, float] | None = None
     for k_stop in (1.0, 1.5, 2.0, 2.5, 3.0):
         for k_target in (1.5, 2.0, 2.5, 3.0, 4.0):
             stop_log = math.log(max(entry - k_stop * atr, 0.01) / entry)
             target_log = math.log((entry + k_target * atr) / entry)
-            wins = losses = 0
-            for path in paths:
-                outcome = 0
+            acc = 0.0
+            for path, term in zip(paths, terminal_atr):
+                outcome = term
                 for step in path[1:]:
                     if step >= target_log:
-                        outcome = 1
+                        outcome = k_target
                         break
                     if step <= stop_log:
-                        outcome = -1
+                        outcome = -k_stop
                         break
-                if outcome == 1:
-                    wins += 1
-                elif outcome == -1:
-                    losses += 1
-            total = len(paths) or 1
-            expectancy = (wins / total) * k_target - (losses / total) * k_stop
-            if best is None or expectancy > best[0]:
-                best = (expectancy, k_stop, k_target)
+                acc += outcome
+            gross = acc / total
+            net = gross - cost_atr
+            if best is None or net > best[0]:
+                best = (net, gross, k_stop, k_target)
     assert best is not None
-    expectancy, k_stop, k_target = best
-    stop_loss = _round_tick(entry - k_stop * atr)
-    take_profit = _round_tick(entry + k_target * atr)
+    expectancy_net, expectancy, k_stop, k_target = best
+    tick = _tick_size(entry, exchange)
+    stop_loss = _round_tick(entry - k_stop * atr, exchange)
+    take_profit = _round_tick(entry + k_target * atr, exchange)
     if stop_loss >= entry:
-        stop_loss = entry - _tick_size(entry)
+        stop_loss = entry - tick
     if take_profit <= entry:
-        take_profit = entry + _tick_size(entry)
+        take_profit = entry + tick
     risk_per_share = entry - stop_loss
     quantity = 0
     if risk_per_share > 0:
@@ -773,15 +873,10 @@ def _trade_plan(
         by_position = int(ACCOUNT_SIZE_VND * MAX_POSITION_PCT / entry) if entry > 0 else 0
         by_adv = int(MAX_ADV_PARTICIPATION * avg_volume20) if avg_volume20 else by_risk
         quantity = (min(by_risk, by_position, by_adv) // BOARD_LOT) * BOARD_LOT
-    valid = quantity >= BOARD_LOT and net_forecast is not None and net_forecast >= MIN_NET_FORECAST and expectancy > 0
+    valid = quantity >= BOARD_LOT and expectancy_net > 0
     reason = None
     if not valid:
-        if quantity < BOARD_LOT:
-            reason = "SIZE_BELOW_BOARD_LOT"
-        elif net_forecast is None or net_forecast < MIN_NET_FORECAST:
-            reason = "NET_FORECAST_BELOW_MIN"
-        else:
-            reason = "NON_POSITIVE_EXPECTANCY"
+        reason = "SIZE_BELOW_BOARD_LOT" if quantity < BOARD_LOT else "NON_POSITIVE_NET_EXPECTANCY"
     return {
         "valid": valid,
         "reason": reason,
@@ -795,6 +890,9 @@ def _trade_plan(
         "stop_atr_multiple": k_stop,
         "target_atr_multiple": k_target,
         "expectancy_atr": _r(expectancy, 4),
+        "cost_atr": _r(cost_atr, 4),
+        "expectancy_net_atr": _r(expectancy_net, 4),
+        "net_forecast_ret": _r(net_forecast, 4),
         "quantity_shares": quantity,
         "position_value_vnd": _r(quantity * entry, 0),
         "risk_vnd": _r(quantity * risk_per_share, 0) if risk_per_share > 0 else None,
@@ -802,8 +900,8 @@ def _trade_plan(
         "max_position_risk_pct": MAX_POSITION_RISK,
         "settlement": "T+2",
         "min_hold_sessions": 2,
-        "tick_assumption": "HOSE-default",
-        "method": "atr-grid-expectancy-1",
+        "tick_assumption": exchange,
+        "method": "atr-grid-net-expectancy-2",
     }
 
 
@@ -865,7 +963,7 @@ def _final_score(
         "weights": FACTOR_WEIGHTS,
         "regime_multiplier": multiplier,
         "index_regime": regime,
-        "method": "absolute-only-1-cross-sectional-dropped-0004",
+        "method": "absolute-only-2-cross-sectional-dropped-0004",
     }
 
 
@@ -892,13 +990,16 @@ def _radar(modules: dict[str, Any], agreement: dict[str, Any], simulation: dict[
     }
 
 
-def _action(final: dict[str, Any], agreement: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
+def _action(final: dict[str, Any], agreement: dict[str, Any], plan: dict[str, Any], regime: str) -> dict[str, Any]:
+    """BUY_NOW needs the top score band, a market regime that is not CRISIS /
+    BEAR / UNKNOWN and a valid trade plan. The directional-agreement timing
+    no longer gates BUY_NOW (decision 0020); it still informs AVOID."""
     score = final.get("score") or 0.0
     timing = agreement.get("timing")
     reasons: list[str] = []
-    if score >= 65 and timing == "READY" and plan.get("valid"):
+    if score >= BUY_NOW_MIN_SCORE and regime not in BUY_NOW_BLOCKED_REGIMES and plan.get("valid"):
         action = "BUY_NOW"
-        reasons.append("SCORE_TIMING_PLAN_OK")
+        reasons.append("SCORE_REGIME_PLAN_OK")
     elif score < 35:
         action = "AVOID"
         reasons.append("SCORE_BELOW_35")
@@ -907,13 +1008,13 @@ def _action(final: dict[str, Any], agreement: dict[str, Any], plan: dict[str, An
         reasons.append("TIMING_BLOCKED_LOW_SCORE")
     else:
         action = "WATCH"
-        if timing != "READY":
-            reasons.append(f"TIMING_{timing}")
+        if score < BUY_NOW_MIN_SCORE:
+            reasons.append("SCORE_BELOW_80")
+        if regime in BUY_NOW_BLOCKED_REGIMES:
+            reasons.append(f"REGIME_{regime}")
         if not plan.get("valid"):
             reasons.append(f"PLAN_{plan.get('reason') or 'INVALID'}")
-        if score < 65:
-            reasons.append("SCORE_BELOW_65")
-    return {"action": action, "reason_codes": reasons, "method": "action-absolute-1"}
+    return {"action": action, "reason_codes": reasons, "method": "action-absolute-2"}
 
 
 # --------------------------------------------------------------------------
@@ -937,11 +1038,14 @@ def build_deep_report(
     bars: list[dict],
     index_bars: list[dict] | None,
     scored: dict[str, Any],
+    exchange: str | None = None,
 ) -> dict[str, Any]:
     """Build the FR-ANA-06 deep report. Never raises for component failures;
     data-quality FAIL is reported in the payload for the pipeline to gate on.
     All money values in the report are VND (see _price_scale).
     """
+    exch = _exchange(exchange)
+    price_limit = PRICE_LIMITS[exch]
     scale = _price_scale(bars)
     if scale != 1.0:
         bars = [
@@ -987,9 +1091,9 @@ def build_deep_report(
     run("hurst", lambda: _hurst(closes))
     run("mean_reversion", lambda: _mean_reversion(closes, atr))
 
-    garch_vol = modules.get("garch", {}).get("conditional_vol_daily") if isinstance(modules.get("garch"), dict) else None
+    garch_mod = modules.get("garch") if isinstance(modules.get("garch"), dict) else None
     try:
-        simulation, paths = _simulate(symbol, closes, garch_vol)
+        simulation, paths = _simulate(symbol, closes, garch_mod, price_limit)
     except Exception as exc:
         simulation = {"available": False, "reason": str(exc) or type(exc).__name__}
         errors["simulation_risk"] = str(exc) or type(exc).__name__
@@ -1081,15 +1185,20 @@ def build_deep_report(
     }
 
     avg_vol20 = scored.get("features", {}).get("vol_avg20") if isinstance(scored.get("features"), dict) else None
-    plan = _trade_plan(closes, atr, paths, net_forecast, liq["adv20_vnd"] or 0.0, avg_vol20) if paths else {"valid": False, "reason": "SIMULATION_UNAVAILABLE", "method": "atr-grid-expectancy-1"}
+    plan = (
+        _trade_plan(closes, atr, paths, net_forecast, liq["adv20_vnd"] or 0.0, avg_vol20, roundtrip_bps, exch)
+        if paths
+        else {"valid": False, "reason": "SIMULATION_UNAVAILABLE", "method": "atr-grid-net-expectancy-2"}
+    )
     final = _final_score(modules, agreement, simulation, liq, dq, regime)
-    action = _action(final, agreement, plan)
+    action = _action(final, agreement, plan, regime)
     radar = _radar(modules, agreement, simulation, plan, regime)
 
     return {
         "policy": POLICY_VERSION,
         "price_unit": "VND",
         "price_scale_applied": scale,
+        "exchange_assumption": exch,
         "data_quality": dq,
         "liquidity": liq,
         "modules": modules,

@@ -844,9 +844,12 @@ def get_order(
 
 
 def payos_signature(payload: dict, checksum_key: str) -> str:
-    # PayOS signs the sorted key=value string of the data object.
-    items = sorted((k, v) for k, v in payload.items() if v is not None)
-    raw = "&".join(f"{k}={v}" for k, v in items)
+    # PayOS signs every field in alphabetical order; null values are
+    # rendered as empty strings rather than omitted from the raw string.
+    raw = "&".join(
+        f"{key}={'' if value is None else value}"
+        for key, value in sorted(payload.items())
+    )
     return hmac.new(checksum_key.encode(), raw.encode(), hashlib.sha256).hexdigest()
 
 
@@ -924,7 +927,9 @@ async def payos_webhook(request: Request, session: Session = Depends(get_session
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail={"code": "WEBHOOK_BODY_INVALID"})
-    data = body.get("data") or {}
+    if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
+        raise HTTPException(status_code=400, detail={"code": "WEBHOOK_BODY_INVALID"})
+    data = body["data"]
     signature = body.get("signature") or ""
     checksum_key = settings.payos_checksum_key_value()
     if checksum_key:
@@ -939,11 +944,23 @@ async def payos_webhook(request: Request, session: Session = Depends(get_session
     reference = data.get("description") or data.get("reference_code")
     order = None
     if order_code is not None:
-        order = session.scalar(select(Order).where(Order.payos_order_code == int(order_code)))
+        try:
+            parsed_order_code = int(order_code)
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=400, detail={"code": "WEBHOOK_BODY_INVALID"}
+            ) from None
+        order = session.scalar(
+            select(Order).where(Order.payos_order_code == parsed_order_code)
+        )
     if order is None and reference:
         order = session.scalar(select(Order).where(Order.reference_code == str(reference)))
     if order is None:
-        raise HTTPException(status_code=404, detail={"code": "ORDER_NOT_FOUND"})
+        # PayOS sends a signed sample payload when confirming the webhook URL.
+        # Acknowledge unknown orders so that confirmation can succeed; the
+        # signature has already been verified above.
+        logger.info("payos webhook ignored for unknown order_code=%s", order_code)
+        return {"success": True}
     if code not in ("00", "0"):
         return {"success": False, "code": code}
     if order.status == "paid":

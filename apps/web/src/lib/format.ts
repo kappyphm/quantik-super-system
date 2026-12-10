@@ -73,20 +73,3 @@ export function isFailedAnalysisStatus(status: string): boolean {
   const normalized = status.toLowerCase();
   return normalized === "failed" || normalized === "error";
 }
-
-export function summarizeRecord(record: Record<string, unknown> | null | undefined): string {
-  if (!record) return "-";
-  const parts: string[] = [];
-  for (const [key, value] of Object.entries(record)) {
-    if (value === null || value === undefined) continue;
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-      parts.push(`${key}: ${String(value)}`);
-    }
-  }
-  return parts.length > 0 ? parts.join(" · ") : "-";
-}
-
-export function joinReasons(reasons: unknown[] | null | undefined): string {
-  if (!reasons || reasons.length === 0) return "-";
-  return reasons.map((reason) => String(reason)).join(", ");
-}

@@ -1,8 +1,10 @@
 "use client";
 
+import { LoadingText } from "@/components/loading-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { PaymentResult, usePaymentReturn } from "./payment-result";
 import {
   AppShell,
   ErrorNotice,
@@ -20,6 +22,8 @@ export default function AccountOrdersPage() {
   const t = useT();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const paymentReturn = usePaymentReturn();
+  const onOrders = useCallback((next: Order[]) => setOrders(next), []);
 
   useEffect(() => {
     if (!ready) return;
@@ -49,39 +53,41 @@ export default function AccountOrdersPage() {
   return (
     <AppShell title={t("don_hang")}>
       <div className="flex flex-col gap-4">
+        {paymentReturn ? (
+          <PaymentResult result={paymentReturn} orders={orders} onOrders={onOrders} />
+        ) : null}
         {error ? <ErrorNotice message={error} /> : null}
-        {orders === null && !error ? <p>{t("dang_tai")}</p> : null}
+        {orders === null && !error ? <LoadingText /> : null}
         {orders !== null && orders.length === 0 ? (
           <p>{t("chua_co_don_hang_nao")}</p>
         ) : null}
         {orders !== null && orders.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+          <div className="panel data-table" tabIndex={0} role="region" aria-label={t("don_hang")}>
+            <table>
               <thead>
-                <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
-                  <th className="px-2 py-2 font-medium">{t("ma_tham_chieu")}</th>
-                  <th className="px-2 py-2 font-medium">{t("goi")}</th>
-                  <th className="px-2 py-2 font-medium">{t("so_tien")}</th>
-                  <th className="px-2 py-2 font-medium">{t("trang_thai")}</th>
-                  <th className="px-2 py-2 font-medium">{t("ngay_tao")}</th>
-                  <th className="px-2 py-2 font-medium">{t("ngay_thanh_toan")}</th>
-                  <th className="px-2 py-2 font-medium"></th>
+                <tr>
+                  <th>{t("ma_tham_chieu")}</th>
+                  <th>{t("goi")}</th>
+                  <th>{t("so_tien")}</th>
+                  <th>{t("trang_thai")}</th>
+                  <th>{t("ngay_tao")}</th>
+                  <th>{t("ngay_thanh_toan")}</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((order) => (
                   <tr
                     key={order.id}
-                    className="border-b border-zinc-200 dark:border-zinc-800"
                   >
-                    <td className="px-2 py-2">{order.reference_code}</td>
-                    <td className="px-2 py-2">{order.plan_code}</td>
-                    <td className="px-2 py-2">{formatVnd(order.amount_vnd)}</td>
-                    <td className="px-2 py-2">{orderStatusLabel(order.status)}</td>
-                    <td className="px-2 py-2">{formatDateTime(order.created_at)}</td>
-                    <td className="px-2 py-2">{formatDateTime(order.paid_at)}</td>
-                    <td className="px-2 py-2">
-                      <Link href={`/orders/${order.id}`} className="hover:underline">
+                    <td>{order.reference_code}</td>
+                    <td>{order.plan_code}</td>
+                    <td>{formatVnd(order.amount_vnd)}</td>
+                    <td>{orderStatusLabel(order.status)}</td>
+                    <td>{formatDateTime(order.created_at)}</td>
+                    <td>{formatDateTime(order.paid_at)}</td>
+                    <td>
+                      <Link href={`/orders/${order.id}`} className="text-link">
                         {t("chi_tiet")}
                       </Link>
                     </td>

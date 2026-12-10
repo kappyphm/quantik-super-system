@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { setSession } from "@/lib/api";
+import { takeNext } from "@/lib/next-path";
 import { useT } from "@/lib/i18n";
 
 export default function LoginCallbackPage() {
@@ -23,7 +24,7 @@ export default function LoginCallbackPage() {
     }
     setSession(accessToken, accountId, refreshToken);
     window.history.replaceState(null, "", window.location.pathname);
-    router.replace("/account");
+    router.replace(takeNext());
   }, [router]);
 
   return (
