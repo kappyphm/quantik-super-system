@@ -128,7 +128,7 @@ export default function HomePage() {
         </button>
         <nav id="home-navigation" aria-label="Điều hướng trang chủ" className={`${menu ? "flex" : "hidden"} order-last w-full flex-col md:order-none md:ml-6 md:flex md:w-auto md:flex-row md:items-center md:gap-7`}>
           {nav.map(([label, go]) => <button key={label} onClick={go} className="border-t border-line py-3 text-left text-base text-ink-muted hover:text-ink md:border-0 md:py-2 md:text-sm">{label}</button>)}
-          <Link href="/screener" className="border-t border-line py-3 text-base text-ink-muted hover:text-ink md:border-0 md:py-2 md:text-sm">Quét toàn sàn ↗</Link>
+          <Link href="/dashboard" className="border-t border-line py-3 text-base text-ink-muted hover:text-ink md:border-0 md:py-2 md:text-sm">Thị trường ↗</Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <CtaLink href="/login" variant="ghost" location="nav_login" className="min-h-10 text-sm max-sm:hidden" onClickCapture={() => track("login_start", { location: "nav" })}>Đăng nhập</CtaLink>
@@ -277,7 +277,7 @@ export default function HomePage() {
         </div>
         <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href="/plans" className="hover:text-ink">Bảng giá</Link>
-          <Link href="/screener" className="hover:text-ink">Quét toàn sàn</Link>
+          <Link href="/dashboard" className="hover:text-ink">Thị trường</Link>
           <Link href="/login" className="hover:text-ink">Đăng nhập</Link>
           <button onClick={() => window.scrollTo({ top: 0 })} className="hover:text-ink">Về đầu trang ↑</button>
         </nav>

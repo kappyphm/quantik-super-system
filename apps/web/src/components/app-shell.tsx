@@ -37,6 +37,7 @@ import { loginHrefForCurrentPage } from "@/lib/next-path";
 
 function navItems(t: Translate) {
   return [
+    { href: "/dashboard", label: t("dashboard"), icon: LayoutDashboard },
     { href: "/screener", label: t("quet_toan_san"), icon: SlidersHorizontal },
     { href: "/analysis", label: t("phan_tich_quant"), icon: Sparkles },
     { href: "/portfolio", label: "Portfolio Intelligence", icon: Sparkles },
@@ -194,6 +195,7 @@ function currentLabel(pathname: string, t: Translate): string {
 }
 
 function contextLabel(pathname: string, t: Translate): string {
+  if (pathname === "/dashboard") return t("bang_dien_agr");
   if (pathname === "/portfolio") return t("danh_muc");
   if (pathname === "/screener") return t("ket_qua_dinh_ky");
   if (pathname === "/analysis") return t("yeu_cau_phan_tich");

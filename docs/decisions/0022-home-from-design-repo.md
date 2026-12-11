@@ -4,7 +4,7 @@ Trang chủ (`/`) dùng thiết kế của repo `kwuangyong/QuanTik---Design`: `
 
 ## Điều chỉnh khi đưa vào
 - Giá và hạn mức gói lấy từ `GET /plans` của identity. Không hiển thị giá gạch ngang hay phần trăm giảm ghi cứng ở frontend.
-- Liên kết tới trang không có trong app (`/dashboard`) trỏ sang `/screener`.
+- Liên kết "Thị trường" trỏ tới `/dashboard` (quyết định 0024).
 - Ô nhập mã dẫn tới `/analysis?symbol=...`; trang phân tích chỉ đọc báo cáo đã lưu, không tự dùng lượt.
 - Token màu của trang chủ khai báo trong `@theme` của `apps/web/src/app/globals.css`.
 

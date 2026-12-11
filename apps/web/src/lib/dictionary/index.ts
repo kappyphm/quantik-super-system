@@ -4,6 +4,7 @@
 import { ACCOUNT } from "./account";
 import { ANALYSIS } from "./analysis";
 import { COMMON } from "./common";
+import { DASHBOARD } from "./dashboard";
 import { PLANS } from "./plans";
 import { PORTFOLIO } from "./portfolio";
 import { SCREENER } from "./screener";
@@ -11,6 +12,7 @@ import { SCREENER } from "./screener";
 type ACCOUNT_KEYS = keyof typeof ACCOUNT;
 type ANALYSIS_KEYS = keyof typeof ANALYSIS;
 type COMMON_KEYS = keyof typeof COMMON;
+type DASHBOARD_KEYS = keyof typeof DASHBOARD;
 type PLANS_KEYS = keyof typeof PLANS;
 type PORTFOLIO_KEYS = keyof typeof PORTFOLIO;
 type SCREENER_KEYS = keyof typeof SCREENER;
@@ -19,16 +21,22 @@ type SCREENER_KEYS = keyof typeof SCREENER;
 type DuplicateKeys =
   | (ACCOUNT_KEYS & ANALYSIS_KEYS)
   | (ACCOUNT_KEYS & COMMON_KEYS)
+  | (ACCOUNT_KEYS & DASHBOARD_KEYS)
   | (ACCOUNT_KEYS & PLANS_KEYS)
   | (ACCOUNT_KEYS & PORTFOLIO_KEYS)
   | (ACCOUNT_KEYS & SCREENER_KEYS)
   | (ANALYSIS_KEYS & COMMON_KEYS)
+  | (ANALYSIS_KEYS & DASHBOARD_KEYS)
   | (ANALYSIS_KEYS & PLANS_KEYS)
   | (ANALYSIS_KEYS & PORTFOLIO_KEYS)
   | (ANALYSIS_KEYS & SCREENER_KEYS)
+  | (COMMON_KEYS & DASHBOARD_KEYS)
   | (COMMON_KEYS & PLANS_KEYS)
   | (COMMON_KEYS & PORTFOLIO_KEYS)
   | (COMMON_KEYS & SCREENER_KEYS)
+  | (DASHBOARD_KEYS & PLANS_KEYS)
+  | (DASHBOARD_KEYS & PORTFOLIO_KEYS)
+  | (DASHBOARD_KEYS & SCREENER_KEYS)
   | (PLANS_KEYS & PORTFOLIO_KEYS)
   | (PLANS_KEYS & SCREENER_KEYS)
   | (PORTFOLIO_KEYS & SCREENER_KEYS);
@@ -39,6 +47,7 @@ export const DICTIONARY = {
   ...ACCOUNT,
   ...ANALYSIS,
   ...COMMON,
+  ...DASHBOARD,
   ...PLANS,
   ...PORTFOLIO,
   ...SCREENER,
