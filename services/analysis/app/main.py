@@ -78,10 +78,12 @@ def job_view(job: Job, report: Report | None = None) -> dict:
     return view
 
 
-def report_view(report: Report) -> dict:
+def report_view(report: Report, job_id: str | None = None) -> dict:
+    """job_id: the caller's job that resolved to this report (a cached
+    report is shared, so it may differ from the job that computed it)."""
     return {
         "report_id": report.id,
-        "job_id": report.job_id,
+        "job_id": job_id or report.job_id,
         "symbol": report.symbol,
         "created_at": report.created_at.isoformat() if report.created_at else None,
         "report": report.payload,
@@ -402,15 +404,23 @@ def create_app(
             normalized = _normalize_symbol(symbol)
         except ValueError:
             raise HTTPException(status_code=422, detail={"code": "SYMBOL_INVALID"})
-        report = session.scalar(
-            select(Report)
-            .join(Job, Report.job_id == Job.id)
-            .where(Report.symbol == normalized, Job.account_id == account_id)
-            .order_by(Report.created_at.desc())
-        )
-        if report is None:
+        # Ownership follows the caller's jobs, not the job that computed the
+        # report: a cache hit or a queued job shares an existing report.
+        row = session.execute(
+            select(Report, Job.id)
+            .join(Job, Job.report_id == Report.id)
+            .where(
+                Job.account_id == account_id,
+                Job.symbol == normalized,
+                Job.status == "SUCCEEDED",
+            )
+            .order_by(Report.created_at.desc(), Job.created_at.desc())
+            .limit(1)
+        ).first()
+        if row is None:
             raise HTTPException(status_code=404, detail={"code": "REPORT_NOT_FOUND"})
-        return report_view(report)
+        report, job_id = row
+        return report_view(report, job_id)
 
     @app.get("/api/v1/analyses")
     def list_analyses(
@@ -465,10 +475,15 @@ def create_app(
         report = session.get(Report, report_id)
         if report is None:
             raise HTTPException(status_code=404, detail={"code": "REPORT_NOT_FOUND"})
-        owner = session.get(Job, report.job_id)
-        if owner is None or owner.account_id != account_id:
+        owned_job_id = session.scalar(
+            select(Job.id)
+            .where(Job.report_id == report.id, Job.account_id == account_id)
+            .order_by(Job.created_at.desc())
+            .limit(1)
+        )
+        if owned_job_id is None:
             raise HTTPException(status_code=404, detail={"code": "REPORT_NOT_FOUND"})
-        return report_view(report)
+        return report_view(report, owned_job_id)
 
     app.include_router(build_futures_router(
         require_account_id, identity,

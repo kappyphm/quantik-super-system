@@ -93,6 +93,40 @@ def test_cache_hit_still_consumes_quota(make_client):
     assert ctx["identity"].refund_calls == []
 
 
+def test_cached_report_is_readable_by_the_account_that_received_it(make_client):
+    ctx = make_client()
+    client = ctx["client"]
+
+    first = client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=ctx["headers"])
+    report_id = first.json()["report_id"]
+
+    # Another account asks for the same symbol and is served the cached report.
+    second = client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=ctx["other_headers"])
+    assert second.json()["cached"] is True
+    assert second.json()["report_id"] == report_id
+
+    by_symbol = client.get("/api/v1/analyses/by-symbol/FPT", headers=ctx["other_headers"])
+    assert by_symbol.status_code == 200
+    assert by_symbol.json()["report_id"] == report_id
+    assert by_symbol.json()["job_id"] == second.json()["job_id"]
+
+    by_id = client.get(f"/api/v1/reports/{report_id}", headers=ctx["other_headers"])
+    assert by_id.status_code == 200
+    assert by_id.json()["job_id"] == second.json()["job_id"]
+
+
+def test_latest_by_symbol_returns_the_callers_newest_job(make_client):
+    ctx = make_client()
+    client, headers = ctx["client"], ctx["headers"]
+    client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers)
+    newer = client.post("/api/v1/analyses", json={"symbol": "FPT"}, headers=headers).json()
+    assert newer["cached"] is True
+
+    latest = client.get("/api/v1/analyses/by-symbol/FPT", headers=headers).json()
+    assert latest["report_id"] == newer["report_id"]
+    assert latest["job_id"] == newer["job_id"]
+
+
 def test_single_flight_queued(make_client):
     ctx = make_client()
     client, headers, cache = ctx["client"], ctx["headers"], ctx["cache"]
