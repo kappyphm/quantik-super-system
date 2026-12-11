@@ -222,13 +222,13 @@ export function ScreeningSheet({
                         {report.deep?.trade_plan?.valid ? (
                           <span className="scr-card-facts">
                             <span>
-                              Entry <b>{value("entry")?.text}</b>
+                              {t("sheet_col_entry")} <b>{value("entry")?.text}</b>
                             </span>
                             <span>
-                              SL <b>{value("stop_loss")?.text}</b>
+                              {t("sheet_col_stop_loss")} <b>{value("stop_loss")?.text}</b>
                             </span>
                             <span>
-                              TP1 <b>{value("take_profit_1")?.text}</b>
+                              {t("sheet_col_tp1")} <b>{value("take_profit_1")?.text}</b>
                             </span>
                           </span>
                         ) : null}
