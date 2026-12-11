@@ -453,7 +453,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": { "$ref": "#/components/schemas/AnalysisJob" }
               }
             }
           },
@@ -500,7 +500,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": { "$ref": "#/components/schemas/ReportView" }
               }
             }
           },
@@ -701,6 +701,2093 @@
   },
   "components": {
     "schemas": {
+      "ModuleStats": {
+        "type": "object",
+        "description": "Thống kê lợi suất.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "mean_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Lợi suất TB ngày. Tỷ lệ (0.01 = 1%)."
+          },
+          "std_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Độ lệch chuẩn ngày. Tỷ lệ (0.01 = 1%)."
+          },
+          "annualized_vol": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Biến động năm. Tỷ lệ (0.01 = 1%)."
+          },
+          "sharpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Sharpe năm, rf 4,5%."
+          },
+          "min_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "max_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "positive_ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ phiên tăng, 0..1."
+          },
+          "max_drawdown": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. Sụt giảm lớn nhất từ đỉnh trong cửa sổ, giá trị ≤ 0. Tỷ lệ (0.01 = 1%)."
+          },
+          "sortino": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. Sortino năm, rf 4,5%."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleDist": {
+        "type": "object",
+        "description": "Phân phối lợi suất.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "skew": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Độ lệch."
+          },
+          "excess_kurtosis": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Độ nhọn vượt."
+          },
+          "jarque_bera": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Thống kê JB."
+          },
+          "jarque_bera_p": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "p-value JB."
+          },
+          "within_1sigma": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0..1"
+          },
+          "within_2sigma": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0..1"
+          },
+          "within_3sigma": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0..1"
+          },
+          "is_gaussian": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Không tiêu chí nào bác bỏ chuẩn."
+          },
+          "reject_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Số tiêu chí bác bỏ, 0..3."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleVol": {
+        "type": "object",
+        "description": "Biến động thực tế.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "vol_10": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Biến động năm 10 phiên. Tỷ lệ (0.01 = 1%)."
+          },
+          "vol_20": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "vol_60": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "vol_ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "vol_10 / vol_60."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleAutocorr": {
+        "type": "object",
+        "description": "Tự tương quan.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "autocorr": {
+            "type": "object",
+            "description": "lag_1..lag_10 → hệ số tự tương quan.",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleArima": {
+        "type": "object",
+        "description": "AR trên lợi suất.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "[p,d,q]."
+          },
+          "coefficients": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "sigma": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Độ lệch phần dư. Tỷ lệ (0.01 = 1%)."
+          },
+          "aic": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "AIC."
+          },
+          "next_return_forecast": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Dự báo lợi suất phiên kế. Tỷ lệ (0.01 = 1%)."
+          },
+          "stationary": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Mô hình dừng."
+          },
+          "bic": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. BIC."
+          },
+          "adf_p": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. p-value kiểm định ADF trên lợi suất."
+          },
+          "forecast_path": {
+            "type": "array",
+            "description": "MỚI. Dự báo lợi suất cộng dồn theo phiên, phần tử k là phiên k+1. Tỷ lệ (0.01 = 1%).",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleGarch": {
+        "type": "object",
+        "description": "GARCH(1,1).",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "alpha": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "beta": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "omega": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "persistence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "alpha+beta."
+          },
+          "conditional_vol_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "conditional_vol_annualized": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "forecast_vol_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "log_likelihood": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "half_life": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. Số phiên để cú sốc phương sai giảm một nửa: ln(0.5)/ln(persistence); null khi persistence ≥ 1."
+          },
+          "egarch": {
+            "type": "object",
+            "description": "MỚI. EGARCH(1,1); available=false nếu không hội tụ.",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "alpha": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": ""
+              },
+              "gamma": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Hệ số bất đối xứng; âm = tin xấu làm biến động tăng mạnh hơn."
+              },
+              "beta": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": ""
+              },
+              "conditional_vol_annualized": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              }
+            },
+            "additionalProperties": true
+          },
+          "vol_forecast_path": {
+            "type": "array",
+            "description": "MỚI. Biến động ngày dự báo cho từng phiên tới. Tỷ lệ (0.01 = 1%).",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleHmm": {
+        "type": "object",
+        "description": "Chế độ xu hướng.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Trạng thái hiện tại.",
+            "enum": [
+              "BULL",
+              "BEAR",
+              "SIDEWAY",
+              null
+            ]
+          },
+          "probabilities": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "MỚI khi có mô hình HMM: BULL/BEAR/SIDEWAY → xác suất 0..1. null khi dùng phương pháp dự phòng MA20/MA50.",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ghi chú kỹ thuật, không hiển thị."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleAlpha": {
+        "type": "object",
+        "description": "Alpha so với VNINDEX.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "rs_10d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "rs_20d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "beta": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Beta với VNINDEX."
+          },
+          "jensen_alpha_daily": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "alpha_composite": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleSr": {
+        "type": "object",
+        "description": "Hỗ trợ/kháng cự.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "support": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "VND."
+          },
+          "resistance": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "VND."
+          },
+          "support_levels": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": ""
+          },
+          "resistance_levels": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": ""
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleTrend": {
+        "type": "object",
+        "description": "Xu hướng.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "efficiency_ratio_20": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0..1"
+          },
+          "slope_daily_log": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "slope_annualized_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Phần trăm (12.3 = 12,3%)."
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "",
+            "enum": [
+              "UP",
+              "DOWN",
+              "FLAT",
+              null
+            ]
+          },
+          "r_squared": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. R² hồi quy giá log, 0..1."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleFlow": {
+        "type": "object",
+        "description": "Chaikin Money Flow.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "cmf_20": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "-1..1"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleMomentum": {
+        "type": "object",
+        "description": "Động lượng.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "-1..1"
+          },
+          "direction": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "-1/0/1"
+          },
+          "proj_pct_10": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Dự phóng 10 phiên. Tỷ lệ (0.01 = 1%)."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleHurst": {
+        "type": "object",
+        "description": "Hurst R/S.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "hurst": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0..1"
+          },
+          "regime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "",
+            "enum": [
+              "PERSISTENT",
+              "MEAN_REVERTING",
+              "RANDOM",
+              null
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "ModuleMeanReversion": {
+        "type": "object",
+        "description": "Hồi quy trung bình.",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false khi module không tính được; khi đó chỉ có reason, không dùng các số khác."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mã lý do khi available=false."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Định danh phương pháp tính."
+          },
+          "z_vs_ma20_atr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "direction": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "-1/0/1"
+          },
+          "proj_pct_10": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          }
+        },
+        "additionalProperties": true
+      },
+      "DeepModules": {
+        "type": "object",
+        "description": "Các module thành phần.",
+        "properties": {
+          "stats": {
+            "$ref": "#/components/schemas/ModuleStats"
+          },
+          "dist": {
+            "$ref": "#/components/schemas/ModuleDist"
+          },
+          "vol": {
+            "$ref": "#/components/schemas/ModuleVol"
+          },
+          "ac": {
+            "$ref": "#/components/schemas/ModuleAutocorr"
+          },
+          "arima": {
+            "$ref": "#/components/schemas/ModuleArima"
+          },
+          "garch": {
+            "$ref": "#/components/schemas/ModuleGarch"
+          },
+          "hmm": {
+            "$ref": "#/components/schemas/ModuleHmm"
+          },
+          "alpha": {
+            "$ref": "#/components/schemas/ModuleAlpha"
+          },
+          "sr": {
+            "$ref": "#/components/schemas/ModuleSr"
+          },
+          "trend": {
+            "$ref": "#/components/schemas/ModuleTrend"
+          },
+          "flow": {
+            "$ref": "#/components/schemas/ModuleFlow"
+          },
+          "momentum_alpha": {
+            "$ref": "#/components/schemas/ModuleMomentum"
+          },
+          "hurst": {
+            "$ref": "#/components/schemas/ModuleHurst"
+          },
+          "mean_reversion": {
+            "$ref": "#/components/schemas/ModuleMeanReversion"
+          }
+        },
+        "additionalProperties": true
+      },
+      "TradePlan": {
+        "type": "object",
+        "description": "Kế hoạch vị thế.",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": ""
+          },
+          "entry": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "VND"
+          },
+          "stop_loss": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "VND"
+          },
+          "take_profit": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "VND, bằng tp2 khi có tp1/tp2."
+          },
+          "stop_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "target_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "reward_risk": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "atr14": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "VND"
+          },
+          "stop_atr_multiple": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "target_atr_multiple": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "expectancy_atr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "cost_atr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "expectancy_net_atr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "net_forecast_ret": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "quantity_shares": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": ""
+          },
+          "position_value_vnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "risk_vnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "account_size_vnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": ""
+          },
+          "max_position_risk_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tỷ lệ (0.01 = 1%)."
+          },
+          "settlement": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": ""
+          },
+          "min_hold_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": ""
+          },
+          "tick_assumption": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": ""
+          },
+          "tp1": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. Mức chốt lời từng phần, VND; chỉ khi 0<stop_loss<entry<tp1<tp2."
+          },
+          "tp2": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. Mức chốt lời cuối, VND."
+          },
+          "kelly_fraction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "MỚI. Tỷ lệ vốn Kelly từ mô phỏng, 0..1, đã chặn trần; chỉ tham khảo, không thay quy mô vị thế."
+          }
+        },
+        "additionalProperties": true
+      },
+      "Sector": {
+        "type": "object",
+        "description": "MỚI. Bối cảnh ngành.",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": ""
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tên ngành (ICB cấp 2) theo vnstock."
+          },
+          "ret_20d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Lợi suất 20 phiên của rổ ngành. Tỷ lệ (0.01 = 1%)."
+          },
+          "trend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "",
+            "enum": [
+              "UP",
+              "DOWN",
+              "FLAT",
+              null
+            ]
+          },
+          "correlation_60d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tương quan lợi suất 60 phiên của mã với rổ ngành."
+          }
+        },
+        "additionalProperties": true
+      },
+      "Commentary": {
+        "type": "object",
+        "description": "MỚI. Nhận định bằng lời.",
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1–2 câu tóm tắt."
+          },
+          "detailed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Các đoạn nhận định."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "",
+            "enum": [
+              "vi",
+              null
+            ]
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sinh theo quy tắc từ chính các số trong báo cáo; không dùng mô hình ngôn ngữ, không thêm số mới."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ResearchCone": {
+        "type": "object",
+        "description": "Phân vị lợi suất cộng dồn tới phiên đó. Tỷ lệ (0.01 = 1%). p05 ≤ p25 ≤ p50 ≤ p75 ≤ p95.",
+        "properties": {
+          "session": {
+            "type": "integer",
+            "description": "1 = phiên dự báo đầu tiên."
+          },
+          "p05": {
+            "type": "number"
+          },
+          "p25": {
+            "type": "number"
+          },
+          "p50": {
+            "type": "number"
+          },
+          "p75": {
+            "type": "number"
+          },
+          "p95": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "session",
+          "p05",
+          "p25",
+          "p50",
+          "p75",
+          "p95"
+        ]
+      },
+      "ResearchBin": {
+        "type": "object",
+        "description": "Bin histogram lợi suất. lower/upper là Tỷ lệ (0.01 = 1%).",
+        "properties": {
+          "lower": {
+            "type": "number"
+          },
+          "upper": {
+            "type": "number"
+          },
+          "probability": {
+            "type": "number",
+            "description": "0..1, tổng các bin = 1."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "lower",
+          "upper",
+          "probability"
+        ]
+      },
+      "Research": {
+        "type": "object",
+        "description": "MỚI. Chuỗi cho biểu đồ. Mảng có thể rỗng khi mô hình không có kết quả. Không chứa giá, khối lượng hay OHLC.",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "observations": {
+            "type": "integer",
+            "description": "Số phiên dữ liệu dùng."
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "horizon_sessions": {
+            "type": "integer"
+          },
+          "simulation_count": {
+            "type": "integer"
+          },
+          "cone": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchCone"
+            },
+            "description": "Nón phân vị Monte Carlo theo từng phiên."
+          },
+          "terminal_distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchBin"
+            },
+            "description": "Histogram lợi suất cuối kỳ mô phỏng."
+          },
+          "return_distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchBin"
+            },
+            "description": "Histogram lợi suất ngày lịch sử."
+          },
+          "regime": {
+            "type": "array",
+            "description": "Nhãn trạng thái theo ngày. Không có giá.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "BULL",
+                    "BEAR",
+                    "SIDEWAY"
+                  ]
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "date",
+                "state"
+              ]
+            }
+          },
+          "drawdown": {
+            "type": "array",
+            "description": "Sụt giảm từ đỉnh theo ngày, ≤ 0. Tỷ lệ (0.01 = 1%). Không có giá.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "date",
+                "value"
+              ]
+            }
+          },
+          "factors": {
+            "type": "array",
+            "description": "Nhân tố chuẩn hoá cho radar/3D, kèm miền min/max do backend cấp.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "value",
+                "min",
+                "max"
+              ]
+            }
+          },
+          "risk_metrics": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "var_95": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "VaR 95% cuối kỳ mô phỏng, ≤ 0. Tỷ lệ (0.01 = 1%)."
+              },
+              "cvar_95": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "CVaR 95%. Tỷ lệ (0.01 = 1%)."
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "schema_version"
+        ]
+      },
+      "DeepReport": {
+        "type": "object",
+        "description": "Báo cáo chuyên sâu. Trường đánh dấu MỚI là tuỳ chọn; báo cáo cũ không có chúng.",
+        "properties": {
+          "policy": {
+            "type": "string"
+          },
+          "price_unit": {
+            "type": "string",
+            "const": "VND"
+          },
+          "price_scale_applied": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exchange_assumption": {
+            "type": "string"
+          },
+          "data_quality": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "0..100"
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "",
+                "enum": [
+                  "PASS",
+                  "FAIL",
+                  null
+                ]
+              },
+              "hard_fail": {
+                "type": "boolean"
+              },
+              "sessions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": ""
+              },
+              "deductions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "points": {
+                      "type": "number"
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          },
+          "liquidity": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "adv20_vnd": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": ""
+              },
+              "tier": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  null
+                ]
+              },
+              "slippage_bps_per_side": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "bps"
+              },
+              "meets_min_adv20": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          },
+          "modules": {
+            "$ref": "#/components/schemas/DeepModules"
+          },
+          "simulation_risk": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "sims": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": ""
+              },
+              "horizon_sessions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": ""
+              },
+              "confidence": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": ""
+              },
+              "prob_up": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Chưa hiệu chỉnh; không hiển thị cho người dùng."
+              },
+              "prob_up_calibrated": {
+                "type": "boolean"
+              },
+              "lock_risk_prob_loss_gt_3pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "0..1"
+              },
+              "return_p05": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "return_p50": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "return_p95": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "band_scale": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": ""
+              },
+              "drift_daily_shrunk": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "vol_daily": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "price_limit_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "innovations": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "",
+                "enum": [
+                  "garch-filtered-bootstrap",
+                  "iid-bootstrap",
+                  null
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "index_regime": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "regime": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "",
+                "enum": [
+                  "BULL",
+                  "NEUTRAL",
+                  "WEAK",
+                  "BEAR",
+                  "CRISIS",
+                  "UNKNOWN",
+                  null
+                ]
+              },
+              "ret_1d": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "ret_5d": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "ret_20d": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "ma20": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Điểm chỉ số."
+              },
+              "ma50": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Điểm chỉ số."
+              }
+            },
+            "additionalProperties": true
+          },
+          "sector": {
+            "$ref": "#/components/schemas/Sector"
+          },
+          "agreement": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "direction": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": ""
+              },
+              "forecast_ret": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "net_forecast_ret": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              },
+              "voters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "",
+                  "properties": {
+                    "model": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "type": "number"
+                    },
+                    "direction": {
+                      "type": "integer"
+                    },
+                    "forecast_ret": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "active_models": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": ""
+              },
+              "coverage": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "0..1"
+              },
+              "agreement": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "0..1"
+              },
+              "support": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "0..1"
+              },
+              "signal_strong": {
+                "type": "boolean"
+              },
+              "timing": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "",
+                "enum": [
+                  "READY",
+                  "WATCH",
+                  "BLOCKED",
+                  null
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "cost": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "commission_bps_per_side": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "bps"
+              },
+              "sell_tax_bps": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "bps"
+              },
+              "slippage_bps_per_side": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "bps"
+              },
+              "roundtrip_bps": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "bps"
+              },
+              "min_net_forecast": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Tỷ lệ (0.01 = 1%)."
+              }
+            },
+            "additionalProperties": true
+          },
+          "trade_plan": {
+            "$ref": "#/components/schemas/TradePlan"
+          },
+          "final_score": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "0..100"
+              },
+              "rank": {
+                "type": "string"
+              },
+              "factors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              },
+              "weights": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              },
+              "regime_multiplier": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": ""
+              },
+              "index_regime": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "action": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "action": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "",
+                "enum": [
+                  "BUY_NOW",
+                  "WATCH",
+                  "AVOID",
+                  null
+                ]
+              },
+              "reason_codes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": true
+          },
+          "radar": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "component_errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "research": {
+            "$ref": "#/components/schemas/Research"
+          },
+          "commentary": {
+            "$ref": "#/components/schemas/Commentary"
+          }
+        },
+        "additionalProperties": true
+      },
+      "AnalysisReport": {
+        "type": "object",
+        "description": "Payload báo cáo đã lưu.",
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bars_count": {
+            "type": "integer"
+          },
+          "last_session": {
+            "type": "string",
+            "format": "date"
+          },
+          "index_available": {
+            "type": "boolean"
+          },
+          "scoring": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "deep": {
+            "$ref": "#/components/schemas/DeepReport"
+          },
+          "final_score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rank": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "forecast_ret": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "net_forecast_ret": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trade_plan": {
+            "$ref": "#/components/schemas/TradePlan"
+          },
+          "radar": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "AnalysisJob": {
+        "type": "object",
+        "description": "Job phân tích; report có khi SUCCEEDED.",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED"
+            ]
+          },
+          "report_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "report": {
+            "$ref": "#/components/schemas/AnalysisReport"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "job_id",
+          "status"
+        ]
+      },
+      "ReportView": {
+        "type": "object",
+        "description": "",
+        "properties": {
+          "report_id": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "report": {
+            "$ref": "#/components/schemas/AnalysisReport"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "report_id",
+          "report"
+        ]
+      },
       "AnalysisRequest": {
         "properties": {
           "symbol": {
