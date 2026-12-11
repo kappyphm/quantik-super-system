@@ -439,6 +439,7 @@ def google_callback(request: Request, code: str = "", session: Session = Depends
             account.display_name = profile.get("name")
     session.commit()
     session.refresh(account)
+    maybe_grant_signup_trial(session, account)
     payload = token_response(session, account)
     if _wants_html(request):
         fragment = urlencode(
@@ -482,6 +483,7 @@ def refresh(body: RefreshRequest, session: Session = Depends(get_session)):
     account = session.get(Account, row.account_id)
     if account is None:
         raise HTTPException(status_code=401, detail={"code": "ACCOUNT_NOT_FOUND"})
+    maybe_grant_signup_trial(session, account)
     row.revoked_at = datetime.now(timezone.utc)
     new_raw = issue_refresh_token(session, account.id, family_id=row.family_id)
     new_row = session.scalar(
@@ -919,6 +921,60 @@ def payos_link(
     order.payos_order_code = order_code
     session.commit()
     return {"checkout_url": checkout_url, "status": "created", "order_code": order_code}
+
+
+def trial_valid_until(start: datetime, weekdays: int) -> datetime:
+    """End (exclusive, UTC) of `weekdays` Monday–Friday days counted from the
+    Vietnam date of `start`; a weekend start begins counting on Monday."""
+    day = start.astimezone(VN_TZ).date()
+    counted = 0
+    while True:
+        if day.weekday() < 5:
+            counted += 1
+            if counted == weekdays:
+                break
+        day += timedelta(days=1)
+    end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=VN_TZ)
+    return end.astimezone(timezone.utc)
+
+
+def maybe_grant_signup_trial(session: Session, account: Account) -> Subscription | None:
+    """Grant the trial once to a Google account that signs in or refreshes its
+    session inside the trial window, new or existing."""
+    if account.is_demo or not account.google_sub:
+        return None
+    if not settings.signup_trial_from or not settings.signup_trial_until:
+        return None
+    if not settings.signup_trial_from <= vn_today() <= settings.signup_trial_until:
+        return None
+    granted = session.scalar(
+        select(UsageLedger).where(
+            UsageLedger.account_id == account.id,
+            UsageLedger.ref_type == "signup_trial",
+        )
+    )
+    if granted is not None or active_subscription(session, account.id) is not None:
+        return None
+    plan = get_plan_by_code(session, settings.signup_trial_plan)
+    if plan is None:
+        logger.warning("signup trial plan missing code=%s", settings.signup_trial_plan)
+        return None
+    now = datetime.now(timezone.utc)
+    sub = Subscription(
+        account_id=account.id,
+        plan_id=plan.id,
+        plan_code=plan.code,
+        status="active",
+        valid_from=now,
+        valid_until=trial_valid_until(now, max(1, settings.signup_trial_weekdays)),
+    )
+    session.add(sub)
+    session.add(
+        UsageLedger(account_id=account.id, entry_type="grant", amount=0, ref_type="signup_trial", ref_id=plan.code)
+    )
+    session.commit()
+    logger.info("signup trial granted account=%s plan=%s until=%s", account.id, plan.code, sub.valid_until.isoformat())
+    return sub
 
 
 def grant_subscription(session: Session, order: Order) -> Subscription:

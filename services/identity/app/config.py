@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     refresh_token_ttl_seconds: int = 2592000  # 30 days
 
     demo_code: str = "demo"
+
+    # Trial: a Google account (new or existing) that signs in or refreshes its
+    # session on these Vietnam dates (inclusive, YYYY-MM-DD) gets
+    # `signup_trial_plan` once, for `signup_trial_weekdays` weekdays.
+    # Empty dates turn the trial off; env vars override these defaults.
+    signup_trial_from: str = "2026-12-11"
+    signup_trial_until: str = "2026-12-12"
+    signup_trial_plan: str = "pro"
+    signup_trial_weekdays: int = 7
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
     rate_limit_per_minute: int = 300
 
