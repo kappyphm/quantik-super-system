@@ -201,6 +201,7 @@ export const DICTIONARY = {
   kich_ban_n_phien_toi: { vi: "Kịch bản {n} phiên tới", en: "Next {n} sessions" },
   kich_ban_thuan_loi: { vi: "Kịch bản thuận lợi (5%)", en: "Good case (5%)" },
   kich_ban_trung_vi: { vi: "Kịch bản giữa", en: "Middle case" },
+  kich_hoat_ket_qua: { vi: "Kích hoạt kết quả", en: "Activate results" },
   kiem_tra_lai: { vi: "Kiểm tra lại", en: "Check again" },
   kl_phien_so_tb20: { vi: "KL phiên so với TB20", en: "Volume vs 20-avg" },
   kl_tb_20_phien: { vi: "KL TB 20 phiên", en: "Avg volume 20" },
