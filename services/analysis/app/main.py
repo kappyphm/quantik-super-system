@@ -33,7 +33,7 @@ from app.identity_client import IdentityClient, IdentityUnavailable, QuotaExceed
 from app.market import MarketDataError, configure_rate_limiter, fetch_bars, fetch_listing
 from app.observability import install as install_observability
 from app.models import Job, Report
-from app.pipeline import QUOTA_KIND, run_analysis_job
+from app.pipeline import QUOTA_KIND, expire_stale_jobs, run_analysis_job
 from app.security import verify_access_token
 from app.futures.api import build_router as build_futures_router
 from app.futures.access import PlanReader
@@ -153,6 +153,13 @@ def create_app(
             raise HTTPException(status_code=404, detail={"code": "JOB_NOT_FOUND"})
         return job
 
+    # A job may hold the symbol lock for lock_ttl_seconds; past that (plus a
+    # grace minute) a PENDING/RUNNING job can no longer finish.
+    stale_after_seconds = settings.lock_ttl_seconds + 60
+
+    def expire_stale(session: Session, account_id: str) -> None:
+        expire_stale_jobs(session, identity, account_id, stale_after_seconds)
+
     def resolve_queued(session: Session, job: Job) -> None:
         """Attach a queued job to the shared result once it is cached."""
         if job.status != "PENDING":
@@ -267,6 +274,7 @@ def create_app(
     ):
         ensure_initialized()
         symbol = body.symbol
+        expire_stale(session, account_id)
 
         # Decision 0003: every request consumes quota, cache hits and
         # queued requests included.
@@ -430,6 +438,7 @@ def create_app(
         cursor: str | None = Query(default=None),
     ):
         ensure_initialized()
+        expire_stale(session, account_id)
         stmt = (
             select(Job)
             .where(Job.account_id == account_id)
@@ -460,6 +469,9 @@ def create_app(
         ensure_initialized()
         job = get_owned_job(session, job_id, account_id)
         resolve_queued(session, job)
+        if job.status in ("PENDING", "RUNNING"):
+            expire_stale(session, account_id)
+            session.refresh(job)
         report = None
         if job.status == "SUCCEEDED" and job.report_id:
             report = session.get(Report, job.report_id)

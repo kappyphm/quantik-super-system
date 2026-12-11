@@ -189,6 +189,7 @@ const ERROR_MESSAGES_VI: Record<string, string> = {
   SCREENING_QUOTA_EXCEEDED: "Bạn đã dùng hết lượt quét lọc hôm nay.",
   QUOTA_EXCEEDED: "Bạn đã dùng hết hạn mức hôm nay.",
   FEATURE_NOT_INCLUDED: "Gói hiện tại không bao gồm tính năng này.",
+  JOB_STALE: "Yêu cầu không hoàn tất trong thời gian cho phép. Lượt đã được hoàn lại, bạn có thể gửi lại.",
   CONCURRENT_LIMIT_EXCEEDED:
     "Bạn đang có quá nhiều phân tích chạy cùng lúc. Hãy đợi một phân tích hoàn tất rồi thử lại.",
   RUN_NOT_FOUND: "Không tìm thấy phiên quét.",
@@ -224,6 +225,7 @@ const ERROR_MESSAGES_EN: Record<string, string> = {
   SCREENING_QUOTA_EXCEEDED: "You have used all of today's screener views.",
   QUOTA_EXCEEDED: "You have reached today's limit.",
   FEATURE_NOT_INCLUDED: "Your current plan does not include this feature.",
+  JOB_STALE: "This request did not finish in time. Its credit has been returned; please try again.",
   CONCURRENT_LIMIT_EXCEEDED: "You have too many analyses running at once. Wait for one to finish, then try again.",
   RUN_NOT_FOUND: "Screening run not found.",
   FREE_PLAN_MISSING: "The free plan has not been configured.",
