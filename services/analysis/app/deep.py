@@ -59,6 +59,9 @@ COMMISSION_BPS = 15.0
 SELL_TAX_BPS = 10.0
 MIN_NET_FORECAST = 0.01
 FORECAST_DRIFT_SHRINK = 0.25
+TP1_FRACTION = 0.5  # partial take-profit halfway to the final target
+KELLY_CAP = 0.25
+RESEARCH_BINS = 20
 MIN_ADV20_VALUE_VND = 5_000_000_000
 SLIPPAGE_BPS = {"A": 4.0, "B": 7.0, "C": 12.0, "D": 25.0}
 # Prototype tier cut-offs were not extracted in the principles document;
@@ -126,6 +129,83 @@ def _log_returns(closes: list[float]) -> list[float]:
 
 def _clamp(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
+
+
+def _norm_cdf(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _drawdowns(returns: list[float]) -> list[float]:
+    """Drawdown from the running peak after each session, <= 0."""
+    level, peak, out = 1.0, 1.0, []
+    for r in returns:
+        level *= 1.0 + r
+        peak = max(peak, level)
+        out.append(level / peak - 1.0)
+    return out
+
+
+def _histogram(values: list[float], bins: int = 20) -> list[dict[str, float]]:
+    """Equal-width histogram; probabilities sum to 1."""
+    if len(values) < 2:
+        return []
+    lo, hi = min(values), max(values)
+    if hi <= lo:
+        return [{"lower": _r(lo), "upper": _r(hi), "probability": 1.0}]
+    width = (hi - lo) / bins
+    counts = [0] * bins
+    for v in values:
+        counts[min(bins - 1, int((v - lo) / width))] += 1
+    n = len(values)
+    return [
+        {"lower": _r(lo + i * width), "upper": _r(lo + (i + 1) * width), "probability": _r(c / n)}
+        for i, c in enumerate(counts)
+    ]
+
+
+def _quantile(sorted_values: list[float], q: float) -> float:
+    idx = min(len(sorted_values) - 1, max(0, int(q * len(sorted_values))))
+    return sorted_values[idx]
+
+
+# MacKinnon (2010) response-surface approximation, constant-only ADF, one series.
+_ADF_TAU_MAX, _ADF_TAU_MIN, _ADF_TAU_STAR = 2.74, -18.83, -1.61
+_ADF_SMALLP = (2.1659, 1.4412, 0.038269)
+_ADF_LARGEP = (1.7339, 0.93202, -0.12745, -0.010368)
+
+
+def _adf_pvalue(tau: float) -> float:
+    if tau > _ADF_TAU_MAX:
+        return 1.0
+    if tau < _ADF_TAU_MIN:
+        return 0.0
+    coef = _ADF_SMALLP if tau <= _ADF_TAU_STAR else _ADF_LARGEP
+    return _norm_cdf(sum(c * tau**i for i, c in enumerate(coef)))
+
+
+def _adf_test(series: list[float]) -> float | None:
+    """ADF regression Δy_t = c + γ y_{t-1} + δ Δy_{t-1}; returns the p-value of γ = 0."""
+    dy = [series[i] - series[i - 1] for i in range(1, len(series))]
+    rows, targets = [], []
+    for t in range(1, len(dy)):
+        rows.append([1.0, series[t], dy[t - 1]])
+        targets.append(dy[t])
+    n, k = len(rows), 3
+    if n <= k + 5:
+        return None
+    xtx = [[sum(r[a] * r[b] for r in rows) for b in range(k)] for a in range(k)]
+    xty = [sum(rows[i][a] * targets[i] for i in range(n)) for a in range(k)]
+    beta = _solve_linear(xtx, xty)
+    if beta is None:
+        return None
+    rss = sum((targets[i] - sum(beta[a] * rows[i][a] for a in range(k))) ** 2 for i in range(n))
+    sigma2 = rss / (n - k)
+    unit = [0.0, 1.0, 0.0]
+    inv_col = _solve_linear(xtx, unit)
+    if inv_col is None or inv_col[1] <= 0 or sigma2 <= 0:
+        return None
+    tau = beta[1] / math.sqrt(sigma2 * inv_col[1])
+    return _adf_pvalue(tau)
 
 
 def _scale(value: float, lo: float, hi: float) -> float:
@@ -280,6 +360,9 @@ def _stats(returns: list[float]) -> dict[str, Any]:
     s = _std(returns)
     rf_daily = RISK_FREE_RATE / 252.0
     sharpe = ((m - rf_daily) / s * math.sqrt(252)) if s > 0 else None
+    downside = [min(r - rf_daily, 0.0) for r in returns]
+    dd_dev = math.sqrt(sum(d * d for d in downside) / len(downside))
+    sortino = ((m - rf_daily) / dd_dev * math.sqrt(252)) if dd_dev > 0 else None
     return {
         "available": True,
         "mean_daily": _r(m),
@@ -289,6 +372,8 @@ def _stats(returns: list[float]) -> dict[str, Any]:
         "min_daily": _r(min(returns)),
         "max_daily": _r(max(returns)),
         "positive_ratio": _r(sum(1 for r in returns if r > 0) / len(returns), 4),
+        "max_drawdown": _r(min(_drawdowns(returns)), 4),
+        "sortino": _r(sortino, 4),
         "method": "descriptive-sharpe-rf-4.5pct",
     }
 
@@ -370,7 +455,15 @@ def _arima(returns: list[float]) -> dict[str, Any]:
         n = len(rows)
         sigma2 = rss / max(n - k, 1)
         aic = n * math.log(rss / n) + 2 * k if rss > 0 else float("inf")
+        bic = n * math.log(rss / n) + k * math.log(n) if rss > 0 else None
         forecast = beta[0] + sum(beta[a] * returns[-a] for a in range(1, p + 1))
+        history = list(returns)
+        cumulative, path = 1.0, []
+        for _step in range(FORECAST_HORIZON):
+            nxt = beta[0] + sum(beta[a] * history[-a] for a in range(1, p + 1))
+            history.append(nxt)
+            cumulative *= 1.0 + nxt
+            path.append(_r(cumulative - 1.0))
         candidate = {
             "_aic_raw": aic,
             "available": True,
@@ -378,7 +471,9 @@ def _arima(returns: list[float]) -> dict[str, Any]:
             "coefficients": [_r(v) for v in beta],
             "sigma": _r(math.sqrt(sigma2)),
             "aic": _r(aic, 2),
+            "bic": _r(bic, 2),
             "next_return_forecast": _r(forecast),
+            "forecast_path": path,
             "stationary": sum(abs(v) for v in beta[1:]) < 1.0,
             "method": "ar-ols-on-returns-aic",
         }
@@ -387,6 +482,7 @@ def _arima(returns: list[float]) -> dict[str, Any]:
     if best is None:
         raise ValueError("SINGULAR_DESIGN")
     best.pop("_aic_raw")
+    best["adf_p"] = _r(_adf_test(returns), 4)
     return best
 
 
@@ -427,6 +523,11 @@ def _garch(returns: list[float]) -> dict[str, Any]:
         raise ValueError("GRID_FAILED")
     ll, alpha, beta, last_var = best
     next_var = last_var  # loglik returns the one-step-ahead variance
+    persistence = alpha + beta
+    vol_path = [
+        _r(math.sqrt(max(uncond + persistence ** (h - 1) * (next_var - uncond), 0.0)))
+        for h in range(1, FORECAST_HORIZON + 1)
+    ]
     return {
         "available": True,
         "alpha": alpha,
@@ -437,6 +538,8 @@ def _garch(returns: list[float]) -> dict[str, Any]:
         "conditional_vol_annualized": _r(math.sqrt(last_var) * math.sqrt(252), 4),
         "forecast_vol_daily": _r(math.sqrt(next_var)),
         "log_likelihood": _r(ll, 2),
+        "half_life": _r(math.log(0.5) / math.log(persistence), 2),
+        "vol_forecast_path": vol_path,
         "method": "garch11-gaussian-grid-mle",
     }
 
@@ -463,20 +566,24 @@ def _standardized_residuals(returns: list[float], garch: dict[str, Any] | None) 
     return [e / s for e in demeaned] if s > 0 else []
 
 
-def _hmm_fallback(bars: list[dict], closes: list[float]) -> dict[str, Any]:
-    """Documented section-6 fallback: MA20/MA50 + 20-session return ±2%."""
-    if len(closes) < 50:
-        raise ValueError("INSUFFICIENT_HISTORY")
+def _fallback_state(closes: list[float]) -> str:
+    """Section-6 fallback rule on the closes up to and including the session."""
     ma20 = _mean(closes[-20:])
     ma50 = _mean(closes[-50:])
     ret20 = _pct_change(closes, 20)
     close = closes[-1]
     if close > ma20 > ma50 and ret20 is not None and ret20 > 0.02:
-        state = "BULL"
-    elif close < ma20 < ma50 and ret20 is not None and ret20 < -0.02:
-        state = "BEAR"
-    else:
-        state = "SIDEWAY"
+        return "BULL"
+    if close < ma20 < ma50 and ret20 is not None and ret20 < -0.02:
+        return "BEAR"
+    return "SIDEWAY"
+
+
+def _hmm_fallback(bars: list[dict], closes: list[float]) -> dict[str, Any]:
+    """Documented section-6 fallback: MA20/MA50 + 20-session return ±2%."""
+    if len(closes) < 50:
+        raise ValueError("INSUFFICIENT_HISTORY")
+    state = _fallback_state(closes)
     return {
         "available": True,
         "state": state,
@@ -559,12 +666,16 @@ def _trend(closes: list[float]) -> dict[str, Any]:
     mx, my = _mean(xs), _mean(ys)
     denom = sum((x - mx) ** 2 for x in xs)
     slope = sum((xs[i] - mx) * (ys[i] - my) for i in range(len(xs))) / denom if denom else 0.0
+    ss_tot = sum((y - my) ** 2 for y in ys)
+    ss_res = sum((ys[i] - (my + slope * (xs[i] - mx))) ** 2 for i in range(len(xs)))
+    r_squared = 1.0 - ss_res / ss_tot if ss_tot > 0 else None
     return {
         "available": True,
         "efficiency_ratio_20": _r(er, 4),
         "slope_daily_log": _r(slope),
         "slope_annualized_pct": _r((math.exp(slope * 252) - 1) * 100, 2),
         "direction": "UP" if slope > 0 else ("DOWN" if slope < 0 else "FLAT"),
+        "r_squared": _r(r_squared, 4),
         "method": "kaufman-er20-linreg-log",
     }
 
@@ -818,6 +929,34 @@ def _round_tick(price: float, exchange: str = "HOSE") -> float:
     return round(price / tick) * tick
 
 
+def _kelly_fraction(
+    paths: list[list[float]], entry: float, atr: float, k_stop: float, k_target: float, roundtrip_bps: float
+) -> float | None:
+    """Continuous Kelly mean/variance of simulated per-trade returns at the chosen
+    stop/target, net of round-trip cost, capped at KELLY_CAP."""
+    if not paths or entry <= 0:
+        return None
+    stop_log = math.log(max(entry - k_stop * atr, 0.01) / entry)
+    target_log = math.log((entry + k_target * atr) / entry)
+    cost = roundtrip_bps / 10_000.0
+    outcomes = []
+    for path in paths:
+        ret = math.exp(path[-1]) - 1.0
+        for step in path[1:]:
+            if step >= target_log:
+                ret = k_target * atr / entry
+                break
+            if step <= stop_log:
+                ret = -k_stop * atr / entry
+                break
+        outcomes.append(ret - cost)
+    m = _mean(outcomes)
+    var = sum((o - m) ** 2 for o in outcomes) / len(outcomes)
+    if var <= 0:
+        return None
+    return _clamp(m / var, 0.0, KELLY_CAP)
+
+
 def _trade_plan(
     closes: list[float],
     atr: float | None,
@@ -867,6 +1006,7 @@ def _trade_plan(
     if take_profit <= entry:
         take_profit = entry + tick
     risk_per_share = entry - stop_loss
+    kelly = _kelly_fraction(paths, entry, atr, k_stop, k_target, roundtrip_bps)
     quantity = 0
     if risk_per_share > 0:
         by_risk = int(ACCOUNT_SIZE_VND * MAX_POSITION_RISK / risk_per_share)
@@ -877,6 +1017,8 @@ def _trade_plan(
     reason = None
     if not valid:
         reason = "SIZE_BELOW_BOARD_LOT" if quantity < BOARD_LOT else "NON_POSITIVE_NET_EXPECTANCY"
+    tp1 = _round_tick(entry + TP1_FRACTION * (take_profit - entry), exchange)
+    ladder_ok = valid and 0 < stop_loss < entry < tp1 < take_profit
     return {
         "valid": valid,
         "reason": reason,
@@ -901,6 +1043,9 @@ def _trade_plan(
         "settlement": "T+2",
         "min_hold_sessions": 2,
         "tick_assumption": exchange,
+        "tp1": _r(tp1, 2) if ladder_ok else None,
+        "tp2": _r(take_profit, 2) if ladder_ok else None,
+        "kelly_fraction": _r(kelly, 4) if valid else None,
         "method": "atr-grid-net-expectancy-2",
     }
 
@@ -1020,6 +1165,52 @@ def _action(final: dict[str, Any], agreement: dict[str, Any], plan: dict[str, An
 # --------------------------------------------------------------------------
 # Entry point
 # --------------------------------------------------------------------------
+
+def _research(
+    bars: list[dict],
+    closes: list[float],
+    returns: list[float],
+    paths: list[list[float]],
+    final: dict[str, Any],
+) -> dict[str, Any]:
+    """Chart series for the report. Returns, percentages, labels and dates only;
+    no price, volume or OHLC leaves this function."""
+    dates = [str(b["date"])[:10] for b in bars]
+    out: dict[str, Any] = {
+        "schema_version": 1,
+        "observations": len(closes),
+        "start": dates[0] if dates else None,
+        "end": dates[-1] if dates else None,
+        "horizon_sessions": FORECAST_HORIZON,
+        "simulation_count": len(paths),
+        "cone": [],
+        "terminal_distribution": [],
+        "return_distribution": _histogram(returns, RESEARCH_BINS),
+        "regime": [],
+        "drawdown": [],
+        "factors": [],
+        "risk_metrics": {"var_95": None, "cvar_95": None},
+    }
+    if len(returns) == len(closes) - 1:
+        out["drawdown"] = [{"date": d, "value": _r(v)} for d, v in zip(dates[1:], _drawdowns(returns))]
+    out["regime"] = [{"date": dates[i], "state": _fallback_state(closes[: i + 1])} for i in range(49, len(closes))]
+    if paths:
+        for step in range(1, len(paths[0])):
+            values = sorted(math.expm1(p[step]) for p in paths)
+            q = [_quantile(values, x) for x in (0.05, 0.25, 0.50, 0.75, 0.95)]
+            out["cone"].append({"session": step, **{k: _r(v) for k, v in zip(("p05", "p25", "p50", "p75", "p95"), q)}})
+        terminals = sorted(math.expm1(p[-1]) for p in paths)
+        out["terminal_distribution"] = _histogram(terminals, RESEARCH_BINS)
+        var = _quantile(terminals, 1 - CONFIDENCE)
+        tail = [t for t in terminals if t <= var]
+        out["risk_metrics"] = {"var_95": _r(min(var, 0.0)), "cvar_95": _r(min(_mean(tail), 0.0)) if tail else None}
+    factors = final.get("factors") if isinstance(final, dict) else None
+    if isinstance(factors, dict):
+        out["factors"] = [
+            {"id": k, "value": v, "min": 0.0, "max": 100.0} for k, v in factors.items() if isinstance(v, (int, float))
+        ]
+    return out
+
 
 def _price_scale(bars: list[dict]) -> float:
     """DNSE equity OHLC arrives in thousand VND (FPT closes near 45.6, not
@@ -1193,6 +1384,11 @@ def build_deep_report(
     final = _final_score(modules, agreement, simulation, liq, dq, regime)
     action = _action(final, agreement, plan, regime)
     radar = _radar(modules, agreement, simulation, plan, regime)
+    try:
+        research = _research(bars, closes, returns, paths, final)
+    except Exception as exc:
+        research = {"schema_version": 1}
+        errors["research"] = str(exc) or type(exc).__name__
 
     return {
         "policy": POLICY_VERSION,
@@ -1210,5 +1406,6 @@ def build_deep_report(
         "final_score": final,
         "action": action,
         "radar": radar,
+        "research": research,
         "component_errors": errors,
     }
