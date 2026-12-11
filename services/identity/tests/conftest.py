@@ -29,4 +29,7 @@ os.environ.setdefault("QUANTIK_INTERNAL_TOKEN", "test-internal-token")
 os.environ.setdefault("QUANTIK_JWT_PRIVATE_KEY_PATH", str(_tmp / "jwt-private.pem"))
 os.environ.setdefault("QUANTIK_JWT_PUBLIC_KEY_PATH", str(_tmp / "jwt-public.pem"))
 os.environ.setdefault("QUANTIK_DEMO_CODE", "demo")
+# Tests turn the signup trial on explicitly; keep it off for every other test.
+os.environ.setdefault("QUANTIK_SIGNUP_TRIAL_FROM", "")
+os.environ.setdefault("QUANTIK_SIGNUP_TRIAL_UNTIL", "")
 os.environ.setdefault("QUANTIK_ENVIRONMENT", "development")

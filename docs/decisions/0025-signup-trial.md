@@ -2,10 +2,12 @@
 
 Tài khoản Google tạo trong khoảng ngày cấu hình nhận một kỳ gói dùng thử, mỗi tài khoản một lần.
 
-## Cấu hình (identity, `infra/.env`)
+## Cấu hình (identity)
+Mặc định trong `services/identity/app/config.py`: tài khoản tạo ngày 2026-12-11 đến 2026-12-12 nhận gói `pro` trong 7 ngày thứ 2–6. Biến môi trường trong `infra/.env` ghi đè mặc định.
+
 | Biến | Ý nghĩa |
 |---|---|
-| `QUANTIK_SIGNUP_TRIAL_FROM`, `QUANTIK_SIGNUP_TRIAL_UNTIL` | Ngày tạo tài khoản theo giờ Việt Nam, `YYYY-MM-DD`, tính cả hai đầu. Để trống là tắt. |
+| `QUANTIK_SIGNUP_TRIAL_FROM`, `QUANTIK_SIGNUP_TRIAL_UNTIL` | Ngày tạo tài khoản theo giờ Việt Nam, `YYYY-MM-DD`, tính cả hai đầu. Đặt giá trị rỗng là tắt. |
 | `QUANTIK_SIGNUP_TRIAL_PLAN` | Mã gói dùng thử, mặc định `pro`. |
 | `QUANTIK_SIGNUP_TRIAL_WEEKDAYS` | Số ngày thứ 2–6, mặc định 7. |
 

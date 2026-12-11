@@ -28,9 +28,9 @@ class Settings(BaseSettings):
 
     # Signup trial: Google accounts created on these Vietnam dates (inclusive,
     # YYYY-MM-DD) get `signup_trial_plan` for `signup_trial_weekdays` weekdays.
-    # Empty dates turn the trial off.
-    signup_trial_from: str = ""
-    signup_trial_until: str = ""
+    # Empty dates turn the trial off; env vars override these defaults.
+    signup_trial_from: str = "2026-12-11"
+    signup_trial_until: str = "2026-12-12"
     signup_trial_plan: str = "pro"
     signup_trial_weekdays: int = 7
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
