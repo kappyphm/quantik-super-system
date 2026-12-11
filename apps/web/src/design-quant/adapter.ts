@@ -66,6 +66,27 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
   const n = report.bars_count ?? num(dq.sessions);
   const dir = (v: unknown): string | null => (num(v) == null ? null : (num(v) as number) > 0 ? "UP" : (num(v) as number) < 0 ? "DOWN" : "FLAT");
   const TIMING: Record<string, string> = { READY: "Sẵn sàng", WATCH: "Theo dõi", BLOCKED: "Bị chặn" };
+  const rs = obj(deep.research);
+  const rows = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
+  const series = (v: unknown): number[] => (Array.isArray(v) ? v.filter((x): x is number => num(x) != null) : []);
+  const entry = num(plan.entry);
+  const toPrice = (ret: unknown): number | null => (entry == null || num(ret) == null ? null : Math.round(entry * (1 + (num(ret) as number))));
+  const bins = (v: unknown) =>
+    rows(v).flatMap((b) => {
+      const lo = num(b.lower), hi = num(b.upper), p = num(b.probability);
+      return lo == null || hi == null || p == null ? [] : [{ lowerPct: lo * 100, upperPct: hi * 100, returnPct: ((lo + hi) / 2) * 100, probabilityPct: p * 100 }];
+    });
+  const drawdown = rows(rs.drawdown).flatMap((p) => (typeof p.date === "string" && num(p.value) != null ? [{ date: p.date, value: num(p.value) as number }] : []));
+  const ddByDate = new Map(drawdown.map((p) => [p.date, p.value * 100]));
+  const tp1 = valid ? num(plan.tp1) : null, tp2 = valid ? num(plan.tp2) : null;
+  const kellyFraction = valid ? num(plan.kelly_fraction) : null;
+  const account = num(plan.account_size_vnd);
+  const roundtrip = num(cost.roundtrip_bps);
+  const stop = num(plan.stop_loss), target = tp2 ?? num(plan.take_profit);
+  const rrNet =
+    valid && entry != null && stop != null && target != null && roundtrip != null && entry > stop
+      ? (target - entry - (roundtrip / 10_000) * entry) / (entry - stop + (roundtrip / 10_000) * entry)
+      : null;
   const voters = Array.isArray(agr.voters) ? agr.voters.map(obj) : [];
 
   const sections: Record<string, ReportSection> = {
@@ -78,6 +99,8 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
         min_daily_pct: pct(stats.min_daily),
         max_daily_pct: pct(stats.max_daily),
         positive_ratio_pct: pct(stats.positive_ratio),
+        max_dd_pct: pct(stats.max_drawdown),
+        sortino: num(stats.sortino),
       },
       n,
     }),
@@ -103,8 +126,10 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
     }),
     arima: section(usable(arima), {
       arima: {
-        best: { order: arima.order ?? null, aic: num(arima.aic) },
-        stationarity: { stationary: arima.stationary ?? null },
+        best: { order: arima.order ?? null, aic: num(arima.aic), bic: num(arima.bic) },
+        stationarity: { adf_p: num(arima.adf_p), stationary: arima.stationary ?? null },
+        forecast: { prices: series(arima.forecast_path).map(toPrice).filter((x): x is number => x != null) },
+        forecast_path_pct: series(arima.forecast_path).map((v) => v * 100),
         next_return_pct: pct(arima.next_return_forecast),
         sigma_pct: pct(arima.sigma),
         coefficients: Array.isArray(arima.coefficients) ? arima.coefficients : null,
@@ -116,6 +141,8 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
           current_vol_pct: pct(garch.conditional_vol_daily),
           annual_vol_pct: pct(garch.conditional_vol_annualized),
           forecast_vol_daily_pct: pct(garch.forecast_vol_daily),
+          forecast_vol: series(garch.vol_forecast_path).map((v) => v * 100),
+          half_life: num(garch.half_life),
           alpha: num(garch.alpha),
           beta: num(garch.beta),
           persistence: num(garch.persistence),
@@ -134,7 +161,7 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
     }),
     technical: section(usable(trend) || usable(flow) || usable(alpha), {
       flow: { cmf: num(flow.cmf_20) },
-      trend: { direction: trend.direction ?? null, er: num(trend.efficiency_ratio_20), slope_pct: num(trend.slope_annualized_pct) },
+      trend: { direction: trend.direction ?? null, er: num(trend.efficiency_ratio_20), r2: num(trend.r_squared), slope_pct: num(trend.slope_annualized_pct) },
       alpha: {
         composite_pct: pct(alpha.alpha_composite),
         jensen_daily_pct: pct(alpha.jensen_alpha_daily),
@@ -194,7 +221,7 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
           drift_daily_pct: pct(sim.drift_daily_shrunk),
           price_limit_pct: pct(sim.price_limit_pct),
         },
-        lock_risk: { prob_loss_gt_3pct: pct(sim.lock_risk_prob_loss_gt_3pct) },
+        lock_risk: { prob_loss_gt_3pct: pct(sim.lock_risk_prob_loss_gt_3pct), lock_sessions: num(plan.min_hold_sessions) },
       },
     }),
     market: section(typeof idx.regime === "string" && idx.regime !== "UNKNOWN", {
@@ -222,7 +249,10 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
       sl: {
         entry: vnd(plan.entry),
         sl_swing: valid ? vnd(plan.stop_loss) : null,
-        tp1: valid ? vnd(plan.take_profit) : null,
+        tp1: tp1 != null ? vnd(tp1) : valid ? vnd(plan.take_profit) : null,
+        tp2: tp2 != null ? vnd(tp2) : null,
+        rr2: tp2 != null ? num(plan.reward_risk) : null,
+        rr_net_cost: rrNet,
         stop_pct: valid ? pct(plan.stop_pct) : null,
         target_pct: valid ? pct(plan.target_pct) : null,
         reward_risk: valid ? num(plan.reward_risk) : null,
@@ -235,7 +265,16 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
         cost: num(plan.cost_atr),
         expectancy_net: num(plan.expectancy_net_atr),
       },
-      pos: valid ? { shares: num(plan.quantity_shares), value: vnd(plan.position_value_vnd), max_loss: vnd(plan.risk_vnd) } : {},
+      pos: valid
+        ? {
+            shares: num(plan.quantity_shares),
+            value: vnd(plan.position_value_vnd),
+            max_loss: vnd(plan.risk_vnd),
+            risk_pct_nav: account && num(plan.risk_vnd) != null ? ((num(plan.risk_vnd) as number) / account) * 100 : null,
+            pct_acct: account && num(plan.position_value_vnd) != null ? ((num(plan.position_value_vnd) as number) / account) * 100 : null,
+          }
+        : {},
+      kelly: kellyFraction == null ? { available: false } : { available: true, full_pct: kellyFraction * 100, half_pct: (kellyFraction * 100) / 2 },
       account: {
         size: vnd(plan.account_size_vnd),
         max_risk_pct: pct(plan.max_position_risk_pct),
@@ -262,22 +301,32 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
     schema_version: 1,
     symbol: report.symbol ?? "",
     units: { price: "VND", return: "pct" },
-    observations: report.bars_count,
-    end: report.last_session ?? null,
-    horizon_sessions: horizon,
-    simulation_count: num(sim.sims) ?? undefined,
-    cone: [],
-    distribution: [],
-    regime: [],
-    drawdown: [],
+    observations: num(rs.observations) ?? report.bars_count,
+    start: typeof rs.start === "string" ? rs.start : null,
+    end: typeof rs.end === "string" ? rs.end : report.last_session ?? null,
+    horizon_sessions: num(rs.horizon_sessions) ?? horizon,
+    simulation_count: num(rs.simulation_count) ?? num(sim.sims) ?? undefined,
+    cone: rows(rs.cone).flatMap((p) => {
+      const q = [p.p05, p.p25, p.p50, p.p75, p.p95].map(toPrice);
+      return num(p.session) == null || q.some((x) => x == null)
+        ? []
+        : [{ session: num(p.session) as number, p05: q[0] as number, p25: q[1] as number, p50: q[2] as number, p75: q[3] as number, p95: q[4] as number }];
+    }),
+    distribution: bins(rs.terminal_distribution),
+    return_distribution: bins(rs.return_distribution),
+    regime: rows(rs.regime).flatMap((p) =>
+      typeof p.date === "string" && typeof p.state === "string" ? [{ date: p.date, state: p.state, valuePct: ddByDate.get(p.date) ?? 0 }] : [],
+    ),
+    drawdown: drawdown.map((p) => ({ date: p.date, valuePct: p.value * 100 })),
     factors: Object.keys(factorLabels).flatMap((id) => {
       const value = num(factors[id]);
       return value == null ? [] : [{ id, label: factorLabels[id], value, min: 0, max: 100 }];
     }),
-    risk_metrics:
-      num(sim.lock_risk_prob_loss_gt_3pct) == null
-        ? []
-        : [{ id: "lock_risk", label: "Lỗ trên 3% cuối kỳ", value: pct(sim.lock_risk_prob_loss_gt_3pct) as number, unit: "%" }],
+    risk_metrics: [
+      ["var_95", "VaR 95% cuối kỳ", obj(rs.risk_metrics).var_95],
+      ["cvar_95", "CVaR 95% cuối kỳ", obj(rs.risk_metrics).cvar_95],
+      ["lock_risk", "Lỗ trên 3% cuối kỳ", sim.lock_risk_prob_loss_gt_3pct],
+    ].flatMap(([id, label, v]) => (num(v) == null ? [] : [{ id: id as string, label: label as string, value: pct(v) as number, unit: "%" }])),
   };
 
   return {

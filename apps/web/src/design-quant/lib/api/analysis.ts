@@ -16,7 +16,9 @@ export type QuantResearch = {
   observations?: number; start?: string | null; end?: string | null; horizon_sessions?: number; simulation_count?: number;
   cone: { session: number; p05: number; p25: number; p50: number; p75: number; p95: number }[];
   distribution: { returnPct: number; probabilityPct: number; lowerPct?: number; upperPct?: number; count?: number }[];
-  regime: { date: string; price: number; state: string }[];
+  return_distribution?: { returnPct: number; probabilityPct: number; lowerPct?: number; upperPct?: number }[];
+  /** valuePct: drawdown from peak on that date; the report holds no prices. */
+  regime: { date: string; valuePct: number; state: string }[];
   drawdown: { date: string; valuePct: number }[];
   factors: { id: string; label: string; value: number; min: number; max: number }[];
   risk_metrics: { id: string; label: string; value: number; unit: string }[];

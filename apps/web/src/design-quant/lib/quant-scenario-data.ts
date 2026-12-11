@@ -27,12 +27,12 @@ export function scenarioScenes(report: AnalysisReport, kind: ScenarioKind): { hi
 export type HmmState = "BULL" | "SIDEWAY" | "BEAR";
 export function hmmPhaseData(report: AnalysisReport) {
   const section = report.sections.hmm, source = record(section?.metrics.hmm);
-  const empty = { history: [] as {date:string;price:number;state:HmmState}[], probabilities: null as Record<HmmState,number> | null, fallback: source.method === "fallback" };
+  const empty = { history: [] as {date:string;valuePct:number;state:HmmState}[], probabilities: null as Record<HmmState,number> | null, fallback: source.method === "fallback" };
   if (!section || section.status !== "AVAILABLE" || source.error || source.disabled === true || source.available === false) return empty;
   const rows = researchFor(report).regime;
   const states: HmmState[] = ["BULL","SIDEWAY","BEAR"];
-  const validHistory = rows.length >= 2 && rows.every((p,i) => finite(p.price) && p.price > 0 && typeof p.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && states.includes(p.state as HmmState) && (i === 0 || p.date > rows[i-1].date));
+  const validHistory = rows.length >= 2 && rows.every((p,i) => finite(p.valuePct) && p.valuePct <= 0 && typeof p.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && states.includes(p.state as HmmState) && (i === 0 || p.date > rows[i-1].date));
   const values = states.map(state => at(source,`state_probs.${state}`));
   const validProbabilities = values.every(v => finite(v) && v >= 0 && v <= 100) && Math.abs(values.reduce<number>((sum,v)=>sum+(finite(v)?v:0),0)-100) <= 1.5;
-  return {history:validHistory ? rows as {date:string;price:number;state:HmmState}[] : [], probabilities:validProbabilities ? Object.fromEntries(states.map((state,i)=>[state,values[i]])) as Record<HmmState,number> : null, fallback:source.method === "fallback"};
+  return {history:validHistory ? rows as {date:string;valuePct:number;state:HmmState}[] : [], probabilities:validProbabilities ? Object.fromEntries(states.map((state,i)=>[state,values[i]])) as Record<HmmState,number> : null, fallback:source.method === "fallback"};
 }

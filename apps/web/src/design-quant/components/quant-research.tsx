@@ -101,8 +101,6 @@ export function QuantResearchVisuals({ report }: { report: AnalysisReport }) {
   const stop = readableMetrics(report.sections.trade_plan), entry = at(stop, "sl.entry"), sl = at(stop, "sl.sl_swing"), tp = at(stop, "sl.tp2") ?? at(stop, "sl.tp1");
   const validTrade = typeof entry === "number" && typeof sl === "number" && typeof tp === "number" && [entry, sl, tp].every(Number.isFinite) && 0 < sl && sl < entry && entry < tp;
   const forecast = at(readableMetrics(report.sections.garch), "garch.garch.forecast_vol");
-  const statistics = readableMetrics(report.sections.statistics);
-  const price = statistics._price_close, dates = statistics._price_dates;
   return <section aria-label={`Visual Quant ${report.symbol}`} className="grid min-w-0 gap-4">
     <div><p className="text-[13px] tracking-widest text-[var(--accent)]">BẰNG CHỨNG / RỦI RO / KỊCH BẢN</p><h3 className="mt-2 text-xl font-medium">Góc nhìn định lượng</h3><p className="mt-2 text-sm leading-7 text-[var(--muted)]">Dữ liệu từ báo cáo {report.symbol}{research.horizon_sessions ? ` · Horizon ${research.horizon_sessions} phiên` : ""}{research.simulation_count ? ` · ${research.simulation_count.toLocaleString("vi-VN")} kịch bản` : ""}. Giá theo VND.</p></div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-2">
@@ -110,9 +108,9 @@ export function QuantResearchVisuals({ report }: { report: AnalysisReport }) {
         <QuantScenarioView report={report} kind="monte">{!!research.cone.length && <LinePlot title={`Dải giá Monte Carlo ${report.symbol}`} unit="VND" band rows={research.cone.map(p => ({ x: p.session, value: p.p50, low: p.p05, innerLow: p.p25, innerHigh: p.p75, high: p.p95 }))}/>}</QuantScenarioView>
       </Panel>
       <Panel title="Phân phối lợi suất" term="mc_volatility" note="Phân phối cuối kỳ của cùng horizon. Không phải xác suất TP chạm trước SL." table={!!research.distribution.length && <DataTable columns={["Biên dưới (%)", "Biên trên (%)", "Tần suất (%)"]} rows={research.distribution.map(p => [p.lowerPct ?? p.returnPct, p.upperPct ?? p.returnPct, p.probabilityPct])}/> }><Histogram data={research.distribution}/></Panel>
-      <Panel title="Trạng thái HMM" term="hmm" note="Hiển thị nhãn trạng thái lịch sử do mô hình trả về; không tự tạo xác suất lịch sử." table={!!research.regime.length && <DataTable columns={["Phiên", "Giá (VND)", "Trạng thái"]} rows={research.regime.map(p => [p.date, p.price, p.state])}/> }>
+      <Panel title="Trạng thái HMM" term="hmm" note="Hiển thị nhãn trạng thái lịch sử do mô hình trả về; không tự tạo xác suất lịch sử." table={!!research.regime.length && <DataTable columns={["Phiên", "Sụt giảm từ đỉnh (%)", "Trạng thái"]} rows={research.regime.map(p => [p.date, p.valuePct, p.state])}/> }>
         <label className="mb-3 flex items-center gap-2 text-[13px] text-[var(--muted)]"><input type="checkbox" checked={recent} onChange={e => setRecent(e.target.checked)}/>Chỉ xem 10 quan sát cuối</label>
-        <LinePlot title={`Lịch sử trạng thái HMM ${report.symbol}`} unit="VND" regime rows={history(research.regime).map((p, i) => ({ x: i, value: p.price, label: p.date, state: p.state }))}/>
+        <LinePlot title={`Lịch sử trạng thái HMM ${report.symbol}`} unit="%" regime rows={history(research.regime).map((p, i) => ({ x: i, value: p.valuePct, label: p.date, state: p.state }))}/>
         <HmmPhaseTriangle report={report}/>
       </Panel>
       <Panel title="Sụt giảm từ đỉnh" term="max_drawdown" note="Drawdown được tính từ chuỗi giá đóng cửa của đúng cửa sổ phân tích. Số âm phản ánh mức giảm so với đỉnh trước đó." table={!!research.drawdown.length && <DataTable columns={["Phiên", "Drawdown (%)"]} rows={research.drawdown.map(p => [p.date, p.valuePct])}/> }><LinePlot title={`Sụt giảm từ đỉnh ${report.symbol}`} unit="%" drawdown rows={history(research.drawdown).map((p, i) => ({ x: i, value: p.valuePct, label: p.date }))}/></Panel>
@@ -123,7 +121,6 @@ export function QuantResearchVisuals({ report }: { report: AnalysisReport }) {
         </dl>
       </Panel>
       <Panel title="Biến động dự báo GARCH" term="garch" note="Biến động lợi suất theo phiên (%); không biểu thị hướng giá."><QuantGarchView report={report}><LinePlot title="Biến động dự báo GARCH" unit="% / phiên" rows={finiteArray(forecast) ? forecast.map((value, i) => ({ x: i + 1, value })) : []}/></QuantGarchView></Panel>
-      <Panel title="Lịch sử giá đóng cửa" note="Chuỗi giá dùng trong báo cáo, giữ nguyên đơn vị VND."><LinePlot title={`Lịch sử giá đóng cửa ${report.symbol}`} unit="VND" rows={finiteArray(price) ? price.map((value, i) => ({ x: i, value, label: Array.isArray(dates) ? String(dates[i]).slice(0, 10) : undefined })) : []}/></Panel>
     </div>
   </section>;
 }
