@@ -26,8 +26,9 @@ class Settings(BaseSettings):
 
     demo_code: str = "demo"
 
-    # Signup trial: Google accounts created on these Vietnam dates (inclusive,
-    # YYYY-MM-DD) get `signup_trial_plan` for `signup_trial_weekdays` weekdays.
+    # Trial: a Google account (new or existing) that signs in or refreshes its
+    # session on these Vietnam dates (inclusive, YYYY-MM-DD) gets
+    # `signup_trial_plan` once, for `signup_trial_weekdays` weekdays.
     # Empty dates turn the trial off; env vars override these defaults.
     signup_trial_from: str = "2026-12-11"
     signup_trial_until: str = "2026-12-12"

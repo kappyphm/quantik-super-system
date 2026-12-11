@@ -939,16 +939,13 @@ def trial_valid_until(start: datetime, weekdays: int) -> datetime:
 
 
 def maybe_grant_signup_trial(session: Session, account: Account) -> Subscription | None:
-    """Grant the signup trial once to a Google account created inside the trial window."""
+    """Grant the trial once to a Google account that signs in or refreshes its
+    session inside the trial window, new or existing."""
     if account.is_demo or not account.google_sub:
         return None
     if not settings.signup_trial_from or not settings.signup_trial_until:
         return None
-    created = account.created_at or datetime.now(timezone.utc)
-    if created.tzinfo is None:
-        created = created.replace(tzinfo=timezone.utc)
-    signup_day = created.astimezone(VN_TZ).date().isoformat()
-    if not settings.signup_trial_from <= signup_day <= settings.signup_trial_until:
+    if not settings.signup_trial_from <= vn_today() <= settings.signup_trial_until:
         return None
     granted = session.scalar(
         select(UsageLedger).where(

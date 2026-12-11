@@ -1,5 +1,5 @@
-"""Signup trial: Google accounts created inside the configured Vietnam date
-window get the trial plan once, for N weekdays."""
+"""Trial: Google accounts (new or existing) that sign in or refresh inside the
+configured Vietnam date window get the trial plan once, for N weekdays."""
 from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
@@ -79,7 +79,7 @@ def test_trial_off_when_dates_empty(monkeypatch):
     assert me(body["access_token"])["plan"]["code"] == "free"
 
 
-def test_account_created_before_deploy_gets_trial_on_refresh(monkeypatch):
+def test_existing_account_gets_trial_on_refresh_in_window(monkeypatch):
     monkeypatch.setattr(main_module.settings, "signup_trial_from", "")
     monkeypatch.setattr(main_module.settings, "signup_trial_until", "")
     body = login(monkeypatch, "trial-sub-4", "trial4@example.com")
