@@ -56,45 +56,166 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
   const actionCode = typeof action.action === "string" ? action.action : null;
   const executable = actionCode === "BUY_NOW";
 
+  const vol = m("vol"), sr = m("sr"), idx = obj(deep.index_regime);
+  const ac = obj(m("ac").autocorr);
+  const bps = (v: unknown): number | null => (num(v) == null ? null : (num(v) as number) / 100);
+  const probs = obj(hmm.probabilities);
+  const lags = Object.keys(ac)
+    .filter((k) => num(ac[k]) != null)
+    .sort((x, y) => Number(x.split("_")[1]) - Number(y.split("_")[1]));
+  const n = report.bars_count ?? num(dq.sessions);
+  const dir = (v: unknown): string | null => (num(v) == null ? null : (num(v) as number) > 0 ? "UP" : (num(v) as number) < 0 ? "DOWN" : "FLAT");
+  const TIMING: Record<string, string> = { READY: "Sẵn sàng", WATCH: "Theo dõi", BLOCKED: "Bị chặn" };
+  const voters = Array.isArray(agr.voters) ? agr.voters.map(obj) : [];
+
   const sections: Record<string, ReportSection> = {
     statistics: section(usable(stats), {
-      stats: { sharpe: num(stats.sharpe), ann_vol_pct: pct(stats.annualized_vol) },
-      n: report.bars_count ?? null,
+      stats: {
+        sharpe: num(stats.sharpe),
+        ann_vol_pct: pct(stats.annualized_vol),
+        mean_daily_pct: pct(stats.mean_daily),
+        std_daily_pct: pct(stats.std_daily),
+        min_daily_pct: pct(stats.min_daily),
+        max_daily_pct: pct(stats.max_daily),
+        positive_ratio_pct: pct(stats.positive_ratio),
+      },
+      n,
     }),
-    hmm: section(usable(hmm), {
-      hmm: { current: hmm.state ?? null, method: hmm.probabilities == null ? "Dự phòng MA20/MA50 + lợi suất 20 phiên" : "HMM", prob_pct: null, state_probs: null },
+    distribution: section(usable(dist), {
+      dist: {
+        verdict: { is_gaussian: dist.is_gaussian ?? null },
+        skewness: num(dist.skew),
+        excess_kurtosis: num(dist.excess_kurtosis),
+        jarque_bera: num(dist.jarque_bera),
+        jarque_bera_p: num(dist.jarque_bera_p),
+        reject_count: num(dist.reject_count),
+      },
+    }),
+    volatility: section(usable(vol), {
+      vol: { vol_10_pct: pct(vol.vol_10), vol_20_pct: pct(vol.vol_20), vol_60_pct: pct(vol.vol_60), vol_ratio: num(vol.vol_ratio) },
+    }),
+    autocorrelation: section(lags.length > 0 && m("ac").available !== false, {
+      ac: {
+        lags: lags.map((k) => ({ lag: Number(k.split("_")[1]), value: num(ac[k]) as number })),
+        band: n && n > 0 ? 1.96 / Math.sqrt(n) : null,
+        n,
+      },
+    }),
+    arima: section(usable(arima), {
+      arima: {
+        best: { order: arima.order ?? null, aic: num(arima.aic) },
+        stationarity: { stationary: arima.stationary ?? null },
+        next_return_pct: pct(arima.next_return_forecast),
+        sigma_pct: pct(arima.sigma),
+        coefficients: Array.isArray(arima.coefficients) ? arima.coefficients : null,
+      },
     }),
     garch: section(usable(garch), {
       garch: {
         garch: {
           current_vol_pct: pct(garch.conditional_vol_daily),
+          annual_vol_pct: pct(garch.conditional_vol_annualized),
+          forecast_vol_daily_pct: pct(garch.forecast_vol_daily),
           alpha: num(garch.alpha),
           beta: num(garch.beta),
           persistence: num(garch.persistence),
-          forecast_vol: pct(garch.forecast_vol_daily),
+          omega: num(garch.omega),
+          log_likelihood: num(garch.log_likelihood),
         },
       },
     }),
-    simulation_risk: section(sim.available !== false && Object.keys(sim).length > 0, {
-      simulation_risk: {
-        horizon,
-        mc: { vol_source: sim.innovations === "garch-filtered-bootstrap" ? "GARCH (lấy mẫu lịch sử đã lọc)" : "Lấy mẫu lịch sử" },
-        lock_risk: { prob_loss_gt_3pct: pct(sim.lock_risk_prob_loss_gt_3pct) },
+    hmm: section(usable(hmm), {
+      hmm: {
+        current: hmm.state ?? null,
+        method: hmm.probabilities == null ? "Dự phòng MA20/MA50 + lợi suất 20 phiên" : "HMM",
+        prob_pct: typeof hmm.state === "string" ? pct(probs[hmm.state]) : null,
+        state_probs: hmm.probabilities == null ? null : { BULL: pct(probs.BULL), SIDEWAY: pct(probs.SIDEWAY), BEAR: pct(probs.BEAR) },
       },
     }),
-    directional_alpha: section(usable(mom) || usable(hurst), {
-      momentum_alpha: { score: num(mom.score) },
+    technical: section(usable(trend) || usable(flow) || usable(alpha), {
+      flow: { cmf: num(flow.cmf_20) },
+      trend: { direction: trend.direction ?? null, er: num(trend.efficiency_ratio_20), slope_pct: num(trend.slope_annualized_pct) },
+      alpha: {
+        composite_pct: pct(alpha.alpha_composite),
+        jensen_daily_pct: pct(alpha.jensen_alpha_daily),
+        cross_sectional: { rs_10d_pct: pct(alpha.rs_10d), rs_20d_pct: pct(alpha.rs_20d), beta: num(alpha.beta) },
+      },
+    }),
+    support_resistance: section(usable(sr), {
+      sr: {
+        support: vnd(sr.support),
+        resistance: vnd(sr.resistance),
+        support_levels: num(sr.support_levels),
+        resistance_levels: num(sr.resistance_levels),
+        price: vnd(plan.entry),
+      },
+    }),
+    directional_alpha: section(usable(mom) || usable(hurst) || usable(mr), {
+      momentum_alpha: { score: num(mom.score), direction: dir(mom.direction), proj_pct: pct(mom.proj_pct_10) },
       hurst: { hurst: num(hurst.hurst), regime: hurst.regime ?? null },
-      conditional_mr: { active: num(mr.direction) == null ? null : num(mr.direction) !== 0 },
+      conditional_mr: {
+        active: num(mr.direction) == null ? null : num(mr.direction) !== 0,
+        proj_pct: pct(mr.proj_pct_10),
+        z_ma20_atr: num(mr.z_vs_ma20_atr),
+      },
       lightgbm_cross_sectional: { available: false, proj_pct: null },
     }),
     agreement: section(Object.keys(agr).length > 0, {
       fcast: {
         ensemble_ret_pct: pct(agr.forecast_ret),
+        net_ret_pct: pct(agr.net_forecast_ret),
+        direction: dir(agr.direction),
+        active_models: num(agr.active_models),
         agreement_pct: pct(agr.agreement),
         coverage_pct: pct(agr.coverage),
         support_pct: pct(agr.support),
+        signal_strong: typeof agr.signal_strong === "boolean" ? agr.signal_strong : null,
+        timing: typeof agr.timing === "string" ? TIMING[agr.timing] ?? agr.timing : null,
         horizon,
+        voters: voters.map((v) => ({
+          model: typeof v.model === "string" ? v.model : "",
+          weight_pct: pct(v.weight),
+          direction: num(v.direction),
+          forecast_pct: pct(v.forecast_ret),
+          available: v.available !== false,
+        })),
+      },
+    }),
+    simulation_risk: section(sim.available !== false && Object.keys(sim).length > 0, {
+      simulation_risk: {
+        horizon,
+        sims: num(sim.sims),
+        mc: {
+          vol_source: sim.innovations === "garch-filtered-bootstrap" ? "GARCH (lấy mẫu lịch sử đã lọc)" : "Lấy mẫu lịch sử",
+          p05_pct: pct(sim.return_p05),
+          p50_pct: pct(sim.return_p50),
+          p95_pct: pct(sim.return_p95),
+          vol_daily_pct: pct(sim.vol_daily),
+          drift_daily_pct: pct(sim.drift_daily_shrunk),
+          price_limit_pct: pct(sim.price_limit_pct),
+        },
+        lock_risk: { prob_loss_gt_3pct: pct(sim.lock_risk_prob_loss_gt_3pct) },
+      },
+    }),
+    market: section(typeof idx.regime === "string" && idx.regime !== "UNKNOWN", {
+      market: {
+        regime: idx.regime ?? null,
+        ret_1d_pct: pct(idx.ret_1d),
+        ret_5d_pct: pct(idx.ret_5d),
+        ret_20d_pct: pct(idx.ret_20d),
+        ma20: num(idx.ma20),
+        ma50: num(idx.ma50),
+      },
+    }),
+    costs: section(num(cost.roundtrip_bps) != null, {
+      costs: {
+        gross_forecast_pct: pct(agr.forecast_ret),
+        roundtrip_cost_pct: bps(cost.roundtrip_bps),
+        net_forecast_pct: pct(agr.net_forecast_ret),
+        commission_side_pct: bps(cost.commission_bps_per_side),
+        sell_tax_pct: bps(cost.sell_tax_bps),
+        slippage_side_pct: bps(cost.slippage_bps_per_side),
+        min_net_forecast_pct: pct(cost.min_net_forecast),
       },
     }),
     trade_plan: section(Object.keys(plan).length > 0, {
@@ -102,39 +223,36 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
         entry: vnd(plan.entry),
         sl_swing: valid ? vnd(plan.stop_loss) : null,
         tp1: valid ? vnd(plan.take_profit) : null,
-        tp2: null,
+        stop_pct: valid ? pct(plan.stop_pct) : null,
+        target_pct: valid ? pct(plan.target_pct) : null,
+        reward_risk: valid ? num(plan.reward_risk) : null,
+      },
+      atr: {
+        atr14: vnd(plan.atr14),
+        stop_multiple: num(plan.stop_atr_multiple),
+        target_multiple: num(plan.target_atr_multiple),
+        expectancy: num(plan.expectancy_atr),
+        cost: num(plan.cost_atr),
+        expectancy_net: num(plan.expectancy_net_atr),
       },
       pos: valid ? { shares: num(plan.quantity_shares), value: vnd(plan.position_value_vnd), max_loss: vnd(plan.risk_vnd) } : {},
+      account: {
+        size: vnd(plan.account_size_vnd),
+        max_risk_pct: pct(plan.max_position_risk_pct),
+        settlement: plan.settlement ?? null,
+        min_hold: num(plan.min_hold_sessions),
+      },
       sizing_mode: valid ? "ATR · rủi ro cố định trên vốn tham chiếu" : null,
     }),
-    costs: section(num(cost.roundtrip_bps) != null, {
-      costs: {
-        gross_forecast_pct: pct(agr.forecast_ret),
-        roundtrip_cost_pct: num(cost.roundtrip_bps) == null ? null : (num(cost.roundtrip_bps) as number) / 100,
-        net_forecast_pct: pct(agr.net_forecast_ret),
-      },
-    }),
-    technical: section(usable(trend) || usable(flow) || usable(alpha), {
-      flow: { cmf: num(flow.cmf_20) },
-      trend: { er: num(trend.efficiency_ratio_20), r2: null, slope_pct: num(trend.slope_annualized_pct) },
-      alpha: { cross_sectional: { rs_20d_pct: pct(alpha.rs_20d), beta: num(alpha.beta) } },
-    }),
-    context: section(false, {}, "SYMBOL_SECTOR_UNAVAILABLE"),
-    distribution: section(usable(dist), {
-      dist: { verdict: { is_gaussian: dist.is_gaussian ?? null }, skewness: num(dist.skew), excess_kurtosis: num(dist.excess_kurtosis) },
-    }),
-    arima: section(usable(arima), {
-      arima: { best: { order: arima.order ?? null, aic: num(arima.aic), bic: null }, stationarity: { adf_p: null, stationary: arima.stationary ?? null } },
-    }),
     liquidity: section(Object.keys(liq).length > 0, {
-      liquidity: { pass: liq.meets_min_adv20 ?? null, adv20_value_vnd: vnd(liq.adv20_vnd), value_ratio_5_20: null },
+      liquidity: { pass: liq.meets_min_adv20 ?? null, adv20_value_vnd: vnd(liq.adv20_vnd), tier: liq.tier ?? null },
     }),
     data_quality: section(Object.keys(dq).length > 0, {
-      data_quality: { status: dq.status ?? null, score: num(dq.score) },
+      data_quality: { status: dq.status ?? null, score: num(dq.score), sessions: num(dq.sessions), hard_fail: typeof dq.hard_fail === "boolean" ? dq.hard_fail : null },
     }),
     decision: section(num(final.score) != null, {
-      rec: { score: num(final.score) },
-      action: { action: actionCode, executable, gate_pass: null },
+      rec: { score: num(final.score), regime_multiplier: num(final.regime_multiplier) },
+      action: { action: actionCode, executable },
     }),
     commentary: section(false, {}, "NOT_PROVIDED"),
   };

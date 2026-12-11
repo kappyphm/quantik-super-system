@@ -98,7 +98,7 @@ export function QuantResearchVisuals({ report }: { report: AnalysisReport }) {
     drawdown: usable("statistics", "stats") ? source.drawdown : [],
   };
   const history = <T,>(rows: T[]) => recent ? rows.slice(-10) : rows;
-  const stop = readableMetrics(report.sections.trade_plan), entry = at(stop, "sl.entry"), sl = at(stop, "sl.sl_swing"), tp = at(stop, "sl.tp2");
+  const stop = readableMetrics(report.sections.trade_plan), entry = at(stop, "sl.entry"), sl = at(stop, "sl.sl_swing"), tp = at(stop, "sl.tp2") ?? at(stop, "sl.tp1");
   const validTrade = typeof entry === "number" && typeof sl === "number" && typeof tp === "number" && [entry, sl, tp].every(Number.isFinite) && 0 < sl && sl < entry && entry < tp;
   const forecast = at(readableMetrics(report.sections.garch), "garch.garch.forecast_vol");
   const statistics = readableMetrics(report.sections.statistics);

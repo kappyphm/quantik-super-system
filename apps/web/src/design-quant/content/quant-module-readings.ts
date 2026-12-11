@@ -59,5 +59,9 @@ export const moduleEvidenceReadings: Record<string,[string,string]> = {
   "commentary": [
     "Xâu chuỗi bằng chứng",
     "Hồ sơ nhân tố giúp đối chiếu các trục đã công bố với nhận định của báo cáo. Mỗi trục có miền riêng; hình dạng radar hay cột 3D không phải xác suất hoặc điểm mua tổng hợp."
-  ]
+  ],
+  "volatility": ["Rủi ro đang tăng hay giảm", "Ba thanh là biến động năm hoá trên 10, 20 và 60 phiên. Thanh ngắn dài hơn thanh dài nghĩa là biến động gần đây cao hơn mức nền."],
+  "autocorrelation": ["Lợi suất có nhớ quá khứ không", "Mỗi cột là hệ số tự tương quan ở một độ trễ. Cột vượt vùng nền ±1,96/√n được coi là có ý nghĩa thống kê."],
+  "support_resistance": ["Giá đang nằm ở đâu", "Thang giá đặt giá hiện tại giữa hỗ trợ và kháng cự gần nhất trong 120 phiên."],
+  "market": ["Thị trường chung", "Lợi suất VN-Index trên 1, 5 và 20 phiên, cùng thang ±10%."]
 };

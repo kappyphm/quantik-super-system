@@ -102,10 +102,10 @@ export function moduleAnalysis(name: string, input: unknown, report: AnalysisRep
         'Chi phí khứ hồi là giả định cho cả mua và bán, có thể gồm phí, thuế và tác động giao dịch theo báo cáo. Giá khớp thực tế có thể khác; giao diện giữ nguyên ba giá trị nguồn và không tính lại dự báo ròng.');
     }
     case 'trade_plan': {
-      if (!exists('sl.entry','sl.sl_swing','sl.tp1','sl.tp2','pos.shares')) return unavailable();
+      if (!exists('sl.entry','sl.sl_swing','sl.tp1','pos.shares')) return unavailable();
       const entry=n('sl.entry'), sl=n('sl.sl_swing'), tp1=n('sl.tp1'),tp2=n('sl.tp2');
-      const ordered=[entry,sl,tp1,tp2].every(x=>x!=null&&x>limits.trade_plan.minPrice)&&sl!<entry!&&entry!<tp1!&&tp1!<=tp2!;
-      return build(`Giá vào ${v('sl.entry',' VND')}, dừng lỗ ${v('sl.sl_swing',' VND')}, mục tiêu 1 ${v('sl.tp1',' VND')} và mục tiêu 2 ${v('sl.tp2',' VND')} ${ordered ? 'được sắp theo thứ tự SL < Entry < TP1 ≤ TP2' : 'chưa tạo thành một kế hoạch mua đủ mức giá hợp lệ theo thứ tự SL < Entry < TP1 ≤ TP2'}. Lỗ tại SL công bố là ${v('pos.max_loss',' VND')}; đây là tổn thất ước tính, không phải mức lỗ được bảo đảm. Cần kiểm tra khả năng thực thi và rủi ro T+2 trước khi dùng kế hoạch.`,
+      const ordered=[entry,sl,tp1].every(x=>x!=null&&x>limits.trade_plan.minPrice)&&sl!<entry!&&entry!<tp1!&&(tp2==null||tp1!<=tp2);
+      return build(`Giá vào ${v('sl.entry',' VND')}, dừng lỗ ${v('sl.sl_swing',' VND')}, ${tp2==null ? `chốt lời ${v('sl.tp1',' VND')}` : `mục tiêu 1 ${v('sl.tp1',' VND')} và mục tiêu 2 ${v('sl.tp2',' VND')}`} ${ordered ? 'được sắp theo đúng thứ tự dừng lỗ < giá vào < chốt lời' : 'chưa tạo thành một kế hoạch mua có thứ tự dừng lỗ < giá vào < chốt lời hợp lệ'}. Lỗ tại SL công bố là ${v('pos.max_loss',' VND')}; đây là tổn thất ước tính, không phải mức lỗ được bảo đảm. Cần kiểm tra khả năng thực thi và rủi ro T+2 trước khi dùng kế hoạch.`,
         `Số lượng ${v('pos.shares',' cổ phiếu')} tương ứng giá trị vị thế ${v('pos.value',' VND')}, theo ${v('sizing_mode').toLowerCase()}. Chưa có vốn cá nhân thì không nên coi quy mô tham chiếu là số lượng phù hợp cho tài khoản riêng.`,
         'Mục tiêu là mức giá của kế hoạch có điều kiện, không phải dự báo chắc chắn sẽ chạm. Gap giá, thanh khoản thấp hoặc thời gian chờ cổ phiếu về có thể khiến không bán được tại SL; giữ nguyên các mức do báo cáo công bố.');
     }
@@ -128,6 +128,31 @@ export function moduleAnalysis(name: string, input: unknown, report: AnalysisRep
       return build(`${score==null ? 'Chưa có điểm Quant; ' : `Điểm Quant ${number(score)}/100 đi cùng `}kết luận “${action}”; ${executable===true ? 'báo cáo xác nhận đủ điều kiện thực thi' : 'báo cáo chưa xác nhận đủ điều kiện thực thi'}. Điểm là xếp hạng chất lượng theo hệ thống, không phải xác suất có lãi. Cần tuân theo kết luận và lý do của báo cáo thay vì chỉ nhìn điểm hoặc dự báo dương.`,
         `Cổng điều kiện ${v('action.gate_pass')}; điều kiện thực thi ${executable===true?'đạt':executable===false?'chưa đạt':'chưa công bố'}. Không có ngưỡng điểm giao diện nào ghi đè hành động gốc.`,
         Array.isArray(report.decision.reason_codes) && report.decision.reason_codes.length ? `Lý do cụ thể: ${report.decision.reason_codes.map(code=>analysisReason(String(code))).join(' ')}` : 'Báo cáo chưa công bố lý do cụ thể; cần xem các phần dữ liệu, thời điểm, chi phí và rủi ro để biết thông tin nào còn thiếu.');
+    }
+    case 'volatility': {
+      if (!exists('vol.vol_10_pct','vol.vol_20_pct','vol.vol_60_pct')) return unavailable();
+      const r=n('vol.vol_ratio');
+      return build(`Biến động năm 10 phiên ${v('vol.vol_10_pct','%')}, 20 phiên ${v('vol.vol_20_pct','%')}, 60 phiên ${v('vol.vol_60_pct','%')}${r==null?'.':r>1.2?'; biến động ngắn hạn đang cao hơn mức nền, rủi ro đang tăng.':r<0.8?'; biến động ngắn hạn thấp hơn mức nền, rủi ro đang giảm.':'; biến động ngắn hạn gần mức nền.'}`,
+        `Tỷ lệ ngắn / dài là ${v('vol.vol_ratio')}. Biến động cao làm dải dừng lỗ theo ATR rộng hơn và tăng rủi ro trong thời gian chờ thanh toán.`);
+    }
+    case 'autocorrelation': {
+      const lags=Array.isArray(get('ac.lags'))?(get('ac.lags') as {lag:number;value:number}[]):[];
+      if (!lags.length) return unavailable();
+      const band=n('ac.band'), sig=band==null?[]:lags.filter(l=>Math.abs(l.value)>band).map(l=>l.lag);
+      return build(sig.length?`Tự tương quan vượt dải ý nghĩa ở độ trễ ${sig.join(', ')}; lợi suất quá khứ có liên hệ với lợi suất hiện tại ở các độ trễ này.`:'Không độ trễ nào vượt dải ý nghĩa; lợi suất các phiên gần như độc lập với nhau.',
+        `Dải ý nghĩa ±${v('ac.band')} tính bằng 1,96/√n với n = ${v('ac.n')} quan sát. Kết quả này là cơ sở để đọc độ tin cậy của ARIMA.`);
+    }
+    case 'support_resistance': {
+      if (!exists('sr.support','sr.resistance')) return unavailable();
+      const p=n('sr.price'), sp=n('sr.support'), rs=n('sr.resistance');
+      const dist=(x:number|null)=>p==null||x==null||p===0?'':` (cách giá hiện tại ${number((x/p-1)*100,'%')})`;
+      return build(`${sp==null?'Không có vùng hỗ trợ nào dưới giá hiện tại trong 120 phiên':`Hỗ trợ gần nhất ${v('sr.support',' VND')}${dist(sp)}`}; ${rs==null?'không có vùng kháng cự nào trên giá hiện tại trong 120 phiên':`kháng cự gần nhất ${v('sr.resistance',' VND')}${dist(rs)}`}.`,
+        `Có ${v('sr.support_levels')} vùng hỗ trợ và ${v('sr.resistance_levels')} vùng kháng cự trong 120 phiên. Đây là vùng giá từng đảo chiều, không bảo đảm giá dừng lại ở đó.`);
+    }
+    case 'market': {
+      if (!exists('market.regime')) return unavailable();
+      return build(`VN-Index đang ở trạng thái “${v('market.regime')}”, lợi suất 20 phiên ${v('market.ret_20d_pct','%')}.`,
+        `Lợi suất 1 phiên ${v('market.ret_1d_pct','%')}, 5 phiên ${v('market.ret_5d_pct','%')}; MA20 ${v('market.ma20')}, MA50 ${v('market.ma50')}. Trạng thái thị trường quyết định hệ số bối cảnh nhân vào điểm Quant.`);
     }
     case 'commentary': return build(quantSummary(report).map(([label,text])=>`${label}: ${text}`).join(' '));
     default: return unavailable();
