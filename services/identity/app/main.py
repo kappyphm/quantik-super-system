@@ -14,7 +14,7 @@ import jwt as pyjwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -164,18 +164,44 @@ def feature_denied(plan: Plan, kind: str, date: str) -> JSONResponse:
 
 
 def get_bucket(session: Session, account_id: str, kind: str, date: str) -> QuotaBucket:
-    bucket = session.scalar(
-        select(QuotaBucket).where(
-            QuotaBucket.account_id == account_id,
-            QuotaBucket.kind == kind,
-            QuotaBucket.date == date,
+    def find() -> QuotaBucket | None:
+        return session.scalar(
+            select(QuotaBucket).where(
+                QuotaBucket.account_id == account_id,
+                QuotaBucket.kind == kind,
+                QuotaBucket.date == date,
+            )
         )
-    )
+
+    bucket = find()
     if bucket is None:
-        bucket = QuotaBucket(account_id=account_id, kind=kind, date=date, used=0)
-        session.add(bucket)
-        session.flush()
+        # Two first requests of the day may both try to create the bucket;
+        # the loser reads the row the winner created.
+        try:
+            with session.begin_nested():
+                bucket = QuotaBucket(account_id=account_id, kind=kind, date=date, used=0)
+                session.add(bucket)
+        except IntegrityError:
+            bucket = find()
+            if bucket is None:
+                raise
     return bucket
+
+
+def add_usage(session: Session, bucket: QuotaBucket, delta: int, limit: int | None = None) -> bool:
+    """Change bucket.used by delta in one UPDATE, so concurrent requests cannot
+    overwrite each other's count. An increment only applies while used < limit;
+    a decrement only while used > 0. Returns whether the row changed."""
+    stmt = update(QuotaBucket).where(QuotaBucket.id == bucket.id)
+    if delta > 0 and limit is not None:
+        stmt = stmt.where(QuotaBucket.used + delta <= limit)
+    if delta < 0:
+        stmt = stmt.where(QuotaBucket.used + delta >= 0)
+    result = session.execute(
+        stmt.values(used=QuotaBucket.used + delta).execution_options(synchronize_session=False)
+    )
+    session.refresh(bucket)
+    return result.rowcount == 1
 
 
 def require_internal_token(x_internal_token: str | None = Header(default=None)) -> None:
@@ -664,7 +690,8 @@ def consume(
         return feature_denied(plan, body.kind, today)
     limit = quota_limit(plan, body.kind)
     bucket = get_bucket(session, account.id, body.kind, today)
-    if bucket.used >= limit:
+    if not add_usage(session, bucket, 1, limit):
+        session.commit()
         return JSONResponse(
             status_code=403,
             content={
@@ -678,7 +705,6 @@ def consume(
                 "active_limit": plan.active_limit,
             },
         )
-    bucket.used += 1
     session.add(
         UsageLedger(
             account_id=account.id,
@@ -735,8 +761,7 @@ def refund(
     date = body.date or vn_today()
     bucket = get_bucket(session, account.id, body.kind, date)
     refunded = 0
-    if bucket.used > 0:
-        bucket.used -= 1
+    if add_usage(session, bucket, -1):
         refunded = 1
         session.add(
             UsageLedger(
