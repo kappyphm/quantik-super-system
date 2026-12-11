@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     refresh_token_ttl_seconds: int = 2592000  # 30 days
 
     demo_code: str = "demo"
+
+    # Signup trial: Google accounts created on these Vietnam dates (inclusive,
+    # YYYY-MM-DD) get `signup_trial_plan` for `signup_trial_weekdays` weekdays.
+    # Empty dates turn the trial off.
+    signup_trial_from: str = ""
+    signup_trial_until: str = ""
+    signup_trial_plan: str = "pro"
+    signup_trial_weekdays: int = 7
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
     rate_limit_per_minute: int = 300
 
