@@ -1,19 +1,25 @@
-// Verifies every t("key") call resolves to a dictionary entry and every
-// dictionary entry has non-empty vi + en text. Run: pnpm check:i18n
+// Verifies every t("key") call resolves to a dictionary entry, every entry has
+// non-empty vi + en text, and no key is declared in two area files of
+// src/lib/dictionary/. Run: pnpm check:i18n
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = new URL("../src", import.meta.url).pathname;
-const dictText = readFileSync(join(SRC, "lib/dictionary.ts"), "utf8");
+const DICT_DIR = join(SRC, "lib/dictionary");
 
 const entryRe =
   /^(\s*)([a-z0-9_]+): \{ vi: "((?:[^"\\]|\\.)*)", en: "((?:[^"\\]|\\.)*)" \},?$/gm;
 const entries = new Map();
-for (const m of dictText.matchAll(entryRe)) {
-  entries.set(m[2], { vi: m[3], en: m[4] });
+const errors = [];
+for (const name of readdirSync(DICT_DIR).filter((n) => n.endsWith(".ts") && n !== "index.ts").sort()) {
+  const text = readFileSync(join(DICT_DIR, name), "utf8");
+  for (const m of text.matchAll(entryRe)) {
+    const seen = entries.get(m[2]);
+    if (seen) errors.push(`duplicate key "${m[2]}" in ${seen.file} and ${name}`);
+    else entries.set(m[2], { vi: m[3], en: m[4], file: name });
+  }
 }
 
-const errors = [];
 const used = new Set();
 for (const [key, { vi, en }] of entries) {
   if (!vi.trim() || !en.trim()) errors.push(`empty text: ${key}`);
