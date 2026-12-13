@@ -4,6 +4,14 @@ import os
 from pydantic_settings import BaseSettings
 
 
+def clean_secret(value: str) -> str:
+    """Drop whitespace and wrapping quotes picked up when a key is pasted into .env."""
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1].strip()
+    return value
+
+
 class Settings(BaseSettings):
     service_name: str = "quantik"
     # QUANTIK_DATABASE_URL. Empty -> local sqlite fallback (dev/tests only).
@@ -65,13 +73,13 @@ class Settings(BaseSettings):
         return bool(self.google_client_id_value() and self.google_client_secret_value())
 
     def payos_client_id_value(self) -> str:
-        return self.payos_client_id or os.environ.get("PAYOS_CLIENT_ID", "")
+        return clean_secret(self.payos_client_id or os.environ.get("PAYOS_CLIENT_ID", ""))
 
     def payos_api_key_value(self) -> str:
-        return self.payos_api_key or os.environ.get("PAYOS_API_KEY", "")
+        return clean_secret(self.payos_api_key or os.environ.get("PAYOS_API_KEY", ""))
 
     def payos_checksum_key_value(self) -> str:
-        return self.payos_checksum_key or os.environ.get("PAYOS_CHECKSUM_KEY", "")
+        return clean_secret(self.payos_checksum_key or os.environ.get("PAYOS_CHECKSUM_KEY", ""))
 
     def payos_configured(self) -> bool:
         return bool(

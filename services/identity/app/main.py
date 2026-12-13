@@ -870,6 +870,9 @@ def get_order(
     return order_view(order)
 
 
+PAYOS_USER_AGENT = "quantik-identity/1.0"
+
+
 def payos_signature(payload: dict, checksum_key: str) -> str:
     # PayOS signs every field in alphabetical order; null values are
     # rendered as empty strings rather than omitted from the raw string.
@@ -909,6 +912,7 @@ def payos_link(
             headers={
                 "x-client-id": settings.payos_client_id_value(),
                 "x-api-key": settings.payos_api_key_value(),
+                "user-agent": PAYOS_USER_AGENT,
             },
             timeout=15,
         )
@@ -917,6 +921,13 @@ def payos_link(
         return JSONResponse(status_code=502, content={"code": "PAYOS_UNAVAILABLE"})
     checkout_url = (data.get("data") or {}).get("checkoutUrl")
     if not checkout_url:
+        logger.warning(
+            "payos link failed order=%s payos_code=%s desc=%s checksum_key_len=%d",
+            order.id,
+            data.get("code"),
+            data.get("desc"),
+            len(settings.payos_checksum_key_value()),
+        )
         return JSONResponse(status_code=502, content={"code": "PAYOS_LINK_FAILED", "payos": data})
     order.payos_order_code = order_code
     session.commit()
