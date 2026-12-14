@@ -65,6 +65,11 @@ header strong{display:flex;align-items:center;gap:9px}header img{object-fit:cove
       <p id="comparison-note" class="terminal-subtle"></p>
       <div class="scroll" tabindex="0" aria-label="Bảng so sánh kỳ hạn"><table><thead><tr><th scope="col">Hợp đồng</th><th scope="col">Đáo hạn</th><th scope="col">Futures (điểm)</th><th scope="col">Basis (điểm)</th><th scope="col" title="(Futures / VN30 − 1) × 365 / số ngày còn lại">Basis năm (%)</th><th scope="col">Chênh với mã chọn (điểm)</th></tr></thead><tbody id="quotes"></tbody></table></div>
     </section>
+    <section class="panel wide terminal-comparison" id="expiry-calendar" aria-labelledby="expiry-title">
+      <div class="panelhead"><h2 id="expiry-title">Lịch đáo hạn</h2><small id="expiry-as-of"></small></div>
+      <p id="expiry-note" class="terminal-subtle" role="status"></p>
+      <div class="scroll" tabindex="0" aria-label="Lịch đáo hạn bốn kỳ hạn"><table><thead><tr><th scope="col">Kỳ hạn</th><th scope="col">Tháng đáo hạn</th><th scope="col">Ngày giao dịch cuối</th><th scope="col">Ngày thanh toán</th><th scope="col">Còn lại</th><th scope="col">Trạng thái</th></tr></thead><tbody id="expiry-rows"></tbody></table></div>
+    </section>
     <details class="panel wide terminal-portfolio" id="portfolio-hedge">
       <summary id="portfolio-summary">Phòng hộ danh mục</summary>
       <p id="portfolio-context" class="terminal-subtle"></p>
