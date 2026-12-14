@@ -77,7 +77,7 @@ export default function DerivativesPage() {
   return (
     <AppShell
       title="Phòng phái sinh"
-      description="Hợp đồng tương lai chỉ số VN30, VN100 và quyền chọn."
+      description="Hợp đồng tương lai chỉ số VN30 và VN100."
     >
       {error ? <ErrorNotice message={error} /> : null}
       {!error && state === "not-pro" ? (

@@ -1,3 +1,4 @@
+const el = id => document.getElementById(id);
 const vn30Multiplier = 100000;
 /** HNX daily price band for VN30 index futures. */
 const vn30DailyLimit = .07;

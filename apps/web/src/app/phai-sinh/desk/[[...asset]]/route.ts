@@ -16,20 +16,12 @@ const HEADERS = { "Cache-Control": "private, no-store", "X-Content-Type-Options"
 // Literal URLs so the build ships every desk file with the server output. Stylesheets are stored
 // as .css.txt: the bundler would otherwise compile .css references instead of copying the file.
 const ASSETS: Record<string, URL> = {
-  "app.js": new URL("../../../../../private/derivatives/app.js", import.meta.url),
   "futures.js": new URL("../../../../../private/derivatives/futures.js", import.meta.url),
   "live-futures.js": new URL("../../../../../private/derivatives/live-futures.js", import.meta.url),
   "index.html": new URL("../../../../../private/derivatives/index.html", import.meta.url),
   "market-session.js": new URL("../../../../../private/derivatives/market-session.js", import.meta.url),
-  "mo-hinh.html": new URL("../../../../../private/derivatives/mo-hinh.html", import.meta.url),
   "navigation.js": new URL("../../../../../private/derivatives/navigation.js", import.meta.url),
   "nghien-cuu-viet-nam.html": new URL("../../../../../private/derivatives/nghien-cuu-viet-nam.html", import.meta.url),
-  "option-hedge.js": new URL("../../../../../private/derivatives/option-hedge.js", import.meta.url),
-  "option-plays.js": new URL("../../../../../private/derivatives/option-plays.js", import.meta.url),
-  "option-pricing.css": new URL("../../../../../private/derivatives/option-pricing.css.txt", import.meta.url),
-  "option-pricing.js": new URL("../../../../../private/derivatives/option-pricing.js", import.meta.url),
-  "options-scenarios.css": new URL("../../../../../private/derivatives/options-scenarios.css.txt", import.meta.url),
-  "options-scenarios.js": new URL("../../../../../private/derivatives/options-scenarios.js", import.meta.url),
   "paper-ticket.js": new URL("../../../../../private/derivatives/paper-ticket.js", import.meta.url),
   "plotly.min.js": new URL("../../../../../private/derivatives/plotly.min.js", import.meta.url),
   "portfolio-hedge.js": new URL("../../../../../private/derivatives/portfolio-hedge.js", import.meta.url),

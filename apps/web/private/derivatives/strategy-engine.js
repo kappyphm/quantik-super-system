@@ -409,9 +409,3 @@ function strategySize(budget, stopPoints, fee, slippage, marginPerContract, avai
   const count = marginLimit === null ? riskLimit : Math.min(riskLimit, marginLimit);
   return {loss, count, marginLimit};
 }
-
-function hedgeContracts(signedCount, optionMultiplier, delta, futuresDelta) {
-  const exposure = signedCount * optionMultiplier * delta;
-  const futures = Math.round(-exposure / (vn30Multiplier * futuresDelta)) || 0;
-  return {exposure, futures, residual: exposure + futures * vn30Multiplier * futuresDelta};
-}

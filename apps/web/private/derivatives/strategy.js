@@ -79,7 +79,7 @@
         <button id="ledger-more" class="desk-btn" type="button" hidden>Xem thêm giao dịch</button>
       </section>
     </section>
-    <div class="strategy-foot"><a href="./?tab=options#option-playbooks">Chiến lược quyền chọn</a><button id="strategy-hedge-link" class="desk-btn" type="button">Phòng hộ vị thế quyền chọn</button><span><a href="https://developers.ssi.com.vn/docs/faq/market-data">Tài liệu feed phái sinh SSI</a></span></div>`;
+    <div class="strategy-foot"><span><a href="https://developers.ssi.com.vn/docs/faq/market-data">Tài liệu feed phái sinh SSI</a></span></div>`;
   el('desk').after(desk);
 
   const keys = ['window','hold','budget','stop','fee','slip','margin','capital'];
@@ -409,10 +409,6 @@
     download('quantik-ngu-canh-ai.txt',prompt+JSON.stringify(lastBrief,null,2),'text/plain;charset=utf-8');
     el('strategy-brief-status').textContent='Đã xuất ngữ cảnh và câu hỏi.';
   };
-  el('strategy-hedge-link').onclick=()=>{
-    navigate('builtin');
-    document.getElementById('option-hedge')?.scrollIntoView({block:'start'});
-  };
 
   onQuoteContractChange=followContract;
   onStrategyVisibilityChange=active=>{
@@ -423,11 +419,10 @@
   followContract();
 
   const params=new URLSearchParams(location.search);
-  const options=params.get('tab')==='options';
   const models=params.get('view')==='models'||location.hash==='#strategy-backtest'||location.hash==='#strategy-desk';
-  navigate(options?'builtin':models?'strategy':'futures');
-  if(models&&!options&&location.hash) requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
-  if(!options&&!models&&location.hash==='#portfolio-hedge') {
+  navigate(models?'strategy':'futures');
+  if(models&&location.hash) requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
+  if(!models&&location.hash==='#portfolio-hedge') {
     el('portfolio-hedge').open=true;
     requestAnimationFrame(()=>el('portfolio-summary').focus());
   }

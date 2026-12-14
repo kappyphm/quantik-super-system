@@ -208,9 +208,9 @@ function renderQuoteSummary(active) {
 
 function updateWorkspaceSource(active = quoteBook.active(current)) {
   const source = el('workspace-source');
-  source.textContent = activeWorkspace==='builtin' ? 'Tham số nhập tay' : activeWorkspace==='custom' ? 'Bản nháp cục bộ' :
+  source.textContent = activeWorkspace==='custom' ? 'Bản nháp cục bộ' :
     active.source==='csv' ? 'CSV · '+active.sourceName : active.source==='live' ? 'DNSE · '+active.sourceName : 'Dữ liệu mô phỏng';
-  source.dataset.source = activeWorkspace==='builtin' || activeWorkspace==='custom' ? activeWorkspace : active.source;
+  source.dataset.source = activeWorkspace==='custom' ? activeWorkspace : active.source;
 }
 
 function selectContract(index) {
@@ -244,19 +244,17 @@ function navigate(tab) {
   el('futures-workspace').hidden = !isFutures;
   el('desk').hidden = tab!=='futures';
   el('editor').hidden = tab!=='custom';
-  el('lab').hidden = tab!=='builtin';
   el('quotes-import').parentElement.hidden = hasModels;
-  for (const key of ['builtin','custom']) setTabSelected(key,tab===key);
+  setTabSelected('custom',tab==='custom');
   setTabSelected('futures',isFutures);
   setTabSelected('futures-quotes',!hasModels);
   setTabSelected('futures-models',hasModels);
   onStrategyVisibilityChange(hasModels);
   updateWorkspaceSource();
   if (tab==='futures') chart();
-  if (tab==='builtin') render();
 }
 
-for (const key of ['futures','builtin','custom']) el(key).onclick = () => navigate(key);
+for (const key of ['futures','custom']) el(key).onclick = () => navigate(key);
 el('futures-quotes').onclick = () => navigate('futures');
 el('futures-models').onclick = () => navigate('strategy');
 el('quotes-import').onclick = () => {

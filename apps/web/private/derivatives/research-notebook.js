@@ -25,6 +25,14 @@ if __name__ == "__main__":
     print(json.dumps(analyze(data), ensure_ascii=False, indent=2))
 `;
 
+  try { code.value = localStorage.getItem('quantik-draft') ?? code.value; } catch { /* storage blocked */ }
+  el('save').onclick = () => {
+    try {
+      localStorage.setItem('quantik-draft', code.value);
+      el('msg').textContent = 'Đã lưu trên thiết bị';
+    } catch { el('msg').textContent = 'Trình duyệt chưa cho phép lưu'; }
+  };
+
   // A saved draft, including an intentionally empty one, belongs to the user.
   try {
     if (localStorage.getItem('quantik-draft') === null && code.value === code.defaultValue) {
