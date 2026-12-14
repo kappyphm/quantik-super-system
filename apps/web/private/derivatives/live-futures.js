@@ -54,13 +54,61 @@ const liveFutures = (() => {
     return value===null || value===undefined ? '—' : Math.round(value).toLocaleString('vi-VN')+' ₫';
   }
 
-  function entry(summary) {
+  const STATE_TEXT = {
+    TRADING:'Đang giao dịch',
+    LAST_TRADING_DAY:'Ngày giao dịch cuối',
+    CLOSED_PENDING_SETTLEMENT:'Đã đóng phiên, chờ thanh toán'
+  };
+
+  function day(iso) {
+    return iso.split('-').reverse().join('/');
+  }
+
+  function remaining(row) {
+    if (row.state==='CLOSED_PENDING_SETTLEMENT') return 'Thanh toán '+day(row.settlement_date);
+    return row.sessions_to_last_trading_day+' phiên · '+row.days_to_last_trading_day+' ngày';
+  }
+
+  /** Expiry calendar of the four listed series; Pro only, no quota, no price data (ADR 0026). */
+  async function expiries() {
+    const note = el('expiry-note');
+    const body = el('expiry-rows');
+    try {
+      const calendar = await load('VN30',false,'/expiries');
+      body.replaceChildren(...calendar.series.map(row => {
+        const tr = document.createElement('tr');
+        if (row.state!=='TRADING') tr.className = 'selected';
+        const head = document.createElement('th');
+        head.scope = 'row';
+        head.textContent = row.series;
+        tr.append(head);
+        for (const value of [row.contract_month.split('-').reverse().join('/'),day(row.last_trading_day),day(row.settlement_date),remaining(row),STATE_TEXT[row.state] || row.state]) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          tr.append(cell);
+        }
+        return tr;
+      }));
+      el('expiry-as-of').textContent = 'Tính lúc '+new Date(calendar.as_of).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
+      note.textContent = 'VN30F và VN100F dùng chung lịch. Ngày giao dịch cuối là thứ Năm thứ ba của tháng đáo hạn, lùi về phiên liền trước nếu trùng ngày nghỉ; thanh toán vào phiên kế tiếp. Phiên đóng lúc '+calendar.session_close+'.'+
+        (calendar.calendar_status==='CONFIRMED' ? '' : ' Lịch nghỉ của năm có kỳ hạn chưa đối chiếu thông báo chính thức của sở: ngày có thể thay đổi nếu sở công bố ngày nghỉ khác.');
+      return calendar;
+    } catch (error) {
+      body.replaceChildren();
+      el('expiry-as-of').textContent = '';
+      note.textContent = MESSAGES[error.message] || 'Chưa tải được lịch đáo hạn ('+error.message+').';
+      return null;
+    }
+  }
+
+  function entry(summary, calendar) {
     const rows = summary.bars.filter(bar => bar.spot!==null && bar.spot!==undefined).map(bar => ({
       time:Date.parse(bar.session+SESSION_CLOSE), close:bar.close, spot:bar.spot
     }));
     if (!rows.length) return null;
     const expiry = summary.front_expiry.split('-').reverse().join('/');
-    const days = Math.round((Date.parse(summary.front_expiry+SESSION_CLOSE)-rows.at(-1).time)/86400000);
+    const front = calendar?.series.find(row => row.last_trading_day===summary.front_expiry);
+    const days = front ? front.days_to_last_trading_day : Math.round((Date.parse(summary.front_expiry+SESSION_CLOSE)-rows.at(-1).time)/86400000);
     const signal = summary.signal;
     const backtest = summary.backtest;
     const facts = [
@@ -81,11 +129,12 @@ const liveFutures = (() => {
     const status = el('quote-import-status');
     const failures = [];
     let first = null;
+    const calendar = await expiries();
     for (const underlying of UNDERLYINGS) {
       try {
         const summary = await load(underlying,false);
         if (underlying==='VN30' && typeof strategyLibrary!=='undefined') strategyLibrary.render(summary.intraday);
-        const live = entry(summary);
+        const live = entry(summary,calendar);
         if (!live) {
           failures.push('Chưa tải được dữ liệu thị trường (NO_DATA).');
           continue;

@@ -7,6 +7,9 @@ The request needs a valid access token from an account on the Pro plan
 ``analysis`` quota unit through identity, like an analysis request; the unit
 is refunded whenever the summary cannot be produced. Data is fetched for the request and kept in
 memory only.
+
+GET /api/v1/futures/{underlying}/expiries?as_of=ISO returns the expiry calendar of the
+four listed series. Pro only, no quota (ADR 0026); it uses no price data.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ def build_router(
     summarize: Callable[..., dict],
     plan_of: Callable[[str], str | None],
     intraday: Callable[[str], dict | None] | None = None,
+    expiries: Callable[[str, str | None], dict] | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -72,6 +76,25 @@ def build_router(
         except Exception:
             logger.exception("futures intraday failed for %s", code)
             return JSONResponse(status_code=503, content={"code": "FUTURES_UNAVAILABLE"})
+
+    @router.get("/api/v1/futures/{underlying}/expiries")
+    def futures_expiries(
+        underlying: str,
+        as_of: str | None = Query(default=None, description="ISO date or date-time, Vietnam time when naive"),
+        account_id: str = Depends(require_account_id),
+        authorization: str = Header(default=""),
+    ):
+        """Expiry calendar of F1M, F2M, F1Q, F2Q. Pro only, no quota (ADR 0026)."""
+        code = underlying.upper()
+        if code not in CONTRACTS or expiries is None:
+            return JSONResponse(status_code=404, content={"code": "UNKNOWN_UNDERLYING"})
+        denied = plan_error(authorization)
+        if denied is not None:
+            return denied
+        try:
+            return expiries(code, as_of)
+        except ValueError:
+            return JSONResponse(status_code=422, content={"code": "INVALID_AS_OF"})
 
     @router.get("/api/v1/futures/{underlying}")
     def futures_summary(
