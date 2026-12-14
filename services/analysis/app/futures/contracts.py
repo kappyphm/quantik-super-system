@@ -10,15 +10,20 @@ trading day when it is a holiday.
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, time, timedelta
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 FIXED_HOLIDAYS = ((1, 1), (4, 30), (5, 1), (9, 2))
 QUARTER_MONTHS = (3, 6, 9, 12)
 SERIES = ("F1M", "F2M", "F1Q", "F2Q")
+# End of the ATC session on the derivatives market, Vietnam time.
+SESSION_CLOSE = time(14, 45)
+HOLIDAY_FILE = Path(__file__).with_name("market_holidays.json")
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,33 @@ def parse_holidays(raw: str | None) -> frozenset[date]:
     return frozenset(days)
 
 
+@dataclass(frozen=True)
+class HolidayBook:
+    """Exchange holidays beyond the fixed ones, and the years whose list was
+    checked against an official HNX or HOSE announcement."""
+
+    days: frozenset[date]
+    confirmed_years: frozenset[int]
+
+
+def load_holiday_book(path: Path = HOLIDAY_FILE, extra: frozenset[date] = frozenset()) -> HolidayBook:
+    """Read the per-year holiday file and add `extra` days (the env list).
+    Extra days never make a year confirmed."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    days, confirmed = set(extra), set()
+    for year, entry in raw.items():
+        for item in entry.get("days", []):
+            day = date.fromisoformat(item)
+            if day.year != int(year):
+                raise ValueError(f"holiday {item} filed under {year}")
+            days.add(day)
+        if entry.get("confirmed") is True:
+            if not entry.get("source"):
+                raise ValueError(f"holiday year {year} is confirmed without a source")
+            confirmed.add(int(year))
+    return HolidayBook(frozenset(days), frozenset(confirmed))
+
+
 class ExpiryCalendar:
     """Trading days and expiry dates. Lunar and announced holidays are supplied
     by the caller; fixed public holidays and weekends are built in."""
@@ -68,6 +100,13 @@ class ExpiryCalendar:
     def previous_trading_day(self, day: date) -> date:
         while not self.is_trading_day(day):
             day -= timedelta(days=1)
+        return day
+
+    def next_trading_day(self, day: date) -> date:
+        """First trading day strictly after `day`."""
+        day += timedelta(days=1)
+        while not self.is_trading_day(day):
+            day += timedelta(days=1)
         return day
 
     def last_trading_day(self, year: int, month: int) -> date:

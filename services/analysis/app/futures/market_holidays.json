@@ -1,0 +1,12 @@
+{
+  "2026": {
+    "confirmed": false,
+    "source": "Nghỉ Tết Bính Ngọ 16-20/02/2026 theo TB 2294/TB-SGDHCM, dẫn qua báo chí; chưa đối chiếu bản gốc thông báo của sở",
+    "days": ["2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20"]
+  },
+  "2027": {
+    "confirmed": false,
+    "source": "Giỗ Tổ Hùng Vương 10/3 âm lịch rơi vào 16/04/2027 theo báo chí; sở chưa công bố lịch nghỉ năm 2027",
+    "days": ["2027-04-16"]
+  }
+}

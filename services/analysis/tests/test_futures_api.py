@@ -8,6 +8,7 @@ import app.futures.run as run_module
 import app.main as main_module
 from app.futures.access import NotAuthorized, PlanReader
 from app.futures import ExpiryCalendar, FuturesBar
+from app.futures.contracts import load_holiday_book
 from app.futures.data import FuturesDataError, contract_label
 from app.futures.intraday import ICT, IntradayBar
 
@@ -42,7 +43,7 @@ def fake_bars(underlying, start, end, calendar):
 
 
 def fake_index(underlying, start, end):
-    cal = ExpiryCalendar()
+    cal = ExpiryCalendar(load_holiday_book().days)  # same trading days as the app
     return {b.session: b.close - 2 for b in fake_bars(underlying, start, end, cal)}
 
 

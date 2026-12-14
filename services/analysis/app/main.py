@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 import jwt as pyjwt
 from fastapi import (
@@ -37,7 +38,8 @@ from app.pipeline import QUOTA_KIND, expire_stale_jobs, run_analysis_job
 from app.security import verify_access_token
 from app.futures.api import build_router as build_futures_router
 from app.futures.access import PlanReader
-from app.futures.contracts import parse_holidays
+from app.futures.contracts import ExpiryCalendar, load_holiday_book, parse_holidays
+from app.futures.expiries import expiry_schedule, parse_as_of
 from app.futures.run import CachedIntraday, CachedSummary, summarize as futures_summary
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,16}$")
@@ -497,13 +499,21 @@ def create_app(
             raise HTTPException(status_code=404, detail={"code": "REPORT_NOT_FOUND"})
         return report_view(report, owned_job_id)
 
+    holiday_book = load_holiday_book(extra=parse_holidays(settings.market_holidays))
+    expiry_calendar = ExpiryCalendar(holiday_book.days)
+
+    def futures_expiries(underlying: str, as_of: str | None) -> dict:
+        moment = parse_as_of(as_of, datetime.now(timezone.utc))
+        return expiry_schedule(underlying, moment, expiry_calendar, holiday_book.confirmed_years)
+
     app.include_router(build_futures_router(
         require_account_id, identity,
-        futures_summary_fn or CachedSummary(futures_summary, holidays=parse_holidays(settings.market_holidays),
+        futures_summary_fn or CachedSummary(futures_summary, holidays=holiday_book.days,
                                             ttl_seconds=settings.futures_cache_ttl_seconds),
         futures_plan_fn or PlanReader(settings),
-        futures_intraday_fn or CachedIntraday(holidays=parse_holidays(settings.market_holidays),
-                                              ttl_seconds=settings.futures_intraday_cache_ttl_seconds)))
+        futures_intraday_fn or CachedIntraday(holidays=holiday_book.days,
+                                              ttl_seconds=settings.futures_intraday_cache_ttl_seconds),
+        futures_expiries))
 
     return app
 
