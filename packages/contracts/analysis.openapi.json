@@ -560,6 +560,131 @@
         }
       }
     },
+    "/api/v1/futures/{underlying}/expiries": {
+      "get": {
+        "summary": "Lịch đáo hạn hợp đồng tương lai chỉ số",
+        "description": "Ngày giao dịch cuối, ngày thanh toán, số ngày và số phiên còn lại, trạng thái của bốn kỳ hạn đang niêm yết (F1M, F2M, F1Q, F2Q). Tính từ quy tắc đáo hạn và danh sách ngày nghỉ, không dùng dữ liệu giá. Cần access token của tài khoản gói Pro; không trừ quota (ADR 0026). VN30F và VN100F dùng chung lịch.",
+        "parameters": [
+          {
+            "name": "underlying",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "VN30",
+                "VN100"
+              ]
+            },
+            "description": "Không phân biệt hoa thường."
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Thời điểm tính lịch, ISO 8601 (ngày hoặc ngày giờ). Không có múi giờ thì hiểu là giờ Việt Nam; chỉ có ngày thì hiểu là 00:00. Mặc định là hiện tại. Năm phải nằm trong khoảng 2017 đến năm hiện tại + 1."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuturesExpiries"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNKNOWN_UNDERLYING",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_AS_OF (as_of không đọc được hoặc ngoài khoảng năm cho phép)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/futures/{underlying}": {
       "get": {
         "summary": "Tóm tắt hợp đồng tương lai VN30 hoặc VN100",
@@ -3149,6 +3274,109 @@
               "$ref": "#/components/schemas/FuturesBar"
             },
             "description": "Tối đa 250 phiên gần nhất của chuỗi hợp đồng tháng gần nhất, kèm giá đóng cửa chỉ số cùng phiên. Trả cho request này, không lưu."
+          }
+        }
+      },
+      "FuturesExpiries": {
+        "type": "object",
+        "required": [
+          "underlying",
+          "as_of",
+          "session_close",
+          "calendar_status",
+          "series"
+        ],
+        "properties": {
+          "underlying": {
+            "type": "string",
+            "enum": [
+              "VN30",
+              "VN100"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Thời điểm tính lịch, giờ Việt Nam (+07:00)."
+          },
+          "session_close": {
+            "type": "string",
+            "description": "Giờ kết thúc phiên ATC của phái sinh, HH:MM giờ Việt Nam."
+          },
+          "calendar_status": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "UNCONFIRMED"
+            ],
+            "description": "UNCONFIRMED khi ít nhất một kỳ hạn có holidays_confirmed = false."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuturesExpiry"
+            },
+            "description": "Đúng bốn phần tử theo thứ tự F1M, F2M, F1Q, F2Q."
+          }
+        }
+      },
+      "FuturesExpiry": {
+        "type": "object",
+        "required": [
+          "series",
+          "contract_month",
+          "last_trading_day",
+          "settlement_date",
+          "days_to_last_trading_day",
+          "sessions_to_last_trading_day",
+          "state",
+          "holidays_confirmed"
+        ],
+        "properties": {
+          "series": {
+            "type": "string",
+            "enum": [
+              "F1M",
+              "F2M",
+              "F1Q",
+              "F2Q"
+            ],
+            "description": "Bí danh kỳ hạn, đổi theo ngày: trong ngày giao dịch cuối hợp đồng đáo hạn vẫn là F1M."
+          },
+          "contract_month": {
+            "type": "string",
+            "description": "Tháng đáo hạn, YYYY-MM."
+          },
+          "last_trading_day": {
+            "type": "string",
+            "format": "date",
+            "description": "Thứ Năm thứ ba của tháng đáo hạn, lùi về ngày giao dịch liền trước nếu là ngày nghỉ."
+          },
+          "settlement_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày giao dịch liền sau ngày giao dịch cuối."
+          },
+          "days_to_last_trading_day": {
+            "type": "integer",
+            "description": "Số ngày lịch từ ngày của as_of đến ngày giao dịch cuối."
+          },
+          "sessions_to_last_trading_day": {
+            "type": "integer",
+            "description": "Số phiên còn lại đến hết ngày giao dịch cuối, tính cả phiên của ngày as_of nếu đó là ngày giao dịch và chưa tới session_close."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "TRADING",
+              "LAST_TRADING_DAY",
+              "CLOSED_PENDING_SETTLEMENT"
+            ],
+            "description": "LAST_TRADING_DAY: ngày giao dịch cuối, trước session_close. CLOSED_PENDING_SETTLEMENT: ngày giao dịch cuối, từ session_close."
+          },
+          "holidays_confirmed": {
+            "type": "boolean",
+            "description": "true khi lịch nghỉ của năm chứa ngày giao dịch cuối và năm chứa ngày thanh toán đã đối chiếu thông báo chính thức của sở."
           }
         }
       },
