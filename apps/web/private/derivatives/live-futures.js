@@ -101,14 +101,25 @@ const liveFutures = (() => {
     }
   }
 
+  /** The card names the contract of the last session that has both prices, so price and basis never carry another contract's label. */
+  function shown(summary, bar, calendar) {
+    if (bar.contract===summary.front_contract) {
+      const front = calendar?.series.find(row => row.last_trading_day===summary.front_expiry);
+      return {code:bar.contract, lastDay:summary.front_expiry, days:front ? front.days_to_last_trading_day : null};
+    }
+    const series = calendar?.series.find(row => bar.contract.endsWith('-'+row.contract_month));
+    return {code:bar.contract, lastDay:series?.last_trading_day ?? null, days:series ? series.days_to_last_trading_day : null};
+  }
+
   function entry(summary, calendar) {
-    const rows = summary.bars.filter(bar => bar.spot!==null && bar.spot!==undefined).map(bar => ({
+    const priced = summary.bars.filter(bar => bar.spot!==null && bar.spot!==undefined);
+    const rows = priced.map(bar => ({
       time:Date.parse(bar.session+SESSION_CLOSE), close:bar.close, spot:bar.spot
     }));
     if (!rows.length) return null;
-    const expiry = summary.front_expiry.split('-').reverse().join('/');
-    const front = calendar?.series.find(row => row.last_trading_day===summary.front_expiry);
-    const days = front ? front.days_to_last_trading_day : Math.round((Date.parse(summary.front_expiry+SESSION_CLOSE)-rows.at(-1).time)/86400000);
+    const contract = shown(summary,priced.at(-1),calendar);
+    const expiry = contract.lastDay ? day(contract.lastDay) : contract.code.slice(-7).split('-').reverse().join('/');
+    const days = contract.days ?? (contract.lastDay ? Math.round((Date.parse(contract.lastDay+SESSION_CLOSE)-rows.at(-1).time)/86400000) : null);
     const signal = summary.signal;
     const backtest = summary.backtest;
     const facts = [
@@ -120,7 +131,7 @@ const liveFutures = (() => {
       ['Backtest · sụt giảm tối đa',percent(backtest.max_drawdown_pct)]
     ];
     return {
-      underlying:summary.underlying, code:summary.front_contract, alias:'F1M', expiry, days,
+      underlying:summary.underlying, code:contract.code, alias:'F1M', expiry, days,
       rows, daily:true, sourceName:'phiên '+quoteBook.day(rows.at(-1).time), summary, facts
     };
   }
