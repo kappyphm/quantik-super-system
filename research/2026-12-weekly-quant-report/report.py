@@ -1,4 +1,4 @@
-"""Dựng HTML 11 trang của báo cáo tuần. Chữ trên trang sinh bằng luật từ số liệu của model.build()."""
+"""Dựng HTML 13 trang của báo cáo tuần. Chữ trên trang sinh bằng luật từ số liệu của model.build()."""
 import json
 import math
 import os
@@ -27,6 +27,8 @@ IC = {"lock_safety": (0.044, 1.9), "trend_quality": (0.025, 1.7), "cmf": (0.014,
       "forecast_ret": (0.002, 0.1), "hmm_regime": (0.0, 0.0), "forecast_conf": (-0.014, -1.6),
       "distribution_quality": (-0.022, -1.2)}
 REGIMES = {"BULL": "tăng", "NEUTRAL": "trung tính", "WEAK": "yếu", "BEAR": "giảm", "CRISIS": "khủng hoảng", "UNKNOWN": "chưa xác định"}
+# context_check.py.
+ANALOG_CHECK = "Thử trên 757 thời điểm của 6 mã, cách này đoán hướng kém hơn tỷ lệ nền, nên đừng dùng nó để đoán giá."
 DISCLAIMER = ("Kết quả mô hình định lượng chạy trên dữ liệu lịch sử, chưa được kiểm chứng ngoài mẫu. Đây là thông tin tham "
               "khảo, không phải khuyến nghị đầu tư hay lời mời mua bán. Bạn tự chịu trách nhiệm với quyết định giao dịch của mình.")
 
@@ -243,6 +245,90 @@ def relative(b):
            f"Cổ phiếu {pct(own, 1, True)}, VN-Index {pct(mkt, 1, True)} từ {dmy(r[0][0])}. Tuần gần nhất chênh {pct(ex[-1], 1, True)}.",
            f'<div class="side"><div>{fig("Lợi suất tích luỹ", p.render())}{fig("Lợi suất tuần của mã trừ VN-Index", q.render())}</div><aside>{right}</aside></div>',
            f"giá điều chỉnh và VN-Index đến {dmy(m['date'])}")
+
+
+def peer_group(b):
+    m, g = b.m, b.m["peers"]
+    rows, name = g["rows"], m["symbol"]
+    noise = 2 / math.sqrt(120)
+    w, row = 800, 48
+    lo = min(-0.2, min(min(r[1:]) for r in rows) - 0.05)
+    hi = max(0.6, max(max(r[1:]) for r in rows) + 0.05)
+    X = lambda v: 90 + (v - lo) / (hi - lo) * (w - 90 - 40)
+    h = len(rows) * row
+    parts = [rect(X(-noise), 0, X(noise) - X(-noise), h, "#EEF1F3")]
+    for t in [x / 10 for x in range(math.ceil(lo * 10 / 2) * 2, int(hi * 10) + 1, 2)]:
+        parts += [line(X(t), 0, X(t), h, AXIS if t == 0 else GRID), text(X(t), h + 26, num(t, 1), 18, MUTED, 500, "middle")]
+    for i, (sym, old, new) in enumerate(rows):
+        y, color = (i + 0.5) * row, NAVY if new > noise else RED
+        parts += [text(0, y + 7, sym, 20, INK, 700 if sym in g["group"] else 500), line(X(old), y, X(new), y, color, 4),
+                  dot(X(old), y, MIST, 7), dot(X(new), y, color, 9)]
+    dumb = svg(w, h + 34, parts)
+    own, grp = g["own_path"], g["group_path"]
+    v = [x for _, x in own + grp]
+    p = Plot(516, h + 34, min(v), max(v), lambda t: pct(t, 0), right=24)
+    p.add(poly([(p.x(i, len(grp)), p.y(x)) for i, (_, x) in enumerate(grp)], MIST, 3),
+          poly([(p.x(i, len(own)), p.y(x)) for i, (_, x) in enumerate(own)], NAVY, 4))
+    p.date_axis([dmy(d, False) for d, _ in own], 4)
+    held, gap = g["link"] > noise, own[-1][1] - grp[-1][1]
+    strong = [r[0] for r in rows if r[0] in g["group"] and r[2] > noise]
+    title = (f"{name} đi cùng nhịp với {join(strong[:3])}; {num(g['own_share'] * 100)}% biến động là của riêng mã" if held and strong
+             else f"Chưa có nhóm cùng nhịp ổn định: {num(g['own_share'] * 100)}% biến động là của riêng {name}")
+    right = (kpi("Biến động của riêng mã", pct(g["own_share"], 0), "Sau khi trừ VN-Index và nhóm cùng nhịp", big=True)
+             + kpi("Do VN-Index", pct(g["market_share"], 0), "Trong 120 phiên gần nhất", STEEL)
+             + kpi("Do nhóm cùng nhịp", pct(g["group_share"], 0), "Phần thêm sau VN-Index", STEEL)
+             + plain(f"{name} {'hơn' if gap >= 0 else 'kém'} nhóm {num(abs(gap) * 100, 1)} điểm phần trăm sau 60 phiên."
+                     if held else "Diễn biến của các mã khác giúp ít cho việc đọc mã này."))
+    b.page("III · Cổ phiếu cùng nhịp", title,
+           f"Nhóm do thuật toán chọn từ {g['universe']} mã thanh khoản cao, chỉ theo lợi suất ngày sau khi trừ ảnh hưởng của VN-Index, không dùng phân ngành.",
+           f'<div class="cols">{fig("Tương quan phần riêng với từng mã", dumb + legend((MIST, "120 phiên trước đó"), (NAVY, "120 phiên gần nhất"), (RED, "Đã mất liên hệ")), "Chữ đậm: 5 mã trong nhóm. Vùng xám: mức có thể do ngẫu nhiên.")}'
+           f'{fig("Lợi suất tích luỹ 60 phiên", p.render() + legend((NAVY, name), (MIST, "Bình quân nhóm")))}<aside>{right}</aside></div>',
+           f"nhóm chọn bằng 120 phiên trước, đo lại trên 120 phiên đến {dmy(m['date'])}")
+
+
+def patterns(b):
+    m, s, a = b.m, b.m["season"], b.m["analogs"]
+    if not s or not a:
+        return
+    st, name = s["stats"], m["symbol"]
+    reach = max(abs(v[0]) + 2 * abs(v[0] / v[1]) if v[1] else abs(v[0]) for v in st.values())
+    p = Plot(840, 500, -reach, reach, lambda t: pct(t, 0))
+    y, mo, _ = map(int, m["date"].split("-"))
+    coming = mo % 12 + 1
+    for i in range(12):
+        mean, t, _ = st[i + 1]
+        x0, step = p.band(i, 12)
+        se = abs(mean / t) if t else 0.0
+        p.add(rect(x0 + step * 0.2, min(p.y(mean), p.y(0)), step * 0.6, abs(p.y(mean) - p.y(0)), GOLD if i + 1 == coming else STEEL),
+              line(x0 + step / 2, p.y(mean - 2 * se), x0 + step / 2, p.y(mean + 2 * se), INK, 2))
+        p.xlabel(x0 + step / 2, f"T{i + 1}")
+    paths = [x["path"] for x in a["picked"]]
+    n, k = len(paths), len(paths[0])
+    lows, highs = [min(x) for x in paths], [max(x) for x in paths]
+    q = Plot(840, 500, min(lows), max(highs), lambda t: pct(t, 0))
+    for path in paths:
+        q.add(poly([(q.x(i, k), q.y(v)) for i, v in enumerate(path)], MIST, 2))
+    mid = [sorted(x[i] for x in paths)[n // 2] / 2 + sorted(x[i] for x in paths)[(n - 1) // 2] / 2 for i in range(k)]
+    q.add(poly([(q.x(i, k), q.y(v)) for i, v in enumerate(mid)], NAVY, 5))
+    for i in range(0, k, 5):
+        q.xlabel(q.x(i, k), "Hôm đó" if i == 0 else f"{i} phiên", "start" if i == 0 else "end" if i == k - 1 else "middle")
+    ups = sum(x[10] > 0 for x in paths)
+    base = sum(x > 0 for x in a["base"]) / len(a["base"])
+    peak = max(st, key=lambda i: abs(st[i][1]))
+    clear = s["p"] < 0.05
+    title = (f"Tháng {peak} khác thường hơn ngẫu nhiên, còn các giai đoạn giống hiện tại không chỉ ra hướng" if clear
+             else f"Mùa vụ và các giai đoạn giống hiện tại đều chưa cho {name} một hướng đáng tin")
+    say = (f"Kiểm định cho p = {num(s['p'], 2)}. Cứ 20 mã không có mùa vụ thì khoảng một mã vẫn đạt mức này nhờ may rủi." if clear
+           else f"Xáo ngẫu nhiên thứ tự các tháng, {num(s['p'] * 100)}% số lần vẫn có một tháng nổi bật ngang hoặc hơn dữ liệu thật.")
+    years = sorted({v[2] for v in st.values()})
+    dates = ", ".join(dmy(x["date"]) for x in a["picked"][:3])
+    b.page("IV · Phép thử quy luật lặp lại", title,
+           "Hai cách đọc phổ biến được đưa qua kiểm định trước khi dùng. Kết quả trang này không tham gia vào điểm số hay dự báo.",
+           f'<div class="cols">{fig("Lợi suất tháng của mã trừ VN-Index, bình quân nhiều năm", p.render(), f"Mỗi tháng có {years[0]}–{years[-1]} năm. Vạch đen: khoảng tin cậy. Cột vàng: tháng tới.")}'
+           f'{fig(f"Diễn biến sau {n} giai đoạn giống hiện tại nhất", q.render(), f"Giống nhất: {dates}. Đường đậm: trung vị.")}</div>'
+           + plain(say)
+           + caution(f"sau 10 phiên có {ups}/{n} giai đoạn tăng, tỷ lệ nền của mã là {num(base * 100)}%. {ANALOG_CHECK}"),
+           f"lợi suất ngày từ {dmy(a['start'])} đến {dmy(m['date'])}; giống theo 6 chỉ số lợi suất, biến động và mức giảm từ đỉnh")
 
 
 def volatility(b):
@@ -500,7 +586,7 @@ def fonts(folder: str) -> str:
 
 def html(m: dict, source: str, font_dir: str) -> str:
     b = Book(m, source)
-    for make in (cover, summary, change, relative, volatility, liquidity, forecast, check, scenarios, levels, method):
+    for make in (cover, summary, change, relative, peer_group, volatility, liquidity, forecast, check, patterns, scenarios, levels, method):
         make(b)
     title = f"{m['symbol']} · Báo cáo định lượng tuần · {dmy(m['date'])}"
     return f'<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>{title}</title><style>{fonts(font_dir)}{CSS}</style></head><body>{"".join(b.pages)}</body></html>'

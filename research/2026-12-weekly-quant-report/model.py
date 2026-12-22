@@ -2,9 +2,12 @@
 import math
 from datetime import date, timedelta
 
+import context
 from engine import LOOKBACK, deep, load, run, week_ends
 
 HISTORY_WEEKS = 26
+# Số phiên dùng để chấm lại các tuần cũ; lịch sử dài hơn chỉ dành cho context.py.
+ENGINE_BARS = 620
 # Trung vị |Δđiểm| giữa hai tuần liền nhau, 18 mã, 07/2025-12/2026 (cadence.py).
 TYPICAL_MOVE = 4.7
 RANK_CUTS = ((80, "Rất tích cực"), (65, "Tích cực"), (50, "Trung tính"), (35, "Yếu"), (0, "Tiêu cực"))
@@ -100,6 +103,7 @@ def build(symbol: str, exchange: str, cutoff: str | None = None) -> dict:
     bars, index = load(symbol), load("VNINDEX")
     if cutoff:
         bars = [b for b in bars if b["date"] <= cutoff]
+    bars = bars[-ENGINE_BARS:]
     ends = [e for e in week_ends(bars) if e + 1 >= LOOKBACK]
     if len(ends) < 2:
         raise ValueError(f"{symbol}: chưa đủ {LOOKBACK} phiên cho hai kỳ tuần")
@@ -178,4 +182,6 @@ def build(symbol: str, exchange: str, cutoff: str | None = None) -> dict:
         "expectancy": expectancy, "best": best, "plan": plan,
         "outcome": outcomes(paths, close, atr, plan["stop_atr_multiple"], plan["target_atr_multiple"]),
         "adv": now["liquidity"]["adv20_vnd"],
+        "peers": context.peers(symbol, bars[-1]["date"]), "analogs": context.analogs(symbol, bars[-1]["date"]),
+        "season": context.seasonality(symbol, bars[-1]["date"]),
     }
