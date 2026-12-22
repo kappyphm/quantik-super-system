@@ -1,10 +1,10 @@
 """Dựng HTML 13 trang của báo cáo tuần. Chữ trên trang sinh bằng luật từ số liệu của model.build()."""
-import json
 import math
 import os
+import re
 import sys
 from datetime import date
-from html import escape
+from html import escape, unescape
 
 from charts import (AXIS, GOLD, GOLD_TEXT, GREEN, GRID, INK, MIST, MUTED, NAVY, RED, STEEL, STONE, Plot, area, dot,
                     hbars, heatmap, line, mix, num, pct, poly, rect, svg, text)
@@ -27,6 +27,7 @@ IC = {"lock_safety": (0.044, 1.9), "trend_quality": (0.025, 1.7), "cmf": (0.014,
       "forecast_ret": (0.002, 0.1), "hmm_regime": (0.0, 0.0), "forecast_conf": (-0.014, -1.6),
       "distribution_quality": (-0.022, -1.2)}
 REGIMES = {"BULL": "tăng", "NEUTRAL": "trung tính", "WEAK": "yếu", "BEAR": "giảm", "CRISIS": "khủng hoảng", "UNKNOWN": "chưa xác định"}
+PARTICIPATION, EXIT_SIZES = 0.05, (1e9, 5e9, 20e9, 100e9)
 # context_check.py.
 ANALOG_CHECK = "Thử trên 757 thời điểm của 6 mã, cách này đoán hướng kém hơn tỷ lệ nền, nên đừng dùng nó để đoán giá."
 DISCLAIMER = ("Kết quả mô hình định lượng chạy trên dữ liệu lịch sử, chưa được kiểm chứng ngoài mẫu. Đây là thông tin tham "
@@ -81,9 +82,12 @@ def legend(*items) -> str:
 
 class Book:
     def __init__(self, m, source):
-        self.m, self.source, self.pages = m, source, []
+        self.m, self.source, self.pages, self.notes = m, source, [], []
 
     def page(self, section, title, lead, body, basis):
+        pick = lambda pattern: (lambda x: unescape(x.group(1)).strip() if x else None)(re.search(pattern, body))
+        self.notes.append({"title": title, "lead": lead, "plain": pick(r'<div class="plain"><b>.*?</b><p>(.*?)</p>'),
+                           "caution": pick(r'<p class="caution"><b>.*?</b>(.*?)</p>')})
         no = len(self.pages) + 1
         self.pages.append(
             f'<section class="page"><header><span>▶ {escape(section)}</span><span>{self.m["symbol"]} · {no:02d}</span></header>'
@@ -121,6 +125,7 @@ def cover(b):
     stats = [("Giá đóng cửa", vnd(m["close"])), ("Điểm định lượng", points(m["score"]) + " / 100"),
              ("Dải 90% sau 10 phiên", f"{pct(m['cone'][-1][0], 1, True)} đến {pct(m['cone'][-1][1], 1, True)}"),
              ("Kế hoạch giao dịch", plan)]
+    b.notes.append({"title": f"Xếp hạng {m['rank']}, {movement(m)}", "lead": None, "plain": None, "caution": None})
     b.pages.append(
         f'<section class="page cover">{svg(w, h, parts)}<div class="cover-in"><p class="brand">QUANTIK</p>'
         f'<p class="kicker">Báo cáo định lượng tuần · Tuần {iso.week}/{iso.year}</p><h1>{m["symbol"]}</h1>'
@@ -360,26 +365,25 @@ def volatility(b):
 
 def liquidity(b):
     m, wk = b.m, b.m["weekly"]
-    cap = 0.05 * m["adv"]
-    vals = [x["value"] / 1e9 for x in wk]
-    p = Plot(820, 500, 0, max(vals), lambda t: num(t, 0 if max(vals) >= 5 else 1))
+    cap = PARTICIPATION * m["adv"]
+    vals = [x["value"] / m["adv"] for x in wk]
+    p = Plot(820, 500, 0, max(vals), lambda t: pct(t, 0))
     for i, v in enumerate(vals):
         x0, step = p.band(i, len(vals))
         p.add(rect(x0 + step * 0.16, p.y(v), step * 0.68, p.y(0) - p.y(v), GOLD if i == len(vals) - 1 else STEEL))
     p.date_axis([dmy(x["date"], False) for x in wk], 5, True)
-    sizes = (1e9, 5e9, 20e9, 100e9)
-    days = [s / cap for s in sizes]
+    sizes, days = EXIT_SIZES, [s / cap for s in EXIT_SIZES]
     say = lambda d: "dưới 1 phiên" if d < 1 else f"{num(math.ceil(d - 1e-9))} phiên"
     ex = hbars(820, [(f"{num(s / 1e9)} tỷ đồng", d, say(d), NAVY if d <= 10 else RED) for s, d in zip(sizes, days)], 170, max(days), 100, 46, 160)
     flow, cost = m["now"]["modules"]["flow"]["cmf_20"], m["now"]["cost"]["roundtrip_bps"]
     side = "nghiêng về bên mua" if flow > 0.05 else "nghiêng về bên bán" if flow < -0.05 else "cân bằng"
-    ratio = vals[-1] * 1e9 / m["adv"]
+    ratio = vals[-1]
     strip = (kpi("Giao dịch bình quân 20 phiên", bn(m["adv"]), f"Tuần này bằng {num(ratio * 100)}% mức đó")
              + kpi("Dòng tiền Chaikin 20 phiên", num(flow, 2, True), f"Thang −1 đến +1: {side}", STEEL)
              + kpi("Chi phí một vòng mua bán", pct(cost / 1e4, 2), "Phí, thuế bán và trượt giá ước tính", GOLD_TEXT))
     b.page("III · Dòng tiền và thanh khoản", f"Khoản 5 tỷ đồng cần {say(days[1])} để thoát, dòng tiền {side}",
            f"Tính với giả định chỉ bán tối đa 5% giá trị giao dịch bình quân mỗi phiên, tức {bn(cap)} đồng.",
-           f'<div class="cols">{fig("Giá trị giao dịch bình quân mỗi phiên theo tuần, tỷ đồng", p.render(), "Cột vàng: tuần báo cáo.")}'
+           f'<div class="cols">{fig("Giá trị giao dịch mỗi phiên theo tuần, so với bình quân 20 phiên", p.render(), "100% bằng bình quân 20 phiên gần nhất. Cột vàng: tuần báo cáo.")}'
            f'{fig("Số phiên cần để thoát theo quy mô vị thế", ex, "Đỏ: cần hơn 10 phiên, dài hơn tầm dự báo của mô hình." if days[-1] > 10 else "Mọi quy mô đều thoát được trong 10 phiên.")}</div><div class="strip">{strip}</div>',
            f"giá và khối lượng khớp lệnh đến {dmy(m['date'])}; giao dịch ước tính bằng giá đóng cửa nhân khối lượng")
 
@@ -584,10 +588,23 @@ def fonts(folder: str) -> str:
     return "".join(out)
 
 
-def html(m: dict, source: str, font_dir: str) -> str:
+SECTIONS = {"cover": cover, "summary": summary, "change": change, "relative": relative, "peers": peer_group,
+            "volatility": volatility, "liquidity": liquidity, "forecast": forecast, "check": check, "patterns": patterns,
+            "scenarios": scenarios, "levels": levels, "method": method}
+
+
+def book(m: dict, source: str) -> Book:
     b = Book(m, source)
-    for make in (cover, summary, change, relative, peer_group, volatility, liquidity, forecast, check, patterns, scenarios, levels, method):
+    for name, make in SECTIONS.items():
+        done = len(b.notes)
         make(b)
+        for note in b.notes[done:]:
+            note["section"] = name
+    return b
+
+
+def html(m: dict, source: str, font_dir: str) -> str:
+    b = book(m, source)
     title = f"{m['symbol']} · Báo cáo định lượng tuần · {dmy(m['date'])}"
     return f'<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>{title}</title><style>{fonts(font_dir)}{CSS}</style></head><body>{"".join(b.pages)}</body></html>'
 

@@ -173,7 +173,7 @@ def build(symbol: str, exchange: str, cutoff: str | None = None) -> dict:
         "now": now, "score": f1["score"], "prev_score": f0["score"], "rank": rank(f1["score"]),
         "raw": raw1, "multiplier": m1, "prev_multiplier": m0, "weights": w,
         "factors": f1["factors"], "prev_factors": f0["factors"], "deltas": deltas, "market_delta": market_delta,
-        "weeks": weeks[-HISTORY_WEEKS:], "graded": graded,
+        "weeks": weeks[-HISTORY_WEEKS:], "all_weeks": weeks, "graded": graded,
         "covered": sum(x["lo"] <= x["realized"] <= x["hi"] for x in graded),
         "rho": spearman([x["score"] for x in graded], [x["realized"] for x in graded]) if len(graded) > 3 else 0.0,
         "relative": relative, "weekly": weekly, "vol20": vol20, "drawdown": drawdown,

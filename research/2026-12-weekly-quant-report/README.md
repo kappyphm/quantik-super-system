@@ -20,6 +20,8 @@ Cần Python 3.12 trở lên, Node, `playwright` và hai gói phông `@fontsourc
 
 `render.js` dừng khi có chữ dưới sàn cỡ, tràn lề, đè nguồn, chữ chồng chữ, đường biểu đồ chạy qua chữ, tương phản thấp, giá trị hỏng hoặc trang bỏ trống.
 
+`python3 payload.py ACV UPCOM /tmp/acv.json` xuất cùng kỳ báo cáo theo hợp đồng `packages/contracts/analysis.openapi.json` và dừng khi dữ liệu không khớp hợp đồng. Cần gói `jsonschema`.
+
 ## Kết quả đo
 
 `cadence.py` (dữ liệu từ 2024-07): 18 mã, 1.367 lần chấm cuối tuần, 04/07/2025 đến 18/12/2026.
