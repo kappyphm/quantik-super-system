@@ -243,21 +243,6 @@
             }
           },
           {
-            "name": "report_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "standard",
-                "weekly"
-              ],
-              "default": "standard",
-              "title": "Report Type"
-            },
-            "description": "Loại báo cáo cần liệt kê."
-          },
-          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -404,21 +389,6 @@
               "type": "string",
               "title": "Symbol"
             }
-          },
-          {
-            "name": "report_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "standard",
-                "weekly"
-              ],
-              "default": "standard",
-              "title": "Report Type"
-            },
-            "description": "Loại báo cáo cần lấy bản mới nhất."
           },
           {
             "name": "authorization",
@@ -837,6 +807,357 @@
           },
           "503": {
             "description": "IDENTITY_UNAVAILABLE, DNSE_CREDENTIAL_MISSING, PROVIDER_AUTH_FAILED, PROVIDER_ERROR, NO_DATA, UNEXPECTED_PRICE_UNIT, PROVIDER_COOLDOWN, FUTURES_UNAVAILABLE (quota refunded)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/weekly-reports": {
+      "post": {
+        "summary": "Tạo và phát hành báo cáo tuần của một mã",
+        "description": "Chỉ người vận hành gọi, bằng token nội bộ; đường dẫn /internal không mở ra internet. Không có lịch tự chạy và người dùng cuối không tạo được báo cáo tuần. Báo cáo dựng xong là phát hành ngay cho gói Pro. Gọi lại cho cùng mã và cùng tuần thì bản mới thay bản cũ. Không trừ quota (ADR 0028).",
+        "parameters": [
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyJobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Đã nhận",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_INTERNAL_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEEKLY_JOB_RUNNING (mã này đang được dựng)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/weekly-reports/{job_id}": {
+      "get": {
+        "summary": "Trạng thái một lần tạo báo cáo tuần",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_INTERNAL_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weekly-reports": {
+      "get": {
+        "summary": "Danh sách báo cáo tuần đã phát hành",
+        "description": "Chỉ gói Pro. Không trừ quota (ADR 0028).",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Chỉ lấy báo cáo của mã này."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "next_cursor của trang trước."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyReportList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weekly-reports/{report_id}": {
+      "get": {
+        "summary": "Một báo cáo tuần đã phát hành",
+        "description": "Chỉ gói Pro. Không trừ quota (ADR 0028).",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyReportView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED hoặc TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IDENTITY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REPORT_NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -2894,8 +3215,7 @@
             "type": [
               "string",
               "null"
-            ],
-            "description": "Riêng weekly có thêm INSUFFICIENT_HISTORY: mã không đủ 252 phiên cho hai tuần liền nhau. Job lỗi được hoàn quota."
+            ]
           },
           "error_detail": {
             "type": [
@@ -2919,15 +3239,6 @@
           },
           "report": {
             "$ref": "#/components/schemas/AnalysisReport"
-          },
-          "report_type": {
-            "type": "string",
-            "enum": [
-              "standard",
-              "weekly"
-            ],
-            "default": "standard",
-            "description": "Loại báo cáo của job. Thiếu trường này nghĩa là standard."
           }
         },
         "additionalProperties": true,
@@ -2994,16 +3305,6 @@
               }
             ],
             "title": "Sizing"
-          },
-          "report_type": {
-            "type": "string",
-            "enum": [
-              "standard",
-              "weekly"
-            ],
-            "default": "standard",
-            "title": "Report Type",
-            "description": "weekly: báo cáo định lượng tuần, chốt ở phiên cuối của tuần gần nhất đã kết thúc; target_session và sizing không áp dụng. Trừ quota analysis và tính giới hạn đồng thời như standard."
           }
         },
         "type": "object",
@@ -3911,6 +4212,221 @@
           "peers",
           "patterns",
           "narrative"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyJobRequest": {
+        "type": "object",
+        "description": "Tạo báo cáo cho tuần gần nhất đã kết thúc.",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "description": "Mã cổ phiếu, ^[A-Z0-9]{2,16}$ sau khi viết hoa."
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyJob": {
+        "type": "object",
+        "description": "Một lần tạo báo cáo tuần.",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": ""
+          },
+          "symbol": {
+            "type": "string",
+            "description": ""
+          },
+          "status": {
+            "type": "string",
+            "description": "SUCCEEDED: báo cáo đã phát hành cho gói Pro.",
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED"
+            ]
+          },
+          "week": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tuần ISO của báo cáo, có khi SUCCEEDED."
+          },
+          "report_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": ""
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "EXCHANGE_UNKNOWN, EXCHANGE_NOT_VALIDATED (engine chưa kiểm định trên sàn của mã), INSUFFICIENT_HISTORY (không đủ 252 phiên cho hai tuần liền nhau), NO_SESSION_IN_WEEK, DATA_QUALITY_FAIL, ANALYSIS_ERROR hoặc mã lỗi của nguồn giá."
+          },
+          "error_detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": ""
+          },
+          "created_at": {
+            "type": "string",
+            "description": "",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "job_id",
+          "symbol",
+          "status",
+          "week",
+          "report_id",
+          "error_code",
+          "error_detail",
+          "created_at",
+          "updated_at"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklySummary": {
+        "type": "object",
+        "description": "Một dòng trong danh sách báo cáo tuần.",
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "description": ""
+          },
+          "symbol": {
+            "type": "string",
+            "description": ""
+          },
+          "exchange": {
+            "type": "string",
+            "description": "",
+            "enum": [
+              "HOSE",
+              "HNX",
+              "UPCOM"
+            ]
+          },
+          "week": {
+            "type": "string",
+            "description": "Tuần ISO, ví dụ 2026-W51."
+          },
+          "last_session": {
+            "type": "string",
+            "format": "date",
+            "description": "Phiên chốt."
+          },
+          "score": {
+            "type": "number",
+            "description": "0..100"
+          },
+          "rank": {
+            "type": "string",
+            "description": "Mã xếp hạng như `final_score.rank` của DeepReport.",
+            "enum": [
+              "SWING BUY",
+              "BUY & HOLD",
+              "THEO DÕI",
+              "YẾU",
+              "TRÁNH"
+            ]
+          },
+          "score_delta": {
+            "type": "number",
+            "description": "Điểm so với tuần trước."
+          },
+          "title": {
+            "type": "string",
+            "description": "Kết luận trên bìa báo cáo."
+          },
+          "published_at": {
+            "type": "string",
+            "description": "",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "report_id",
+          "symbol",
+          "exchange",
+          "week",
+          "last_session",
+          "score",
+          "rank",
+          "score_delta",
+          "title",
+          "published_at"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyReportList": {
+        "type": "object",
+        "description": "",
+        "properties": {
+          "reports": {
+            "type": "array",
+            "description": "Tuần mới nhất trước, trong cùng tuần theo mã.",
+            "items": {
+              "$ref": "#/components/schemas/WeeklySummary"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null khi hết."
+          }
+        },
+        "required": [
+          "reports",
+          "next_cursor"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyReportView": {
+        "type": "object",
+        "description": "Báo cáo tuần đã phát hành; report.report_type = weekly.",
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "description": ""
+          },
+          "symbol": {
+            "type": "string",
+            "description": ""
+          },
+          "published_at": {
+            "type": "string",
+            "description": "",
+            "format": "date-time"
+          },
+          "report": {
+            "$ref": "#/components/schemas/AnalysisReport"
+          }
+        },
+        "required": [
+          "report_id",
+          "symbol",
+          "published_at",
+          "report"
         ],
         "additionalProperties": true
       },
