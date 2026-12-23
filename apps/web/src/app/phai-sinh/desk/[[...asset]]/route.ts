@@ -40,7 +40,7 @@ const ASSETS: Record<string, URL> = {
 function page(status: number, title: string, body: string, link?: { href: string; label: string }) {
   const action = link ? `<a style="color:#5ce2d4" href="${link.href}">${link.label}</a>` : "";
   return new Response(
-    `<!doctype html><meta charset="utf-8"><title>${title}</title><body style="background:#101917;color:white;font:18px system-ui;padding:2rem"><h1>${title}</h1><p>${body}</p>${action}`,
+    `<!doctype html><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="/aurora.css"><body style="position:relative;isolation:isolate;margin:0;min-height:100vh;box-sizing:border-box;background:#0a0e0e;color:#f7f4ed;font:18px system-ui;padding:2rem"><div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><h1>${title}</h1><p>${body}</p>${action}`,
     { status, headers: { ...HEADERS, "Content-Type": MIME.html } },
   );
 }

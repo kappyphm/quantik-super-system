@@ -32,6 +32,7 @@ import {
   type MeResponse,
 } from "@/lib/api";
 import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
+import { Aurora } from "@/components/aurora";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { loginHrefForCurrentPage } from "@/lib/next-path";
 
@@ -286,6 +287,7 @@ export function AppShell({
 
   return (
     <div className="terminal min-h-screen" data-theme={theme}>
+      <Aurora />
       {mobile ? (
         <button
           type="button"
@@ -296,7 +298,7 @@ export function AppShell({
       ) : null}
       <aside
         id="terminal-navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[216px] flex-col border-r border-[var(--border)] bg-[var(--surface)] px-4 pt-[29px] pb-6 max-[900px]:w-[192px] max-[900px]:px-3 max-[700px]:w-[250px] max-[700px]:transition-transform max-[700px]:duration-[220ms] ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[216px] flex-col border-r border-[var(--hairline)] bg-[var(--glass)] px-4 pt-[29px] pb-6 max-[900px]:w-[192px] max-[900px]:px-3 max-[700px]:w-[250px] max-[700px]:bg-[var(--surface)] max-[700px]:transition-transform max-[700px]:duration-[220ms] ${
           mobile ? "max-[700px]:translate-x-0" : "max-[700px]:-translate-x-full"
         }`}
       >
@@ -329,9 +331,9 @@ export function AppShell({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 onClick={() => setMobile(false)}
-                className={`flex items-center gap-3 rounded px-3 py-[13px] text-[15px] font-medium max-[900px]:gap-[9px] max-[900px]:px-[9px] max-[900px]:py-3 max-[900px]:text-sm max-[700px]:px-3 max-[700px]:py-3.5 max-[700px]:text-base ${
+                className={`flex items-center gap-3 rounded-md px-3 py-[13px] text-[15px] font-medium max-[900px]:gap-[9px] max-[900px]:px-[9px] max-[900px]:py-3 max-[900px]:text-sm max-[700px]:px-3 max-[700px]:py-3.5 max-[700px]:text-base ${
                   active
-                    ? "border border-[color-mix(in_srgb,var(--accent)_18%,transparent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    ? "aurora-card aurora-card-warm border border-[var(--accent)] text-[var(--accent)]"
                     : "border border-transparent text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
                 }`}
               >
@@ -350,7 +352,7 @@ export function AppShell({
         </div>
       </aside>
       <div className="ml-[216px] min-w-0 max-[900px]:ml-[192px] max-[700px]:ml-0">
-        <header className="flex h-20 items-center justify-between gap-6 border-b border-[var(--border)] bg-[var(--surface)] px-8 max-[1250px]:gap-4 max-[1250px]:px-6 max-[900px]:px-5 max-[700px]:h-auto max-[700px]:min-h-[74px] max-[700px]:flex-wrap max-[700px]:gap-3 max-[700px]:px-[18px] max-[700px]:py-[15px]">
+        <header className="flex h-20 items-center justify-between gap-6 border-b border-[var(--hairline)] bg-[var(--glass)] px-8 max-[1250px]:gap-4 max-[1250px]:px-6 max-[900px]:px-5 max-[700px]:h-auto max-[700px]:min-h-[74px] max-[700px]:flex-wrap max-[700px]:gap-3 max-[700px]:px-[18px] max-[700px]:py-[15px]">
           <div className="flex items-center gap-3 max-[900px]:hidden max-[700px]:flex">
             <button
               type="button"
@@ -358,7 +360,7 @@ export function AppShell({
               aria-expanded={mobile}
               aria-controls="terminal-navigation"
               onClick={() => setMobile((value) => !value)}
-              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)] max-[700px]:flex"
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)] max-[700px]:flex"
             >
               {mobile ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -370,7 +372,7 @@ export function AppShell({
           <form
             role="search"
             onSubmit={onSearch}
-            className="flex w-[min(320px,30vw)] items-center gap-2.5 rounded border border-[var(--border)] bg-[var(--background)] px-3 py-[9px] text-[var(--muted)] focus-within:border-[var(--accent)] max-[900px]:w-[260px] max-[700px]:order-3 max-[700px]:w-full"
+            className="flex w-[min(320px,30vw)] items-center gap-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-[9px] text-[var(--muted)] focus-within:border-[var(--accent)] max-[900px]:w-[260px] max-[700px]:order-3 max-[700px]:w-full"
           >
             <Search size={18} />
             <label className="sr-only" htmlFor="global-search">
@@ -413,7 +415,7 @@ export function AppShell({
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? t("chuyen_che_do_sang") : t("chuyen_che_do_toi")}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--raised)] hover:text-[var(--text)]"
             >
               {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
             </button>

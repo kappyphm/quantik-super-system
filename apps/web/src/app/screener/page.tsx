@@ -299,7 +299,7 @@ const BAR_COLUMNS = [70, 118, 166, 214, 262, 310, 358, 406];
 
 function ScanActivation({ t, run, onActivate }: { t: Translate; run: ScreeningRunHeader | null; onActivate: () => void }) {
   return (
-    <section className="scr-gate motion-pop" aria-label={t("xem_ket_qua_quet")}>
+    <section className="scr-gate aurora-card aurora-card-warm motion-pop" aria-label={t("xem_ket_qua_quet")}>
       <div className="scr-gate-copy">
         <span className="scr-tag">
           <i /> {t("phan_tich_toan_thi_truong")}
@@ -322,16 +322,16 @@ function ScanActivation({ t, run, onActivate }: { t: Translate; run: ScreeningRu
         <svg className="scr-artwork" viewBox="0 0 540 320" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id="scan-beam" x1="0" y1="320" x2="540" y2="0" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#ff792b" stopOpacity="0" />
-              <stop offset=".5" stopColor="#ff792b" />
-              <stop offset="1" stopColor="#ff792b" stopOpacity="0" />
+              <stop stopColor="var(--accent)" stopOpacity="0" />
+              <stop offset=".5" stopColor="var(--accent)" />
+              <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <path d="M40 230 290 88 500 210 250 352Z" fill="#0f3528" fillOpacity=".42" stroke="#2d7758" />
-          <path d="M40 190 290 48 500 170 250 312Z" stroke="#2d7758" strokeOpacity=".45" />
+          <path d="M40 230 290 88 500 210 250 352Z" fill="var(--cyan)" fillOpacity=".08" stroke="var(--cyan)" strokeOpacity=".4" />
+          <path d="M40 190 290 48 500 170 250 312Z" stroke="var(--cyan)" strokeOpacity=".22" />
           <path d="M10 253 294 87 539 227" stroke="url(#scan-beam)" strokeWidth="3" />
           {BAR_COLUMNS.map((x, i) => {
-            const color = i === 3 || i === 6 ? "#ff792b" : "#55dfaa";
+            const color = i === 3 || i === 6 ? "var(--accent)" : "var(--cyan)";
             return (
               <g key={x} transform={`translate(${x} ${190 - i * 13})`} stroke={color}>
                 <path d="M0-30V38" />
@@ -345,9 +345,9 @@ function ScanActivation({ t, run, onActivate }: { t: Translate; run: ScreeningRu
               </g>
             );
           })}
-          <circle cx="292" cy="122" r="55" stroke="#7be8b7" strokeOpacity=".6" />
-          <path d="m330 163 45 44" stroke="#ff792b" strokeWidth="8" />
-          <path d="M292 43V60M292 184V201M213 122H230M354 122H371" stroke="#7be8b7" />
+          <circle cx="292" cy="122" r="55" stroke="var(--cyan)" strokeOpacity=".6" />
+          <path d="m330 163 45 44" stroke="var(--accent)" strokeWidth="8" />
+          <path d="M292 43V60M292 184V201M213 122H230M354 122H371" stroke="var(--cyan)" />
         </svg>
         <span>
           {t("du_lieu_cong_bo")}

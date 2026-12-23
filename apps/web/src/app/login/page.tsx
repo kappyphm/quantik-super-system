@@ -13,6 +13,7 @@ import {
 import { useLoggedIn } from "@/components/app-shell";
 import { nextOrDefault, rememberNext } from "@/lib/next-path";
 import { LocaleToggle } from "@/components/locale-toggle";
+import { Aurora } from "@/components/aurora";
 import { useDocumentLang, useT, type Translate } from "@/lib/i18n";
 
 function errorText(code: string, t: Translate): string {
@@ -93,7 +94,8 @@ function LoginContent() {
 
   return (
     <div className="terminal flex min-h-screen items-center justify-center p-4" data-theme="dark">
-      <section className="panel w-[min(100%,460px)] p-9 max-[640px]:px-[22px] max-[640px]:py-[26px]">
+      <Aurora />
+      <section className="panel shadow-[0_24px_80px_#0007] w-[min(100%,460px)] p-9 max-[640px]:px-[22px] max-[640px]:py-[26px]">
         <div className="mb-[26px] flex items-center justify-between gap-3 text-2xl font-semibold">
           <span className="flex items-center gap-3">
             <Image
@@ -174,6 +176,7 @@ function LoadingFallback() {
   const t = useT();
   return (
     <div className="terminal flex min-h-screen items-center justify-center" data-theme="dark">
+      <Aurora />
       <p role="status">{t("dang_tai_2")}</p>
     </div>
   );

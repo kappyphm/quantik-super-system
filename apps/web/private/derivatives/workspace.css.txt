@@ -15,10 +15,10 @@
 [hidden] { display:none !important; }
 body {
   color:var(--terminal-text);
-  background:
-    linear-gradient(180deg,transparent 0%,#0a0e0e 92%) top / 100% 780px no-repeat,
-    linear-gradient(109deg,#93411e 0%,#452317 18%,#0c1010 48%,#123435 73%,#075d5d 100%) top / 100% 780px no-repeat,
-    var(--terminal-bg);
+  position:relative;
+  isolation:isolate;
+  min-height:100vh;
+  background:var(--terminal-bg);
   font-family:Inter,"Segoe UI",system-ui,sans-serif;
 }
 button, summary, select, input, textarea, a, [tabindex] { outline-offset:3px; }
@@ -160,6 +160,10 @@ kbd {
   width:37%;
   height:42px;
   pointer-events:none;
+}
+.contract { container-type:inline-size; }
+@container (max-width:220px) {
+  .terminal-spark { position:static; width:100%; height:32px; margin-top:7px; }
 }
 .panel { background:var(--terminal-panel); border:1px solid var(--terminal-edge); border-radius:10px; }
 .panelhead small { color:var(--terminal-amber); }

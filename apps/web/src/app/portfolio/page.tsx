@@ -356,17 +356,17 @@ export default function PortfolioPage() {
 
         {positions !== null && positions.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-3">
-            <section className="panel p-5">
+            <section className="panel aurora-card p-5">
               <p className="text-sm text-[var(--muted)]">{t("tong_von_da_bo")}</p>
               <p className="mt-1 text-2xl font-semibold">{formatVnd(totalCostBasis)}</p>
             </section>
-            <section className="panel p-5">
+            <section className="panel aurora-card p-5">
               <p className="text-sm text-[var(--muted)]">{t("gia_tri_hien_tai")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 {hasQuotes ? formatVnd(Math.round(totalCurrentValue)) : "-"}
               </p>
             </section>
-            <section className="panel p-5">
+            <section className="panel aurora-card p-5">
               <p className="text-sm text-[var(--muted)]">{t("lai_lo_chua_thuc_hien")}</p>
               <p className={`mt-1 text-2xl font-semibold ${pnlClass(hasQuotes ? totalPnl : null)}`}>
                 {hasQuotes

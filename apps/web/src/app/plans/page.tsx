@@ -39,12 +39,12 @@ function PlanCard({
   ];
   return (
     <article
-      className={`panel relative p-6 ${
-        paid ? "border-2 !border-[var(--accent)] shadow-[0_0_60px_color-mix(in_srgb,var(--accent)_10%,transparent)]" : ""
+      className={`panel aurora-card p-6 ${
+        paid ? "aurora-card-warm !border-[var(--accent)]" : ""
       }`}
     >
       {paid ? (
-        <span className="absolute -top-px right-6 rounded-b-md bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[#172016]">
+        <span className="absolute -top-px right-6 rounded-b-md bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[var(--accent-ink)]">
           {t("de_xuat")}
         </span>
       ) : null}
