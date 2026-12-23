@@ -1230,10 +1230,12 @@ def build_deep_report(
     index_bars: list[dict] | None,
     scored: dict[str, Any],
     exchange: str | None = None,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """Build the FR-ANA-06 deep report. Never raises for component failures;
     data-quality FAIL is reported in the payload for the pipeline to gate on.
-    All money values in the report are VND (see _price_scale).
+    All money values in the report are VND (see _price_scale). `as_of` is the
+    day data freshness is judged against, today when omitted.
     """
     exch = _exchange(exchange)
     price_limit = PRICE_LIMITS[exch]
@@ -1251,7 +1253,7 @@ def build_deep_report(
         ]
     closes = [float(b["close"]) for b in bars]
     returns = _returns(closes)
-    dq = data_quality(bars)
+    dq = data_quality(bars, as_of)
     liq = liquidity(bars)
     atr = atr14(bars)
     regime_info = _index_regime(index_bars)

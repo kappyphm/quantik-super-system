@@ -31,6 +31,15 @@ class Settings(BaseSettings):
     market_holidays: str = ""
     futures_cache_ttl_seconds: int = 1200
     futures_intraday_cache_ttl_seconds: int = 60
+    # Exchanges on which the engine has been validated (decision 0028).
+    weekly_exchanges: str = "HOSE,HNX"
+    # Symbols compared with the reported one to find its group; one provider
+    # call each per weekly report. Empty turns the peers block off.
+    weekly_peer_symbols: str = (
+        "ACB,ACV,BCM,BID,CMG,CTG,CTR,DCM,DGC,DIG,DPM,DXG,FPT,FRT,GAS,GMD,GVR,HCM,HDB,HPG,HSG,HVN,KBC,KDH,LPB,"
+        "MBB,MSN,MWG,NKG,NLG,PC1,PHR,PLX,PNJ,POW,PVD,PVS,REE,SAB,SCS,SHB,SHS,SSI,STB,TCB,TPB,VCB,VCI,VGI,VHM,"
+        "VIB,VIC,VJC,VND,VNM,VPB,VRE,VTP"
+    )
 
     class Config:
         env_prefix = "QUANTIK_"
