@@ -72,6 +72,8 @@ body {
   --positive: #81e6b8;
   --negative: #ff9eaa;
   --neutral: #e3c16c;
+  --ceiling: #d48bee;
+  --floor: #6fcae9;
   position: relative;
   isolation: isolate;
   background: var(--background);
@@ -97,6 +99,8 @@ body {
   --positive: #167554;
   --negative: #ba354b;
   --neutral: #896307;
+  --ceiling: #8a3aa8;
+  --floor: #0b6c8f;
 }
 
 .terminal :where(td, th, .number, dd) {

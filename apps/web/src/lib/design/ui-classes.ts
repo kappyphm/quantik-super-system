@@ -5,8 +5,8 @@ export const uiClasses: Record<string, readonly (readonly [
     string,
     string
 ])[]> = {
-    "ceiling": [[10000, "color", "[color:#d48bee]"]],
-    "floor": [[10000, "color", "[color:#6fcae9]"]],
+    "ceiling": [[10000, "color", "[color:var(--ceiling)]"]],
+    "floor": [[10000, "color", "[color:var(--floor)]"]],
     "bear": [[10000, "[.quant-state-fill&]:background", "[.quant-state-fill&]:[background:var(--negative)]"], [10000, "[.quant-plot-legend_i&]:background", "[.quant-plot-legend_i&]:[background:var(--negative)]"]],
     "sideways": [[10000, "[.quant-state-fill&]:background", "[.quant-state-fill&]:[background:var(--neutral)]"], [10000, "[.quant-plot-legend_i&]:background", "[.quant-plot-legend_i&]:[background:var(--neutral)]"]],
     "positive": [

@@ -161,6 +161,10 @@ kbd {
   height:42px;
   pointer-events:none;
 }
+.contract { container-type:inline-size; }
+@container (max-width:220px) {
+  .terminal-spark { position:static; width:100%; height:32px; margin-top:7px; }
+}
 .panel { background:var(--terminal-panel); border:1px solid var(--terminal-edge); border-radius:10px; }
 .panelhead small { color:var(--terminal-amber); }
 h2 { letter-spacing:-.028em; }
