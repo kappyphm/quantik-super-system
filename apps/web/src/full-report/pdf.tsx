@@ -47,7 +47,7 @@ function registerFonts() {
 const st = StyleSheet.create({
   page: { fontFamily: SANS, fontSize: 9, lineHeight: 1.45, color: INK, paddingTop: 50, paddingBottom: 46, paddingHorizontal: PAGE_X },
   running: { position: "absolute", top: 24, left: PAGE_X, right: PAGE_X, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED },
-  footer: { position: "absolute", bottom: 18, left: PAGE_X, right: PAGE_X, borderTopWidth: 0.6, borderTopColor: LINE, paddingTop: 6, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED },
+  footer: { position: "absolute", top: 806, left: PAGE_X, right: PAGE_X, borderTopWidth: 0.6, borderTopColor: LINE, paddingTop: 6, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED },
   masthead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: -22, paddingBottom: 12, borderBottomWidth: 1.6, borderBottomColor: INK },
   symbol: { fontFamily: SERIF, fontWeight: 600, fontSize: 38, lineHeight: 1.1, marginBottom: 6 },
   headline: { fontFamily: SERIF, fontWeight: 600, fontSize: 17, lineHeight: 1.3 },
@@ -98,6 +98,9 @@ function CellText({ cell, align }: { cell: Cell; align?: "left" | "right" }) {
   );
 }
 
+/** Short tables move to the next page whole instead of leaving one row behind. */
+const isShortTable = (block: Block) => block.kind === "table" && block.rows.length <= 9;
+
 function BlockView({ block, width }: { block: Block; width: number }): ReactNode {
   switch (block.kind) {
     case "lead":
@@ -133,7 +136,7 @@ function BlockView({ block, width }: { block: Block; width: number }): ReactNode
     }
     case "table":
       return (
-        <View style={{ marginBottom: 12 }}>
+        <View style={{ marginBottom: 12 }} wrap={!isShortTable(block)}>
           <View style={{ flexDirection: "row", borderBottomWidth: 0.9, borderBottomColor: INK }} wrap={false} minPresenceAhead={40}>
             {block.columns.map((c, i) => (
               <Text key={i} style={[st.th, { width: `${c.width}%`, textAlign: c.align ?? "left", paddingRight: i === block.columns.length - 1 ? 0 : c.align === "right" ? 12 : 6 }]}>{c.label}</Text>
@@ -186,7 +189,7 @@ function BlockView({ block, width }: { block: Block; width: number }): ReactNode
 /** Blocks that open a section: its text and the first figure stay on the page of the title. */
 function openingCount(blocks: Block[]): number {
   const first = blocks.findIndex((b) => b.kind !== "lead" && b.kind !== "text");
-  return first >= 0 && (blocks[first].kind === "chart" || blocks[first].kind === "columns") ? first + 1 : Math.max(first, 0);
+  return first >= 0 && (blocks[first].kind === "chart" || blocks[first].kind === "columns" || isShortTable(blocks[first])) ? first + 1 : Math.max(first, 0);
 }
 
 function SectionView({ section, number }: { section: Section; number: number }) {

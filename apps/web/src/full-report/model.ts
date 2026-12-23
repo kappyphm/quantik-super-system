@@ -1,7 +1,7 @@
 import { CRITERIA } from "@/app/screener/evidence";
 import type { AnalysisReport } from "@/lib/api";
 import { DICTIONARY } from "@/lib/dictionary";
-import { autocorrelation, cone, drawdownArea, factorBars, histogram, pctBars, priceLadder, regimeStrip, type Bin, type ConeRow, type Level } from "./charts";
+import { autocorrelation, cone, drawdownArea, factorBars, histogram, pctBars, priceLadder, regimeStrip, scoreScale, type Bin, type ConeRow, type Level } from "./charts";
 import { DASH, capitalize, dateTime, day, isNum, num, pct, signedPct, vnd, vndShort } from "./format";
 import type { Block, Cell, FullReport, Section, Tone } from "./types";
 
@@ -34,6 +34,14 @@ const RANKS: Record<string, { text: string; tone: Tone }> = {
   "YẾU": { text: "Yếu", tone: "negative" },
   "TRÁNH": { text: "Tiêu cực", tone: "negative" },
 };
+
+const RANK_BANDS = [
+  { from: 0, label: "Tiêu cực" },
+  { from: 35, label: "Yếu" },
+  { from: 50, label: "Trung tính" },
+  { from: 65, label: "Tích cực" },
+  { from: 80, label: "Rất tích cực" },
+];
 
 const REGIMES: Record<string, { text: string; tone: Tone }> = {
   BULL: { text: "Xu hướng tăng", tone: "positive" },
@@ -109,7 +117,7 @@ const COMPONENT_REASONS: Record<string, string> = {
 };
 
 const FACTORS: Record<string, { label: string; measures: string }> = {
-  lock_safety: { label: "Rủi ro giảm giá", measures: "Khả năng lỗ quá 3% sau 10 phiên, càng thấp điểm càng cao" },
+  lock_safety: { label: "Rủi ro giảm giá", measures: "Khả năng lỗ quá 3% sau 10 phiên; thấp thì điểm cao" },
   trend_quality: { label: "Chất lượng xu hướng", measures: "Độ thẳng và độ dốc của giá 20 phiên" },
   liquidity: { label: "Thanh khoản", measures: "Giá trị giao dịch bình quân 20 phiên" },
   forecast_ret: { label: "Dự báo lợi suất", measures: "Dự báo 10 phiên trước phí" },
@@ -223,6 +231,8 @@ function summary(d: Data): Section {
   const cmf = n(flow.cmf_20), er = n(trend.efficiency_ratio_20), sharpe = n(stats.sharpe), dd = n(stats.max_drawdown);
   const volRatio = n(vol.vol_ratio), regime = s(d.index.regime), up = trend.direction === "UP";
 
+  const var95 = n(obj(d.research.risk_metrics).var_95), edge = n(d.plan.expectancy_net_atr), stretch = n(d.mod("mean_reversion").z_vs_ma20_atr);
+
   const good: string[] = [], bad: string[] = [];
   const add = (when: boolean, text: string, side = good) => { if (when) side.push(text); };
 
@@ -247,6 +257,10 @@ function summary(d: Data): Section {
   if (volRatio != null) add(volRatio >= 1.2, `Biến động đang tăng, mức 10 phiên bằng ${num(volRatio)} lần mức 60 phiên.`, bad);
   add(d.liquidity.meets_min_adv20 === false, "Giá trị giao dịch chưa đạt ngưỡng thanh khoản tối thiểu.", bad);
   add(d.plan.valid === false, "Không có kế hoạch giao dịch đạt điều kiện.", bad);
+  if (var95 != null) add(var95 < 0, `5% kịch bản xấu nhất lỗ từ ${pct(Math.abs(var95))} trở lên sau ${d.horizon} phiên.`, bad);
+  if (edge != null) add(d.planValid && edge < 0.1, `Kế hoạch giao dịch chỉ hơn hoà vốn một chút sau phí, kỳ vọng ${num(edge)} ATR.`, bad);
+  if (stretch != null) add(stretch > 1.5, `Giá đã đi xa trung bình 20 phiên, cao hơn ${num(stretch, 1)} lần ATR.`, bad);
+  add(d.agreement.signal_strong === false && (net ?? 0) > 0, "Các mô hình dự báo chưa đồng thuận đủ mạnh ở chiều tăng.", bad);
 
   const watch: string[] = [];
   if (d.score != null && d.score < 80) watch.push(`Điểm cần thêm ${num(80 - d.score, 1)} để chạm mốc 80 của nhóm Rất tích cực.`);
@@ -279,6 +293,7 @@ function summary(d: Data): Section {
           { label: "Biến động năm", value: pct(garch.conditional_vol_annualized ?? stats.annualized_vol, 0), note: isNum(garch.conditional_vol_annualized) ? "Mức hiện tại theo GARCH" : "Tính trên cả cửa sổ" },
         ],
       },
+      ...(d.score == null ? [] : [{ kind: "chart", title: "Vị trí trên thang điểm", chart: scoreScale(d.score, RANK_BANDS) } as Block]),
       {
         kind: "columns",
         columns: [
@@ -301,14 +316,15 @@ function scoring(d: Data): Section | null {
   const multiplier = n(d.final.regime_multiplier) ?? 1;
   const own = parts.filter((p) => p.id !== "data_quality");
   const lost = [...own].sort((a, b) => b.weight * (100 - b.value) - a.weight * (100 - a.value)).slice(0, 2);
-  const best = [...own].sort((a, b) => b.got - a.got)[0];
+  const best = own.filter((p) => p.value >= 70).sort((a, b) => b.got - a.got)[0];
+  const lower = (p: { id: string; label: string }) => (p.id === "sharpe" ? p.label : p.label.charAt(0).toLowerCase() + p.label.slice(1));
   return {
     id: "score",
     title: "Cấu thành điểm số",
     blocks: [
       {
         kind: "text",
-        text: `${parts.length} thành phần cộng lại được ${num(raw, 1)} điểm. Nhân với hệ số thị trường ${num(multiplier)} cho điểm cuối ${num(d.score, 1)}. ${best.label} đóng góp nhiều nhất (${num(best.got, 1)} điểm); mất điểm nhiều nhất ở ${list(lost.map((p) => (p.id === "sharpe" ? p.label : p.label.charAt(0).toLowerCase() + p.label.slice(1))))}.`,
+        text: `${parts.length} thành phần cộng lại được ${num(raw, 1)} điểm. Nhân với hệ số thị trường ${num(multiplier)} cho điểm cuối ${num(d.score, 1)}. ${best ? `Điểm mạnh nhất là ${lower(best)}, đạt ${num(best.got, 1)} trên ${num(best.weight * 100, 0)} điểm. ` : ""}Phần điểm chưa đạt nhiều nhất nằm ở ${list(lost.map(lower))}.`,
       },
       {
         kind: "chart",
@@ -327,7 +343,7 @@ function scoring(d: Data): Section | null {
         ],
         rows: parts.map((p) => [p.label, p.measures, num(p.value, 0), pct(p.weight, 0), cell(num(p.got, 1))]),
       },
-      { kind: "note", text: "Thang xếp hạng: từ 80 Rất tích cực, từ 65 Tích cực, từ 50 Trung tính, từ 35 Yếu, dưới 35 Tiêu cực. Điểm mô tả trạng thái hiện tại theo thang tuyệt đối, không phải xác suất tăng giá." },
+      { kind: "note", text: "Điểm mô tả trạng thái hiện tại theo thang tuyệt đối, không phải xác suất tăng giá." },
     ],
   };
 }
@@ -501,17 +517,17 @@ function forecastSection(d: Data): Section {
 
 function planSection(d: Data): Section {
   const p = d.plan, sr = d.mod("sr"), c = d.cost;
+  const rate = (bps: unknown) => (isNum(bps) ? pct(bps / 10_000, 2) : DASH);
   const costs: Block[] = isNum(c.roundtrip_bps)
     ? [
-        { kind: "heading", text: "Chi phí giao dịch khứ hồi" },
+        { kind: "heading", text: "Chi phí giao dịch" },
         {
-          kind: "table",
-          columns: [{ label: "Khoản", width: 60 }, { label: "Tỷ lệ", align: "right", width: 40 }],
-          rows: [
-            ["Phí môi giới, mỗi chiều", pct(n(c.commission_bps_per_side) == null ? null : (c.commission_bps_per_side as number) / 10_000, 2)],
-            ["Thuế bán", pct(n(c.sell_tax_bps) == null ? null : (c.sell_tax_bps as number) / 10_000, 2)],
-            ["Trượt giá ước tính, mỗi chiều", pct(n(c.slippage_bps_per_side) == null ? null : (c.slippage_bps_per_side as number) / 10_000, 2)],
-            [{ text: "Tổng mua và bán", strong: true }, cell(pct(c.roundtrip_bps / 10_000, 2))],
+          kind: "kpis",
+          items: [
+            { label: "Tổng mua và bán", value: rate(c.roundtrip_bps) },
+            { label: "Phí môi giới, mỗi chiều", value: rate(c.commission_bps_per_side) },
+            { label: "Thuế bán", value: rate(c.sell_tax_bps) },
+            { label: "Trượt giá ước tính, mỗi chiều", value: rate(c.slippage_bps_per_side) },
           ],
         },
       ]
@@ -597,7 +613,7 @@ function statsSection(d: Data, sessions: number | null): Section | null {
               kind: "chart",
               title: "Tự tương quan lợi suất theo độ trễ (phiên)",
               chart: autocorrelation(lags, band),
-              legend: [{ c: "primary", text: "Trong vùng nhiễu" }, { c: "accent", text: "Vượt vùng nhiễu" }, ...(band == null ? [] : [{ c: "muted" as const, text: `Đường đứt: ±${num(band)}` }])],
+              legend: [{ c: "primary", text: "Trong vùng nhiễu" }, ...(beyond.length ? [{ c: "accent" as const, text: "Vượt vùng nhiễu" }] : []), ...(band == null ? [] : [{ c: "muted" as const, text: `Đường đứt: ±${num(band)}` }])],
             } as Block,
           ]
         : []),

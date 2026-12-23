@@ -68,6 +68,37 @@ export function factorBars(rows: FactorBar[]): Chart {
   };
 }
 
+/** The 0–100 scale with its rank bands and the current score. */
+export function scoreScale(score: number, bands: { from: number; label: string }[]): Chart {
+  const asc = [...bands].sort((a, b) => a.from - b.from);
+  return {
+    height: () => 50,
+    label: `Điểm ${num(score, 1)} trên thang 0 đến 100`,
+    draw: (w) => {
+      const x = (v: number) => (v / 100) * w;
+      const roles: Role[] = ["negative", "negative", "neutral", "positive", "positive"];
+      const out: Shape[] = asc.flatMap((b, i): Shape[] => {
+        const end = asc[i + 1]?.from ?? 100, now = score >= b.from && (score < end || end === 100);
+        // Narrow screens have room for the current band's name only.
+        const last = i === asc.length - 1;
+        const name: Shape[] = now || w >= 360 ? [{ t: "text", x: last ? w : x(b.from) + 1, y: 37, s: b.label, c: now ? "ink" : "muted", b: now, a: last ? "end" : "start" }] : [];
+        return [
+          { t: "rect", x: x(b.from), y: 18, w: x(end - b.from) - 1.5, h: 9, c: roles[i], r: 1.5, o: now ? 0.95 : 0.22 },
+          ...name,
+          { t: "text", x: x(b.from) + 1, y: 47, s: String(b.from), c: "muted" },
+        ];
+      });
+      const at = x(Math.min(Math.max(score, 0), 100)), label = num(score, 1), half = textWidth(label) / 2 + 2;
+      out.push(
+        { t: "text", x: Math.min(Math.max(at, half), w - half), y: 9, s: label, a: "middle", b: true },
+        { t: "line", x1: at, y1: 12, x2: at, y2: 28, c: "ink", w: 1.6 },
+        { t: "text", x: w, y: 47, s: "100", c: "muted", a: "end" },
+      );
+      return out;
+    },
+  };
+}
+
 /** Trend state per session as a strip. */
 export function regimeStrip(days: { date: string; state: string }[]): Chart {
   return {
