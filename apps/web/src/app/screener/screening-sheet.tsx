@@ -71,7 +71,7 @@ export function ScreeningSheet({
 
   return (
     <section className={`scr-sheet scr-sheet-${kind}`} aria-label={title}>
-      <div className="scr-sheet-heading">
+      <div className="scr-sheet-heading aurora-card aurora-strip">
         <div>
           <span className="scr-sheet-eyebrow">
             {kind === "opportunity" ? t("sheet_eyebrow_opportunity") : t("sheet_eyebrow_caution")}
