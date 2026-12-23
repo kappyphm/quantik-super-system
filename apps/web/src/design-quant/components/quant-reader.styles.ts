@@ -9,6 +9,7 @@ const styles: Record<string, string> = {
   moduleLabel: "qr-moduleLabel",
   moduleNumber: "qr-moduleNumber",
   moduleStatus: "qr-moduleStatus",
+  popover: "qr-popover",
   report: "qr-report",
 };
 
