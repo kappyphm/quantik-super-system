@@ -1,0 +1,174 @@
+/* Moving colour field behind every workspace screen and the derivatives desk.
+   Imported by globals.css and linked directly by the desk pages. */
+.aurora {
+  --aurora-base: #0a0e0e;
+  --aurora-wash: linear-gradient(109deg, #5e2c17 0%, #35190f 20%, #0c1010 48%, #0f2a2b 74%, #064644 100%);
+  --aurora-rust: #a34a22;
+  --aurora-ember: #7a3a1c;
+  --aurora-teal: #077270;
+  --aurora-lagoon: #14595c;
+  --aurora-ink: #0a0e0e;
+  --aurora-strength: 0.72;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--aurora-wash), var(--aurora-base);
+}
+
+.aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--aurora-base) 40%, transparent) 45%, color-mix(in srgb, var(--aurora-base) 90%, transparent) 100%);
+}
+
+.aurora > i {
+  --size: clamp(560px, 78vw, 1700px);
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  opacity: var(--aurora-strength);
+  will-change: transform;
+}
+
+.aurora > i:nth-child(1) {
+  top: -42%;
+  left: -24%;
+  background: radial-gradient(closest-side, var(--aurora-rust), transparent);
+  animation: aurora-rust 22s ease-in-out infinite;
+}
+
+.aurora > i:nth-child(2) {
+  top: -38%;
+  right: -26%;
+  background: radial-gradient(closest-side, var(--aurora-teal), transparent);
+  animation: aurora-teal 26s ease-in-out infinite;
+}
+
+.aurora > i:nth-child(3) {
+  --size: clamp(320px, 42vw, 960px);
+  top: 18%;
+  left: 24%;
+  background: radial-gradient(closest-side, var(--aurora-lagoon), transparent);
+  animation: aurora-lagoon 19s ease-in-out infinite;
+}
+
+.aurora > i:nth-child(4) {
+  --size: clamp(300px, 38vw, 880px);
+  top: 22%;
+  right: 6%;
+  background: radial-gradient(closest-side, var(--aurora-ember), transparent);
+  animation: aurora-ember 24s ease-in-out infinite;
+}
+
+/* A dark pool drifting across the colours keeps the field patchy instead of an even blend. */
+.aurora > i:nth-child(5) {
+  --size: clamp(360px, 46vw, 1050px);
+  top: -14%;
+  left: 30%;
+  opacity: 0.9;
+  background: radial-gradient(closest-side, var(--aurora-ink), transparent);
+  animation: aurora-ink 17s ease-in-out infinite;
+}
+
+@keyframes aurora-rust {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(26%, 12%, 0) scale(1.16); }
+  66% { transform: translate3d(8%, 34%, 0) scale(0.88); }
+}
+
+@keyframes aurora-teal {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  38% { transform: translate3d(-30%, 18%, 0) scale(1.12); }
+  70% { transform: translate3d(-8%, 38%, 0) scale(0.9); }
+}
+
+@keyframes aurora-lagoon {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(70%, -48%, 0) scale(1.3); }
+}
+
+@keyframes aurora-ember {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-92%, -36%, 0) scale(1.25); }
+}
+
+@keyframes aurora-ink {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  30% { transform: translate3d(38%, 26%, 0) scale(1.15); }
+  65% { transform: translate3d(-34%, 14%, 0) scale(0.86); }
+}
+
+[data-theme="light"] > .aurora {
+  --aurora-base: #f4f5f3;
+  --aurora-wash: linear-gradient(109deg, #ffe3d0 0%, #fbeee4 22%, #f4f5f3 48%, #e2f1ef 74%, #c9ebe7 100%);
+  --aurora-rust: #ffcfae;
+  --aurora-ember: #ffdcc4;
+  --aurora-teal: #9fe0d8;
+  --aurora-lagoon: #c4ebe6;
+  --aurora-ink: #f8f8f6;
+}
+
+/* Tinted cards: the desk's contract-card gradient with a slow highlight crossing it. */
+.aurora-card.aurora-card {
+  --card-from: #203331;
+  --card-to: #141c1b;
+  --card-glow: #2f6c66;
+  --card-edge: #ffad75;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--card-from), var(--card-to) 75%);
+}
+
+.aurora-card.aurora-card-warm {
+  --card-from: #392820;
+  --card-to: #182321;
+  --card-glow: #8a4524;
+  box-shadow: inset 0 2px var(--card-edge);
+}
+
+.aurora-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -70%;
+  left: -30%;
+  width: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0.55;
+  background: radial-gradient(closest-side, var(--card-glow), transparent);
+  animation: aurora-card 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aurora-card:nth-child(2)::before { animation-duration: 17s; }
+.aurora-card:nth-child(3)::before { animation-duration: 12s; }
+.aurora-card:nth-child(4)::before { animation-duration: 19s; }
+
+@keyframes aurora-card {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(95%, 34%, 0); }
+}
+
+[data-theme="light"] .aurora-card.aurora-card {
+  --card-from: #e3f3f0;
+  --card-to: #ffffff;
+  --card-glow: #bfe8e2;
+  --card-edge: #a3400a;
+}
+
+[data-theme="light"] .aurora-card.aurora-card-warm {
+  --card-from: #ffeadb;
+  --card-to: #ffffff;
+  --card-glow: #ffd3b5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora > i,
+  .aurora-card::before { animation: none; }
+}
