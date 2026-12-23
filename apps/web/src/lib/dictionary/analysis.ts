@@ -34,4 +34,12 @@ export const ANALYSIS = {
   xac_nhan_gui_yeu_cau: { vi: "Xác nhận gửi yêu cầu", en: "Confirm request" },
   xem_yeu_cau: { vi: "Xem yêu cầu", en: "View request" },
   cot_phien: { vi: "Phiên", en: "Session" },
+  bao_cao_tong_quat: { vi: "Báo cáo tổng quát", en: "Full report" },
+  bao_cao_tong_quat_phien: { vi: "Phiên {session}, lập lúc {time}", en: "Session {session}, generated {time}" },
+  dang_tao_pdf: { vi: "Đang tạo PDF", en: "Creating PDF" },
+  den_bao_cao_tong_quat: { vi: "Báo cáo tổng quát và PDF", en: "Full report and PDF" },
+  khong_tao_duoc_pdf: { vi: "Không tạo được PDF. Kiểm tra kết nối mạng rồi bấm tải lại.", en: "Could not create the PDF. Check your connection and try again." },
+  tai_pdf: { vi: "Tải PDF", en: "Download PDF" },
+  thu_gon_bao_cao: { vi: "Thu gọn báo cáo", en: "Collapse report" },
+  xem_toan_bo_bao_cao: { vi: "Xem toàn bộ {count} phần", en: "Show all {count} sections" },
 } as const;

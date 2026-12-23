@@ -10,6 +10,9 @@
     "check:i18n": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
+    "@expo-google-fonts/source-serif-4": "^0.4.2",
+    "@react-pdf/renderer": "^4.9.2",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
     "react": "19.3.0",

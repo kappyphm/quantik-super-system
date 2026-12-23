@@ -36,6 +36,7 @@ import {
   isTerminalAnalysisStatus,
 } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { FULL_REPORT_ID, FullReportPanel } from "@/full-report/full-report-panel";
 import { QuantReport } from "./report-view";
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,16}$/;
@@ -355,6 +356,11 @@ function AnalysisContent() {
             <p className="mt-1 text-sm text-[var(--muted)]">
               {t("gui_luc", { time: viewCreated ? formatDateTime(viewCreated) : "-" })}
             </p>
+            {viewReport?.deep ? (
+              <a href={`#${FULL_REPORT_ID}`} className="btn-secondary mt-3">
+                {t("den_bao_cao_tong_quat")}
+              </a>
+            ) : null}
             {jobActive ? (
               <div className="mt-4">
                 <div className="progress-track" aria-hidden="true">
@@ -378,6 +384,8 @@ function AnalysisContent() {
             ) : null}
           </section>
         ) : null}
+
+        {viewReport ? <FullReportPanel key={`${viewReport.symbol}-${viewReport.generated_at}`} report={viewReport} createdAt={viewCreated} /> : null}
 
         <Panel title={t("lich_su_yeu_cau")}>
           {historyLoading ? (
