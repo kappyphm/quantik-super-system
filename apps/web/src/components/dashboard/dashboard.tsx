@@ -39,7 +39,7 @@ export function Dashboard() {
         ))}
       </div>
       <div className="dashboard-stack grid [gap:24px] min-w-0">
-        <Panel title={t("bang_dien")} action={<span role="status" className="count-label [font-size:14px] [color:var(--muted)] text-right">{t("bd_trang_thai_so_ma", { status: t(status), n: items.length })}</span>}>
+        <Panel title={t("bang_dien")} action={<span role="status" className="count-label [font-size:14px] [color:var(--muted)] text-right">{status === "agr_da_ket_noi" ? null : t(status)}</span>}>
           <div className="table-toolbar flex justify-between items-center [gap:14px] [padding:16px_20px] flex-wrap max-[1250px]:[flex-wrap:nowrap] max-[900px]:flex-wrap max-[700px]:[padding:14px]">
             <div className="segmented inline-flex items-center [gap:4px] [flex-shrink:0] [&_button]:inline-flex [&_button]:items-center [&_button]:justify-center [&_button]:[gap:8px] [&_button]:[border-width:0] [&_button]:[border-radius:4px] [&_button]:[padding:8px_12px] [&_button]:[background:none] [&_button]:[color:var(--muted)] [&_button]:[font-size:14px] [&_button]:[font-weight:500] [&_button]:[min-height:38px] [&_button]:whitespace-nowrap [&_button:hover]:[background:var(--raised)] [&_span]:[font-size:13px] [&_span]:[opacity:0.9]" role="group" aria-label={t("danh_sach_co_phieu")}>
               <button className={tw(tab === "all" ? "active" : "")} aria-pressed={tab === "all"} onClick={() => setTab("all")}>{t("tat_ca")}</button>

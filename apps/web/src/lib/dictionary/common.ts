@@ -58,6 +58,5 @@ export const COMMON = {
   phan_tich_ma_title: { vi: "Phân tích {symbol}", en: "Analyse {symbol}" },
   trang_sau: { vi: "Trang sau", en: "Next page" },
   trang_truoc: { vi: "Trang trước", en: "Previous page" },
-  bang_dien_agr: { vi: "Bảng điện AGR", en: "AGR price board" },
   dashboard: { vi: "Dashboard", en: "Dashboard" },
 } as const;
