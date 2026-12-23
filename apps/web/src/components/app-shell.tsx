@@ -177,7 +177,7 @@ export function Panel({
 }) {
   return (
     <section className={`panel ${className}`}>
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-[22px] py-[19px]">
+      <div className="aurora-card aurora-strip flex items-center justify-between gap-3 border-b border-[var(--border)] px-[22px] py-[19px]">
         <h2 className="m-0 text-lg leading-[1.4] font-semibold tracking-[-0.35px]">
           {title}
         </h2>

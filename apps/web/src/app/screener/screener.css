@@ -37,7 +37,7 @@
 /* Activation gate */
 .scr-gate { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: 1.2fr 1fr; min-width: 0; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 80px #0002; }
 .scr-gate.aurora-card::before { left: -10%; width: 70%; }
-.scr-gate.aurora-card::after { content: ""; position: absolute; z-index: -1; right: -12%; bottom: -80%; width: 62%; aspect-ratio: 1; border-radius: 50%; opacity: 0.6; background: radial-gradient(closest-side, var(--gate-glow), transparent); animation: aurora-card 16s ease-in-out infinite reverse; will-change: transform; }
+.scr-gate.aurora-card::after { content: ""; position: absolute; z-index: -1; right: -12%; bottom: -80%; width: 62%; aspect-ratio: 1; border-radius: 50%; opacity: 0.6; background: radial-gradient(closest-side, var(--gate-glow), transparent); animation: aurora-card 8s ease-in-out infinite reverse; will-change: transform; }
 .scr-gate { --gate-glow: #17625f; }
 [data-theme="light"] .scr-gate { --gate-glow: #b5e6df; }
 @media (prefers-reduced-motion: reduce) { .scr-gate.aurora-card::after { animation: none; } }
@@ -110,7 +110,7 @@
 /* Two five-stock sheets */
 .scr-sheet { display: grid; gap: 12px; min-width: 0; padding: 20px; border: 1px solid var(--border); border-top: 2px solid var(--positive); border-radius: 9px; background: var(--surface); }
 .scr-sheet-caution { border-top-color: var(--negative); }
-.scr-sheet-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.scr-sheet-heading { margin: -20px -20px 4px; padding: 18px 20px 16px; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .scr-sheet-heading h3 { margin: 2px 0 4px; font-size: 18px; font-weight: 600; }
 .scr-sheet-opportunity .scr-sheet-heading h3 { color: var(--positive); }
 .scr-sheet-caution .scr-sheet-heading h3 { color: var(--negative); }
@@ -134,7 +134,7 @@
 .scr-tone-neutral { color: var(--neutral); }
 .scr-tone-muted { color: var(--muted); }
 .scr-sheet-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--muted); font: 11px/1.6 var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace; }
-@media (max-width: 700px) { .scr-sheet { padding: 14px; } .scr-sheet-footer { display: none; } }
+@media (max-width: 700px) { .scr-sheet { padding: 14px; } .scr-sheet-heading { margin: -14px -14px 2px; padding: 14px; } .scr-sheet-footer { display: none; } }
 
 /* Quant columns */
 .scr-missing { color: var(--muted); opacity: 0.6; }

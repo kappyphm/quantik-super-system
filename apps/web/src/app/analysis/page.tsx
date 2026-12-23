@@ -349,6 +349,7 @@ function AnalysisContent() {
 
         {viewReport || shownJob ? (
           <section className="panel p-5 max-[640px]:p-3" aria-live="polite">
+            <div className="aurora-card aurora-strip -mx-5 -mt-5 mb-4 border-b border-[var(--border)] px-5 py-4 max-[640px]:-mx-3 max-[640px]:-mt-3 max-[640px]:px-3">
             <h2 className="text-lg font-semibold">
               {urlSymbol} · {viewReport?.last_session ? `${viewReport.last_session} · ` : ""}
               {shownJob ? analysisStatusLabel(shownJob.status) : t("da_hoan_tat")}
@@ -361,6 +362,7 @@ function AnalysisContent() {
                 {t("den_bao_cao_tong_quat")}
               </a>
             ) : null}
+            </div>
             {jobActive ? (
               <div className="mt-4">
                 <div className="progress-track" aria-hidden="true">
