@@ -243,6 +243,21 @@
             }
           },
           {
+            "name": "report_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "weekly"
+              ],
+              "default": "standard",
+              "title": "Report Type"
+            },
+            "description": "Loại báo cáo cần liệt kê."
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -389,6 +404,21 @@
               "type": "string",
               "title": "Symbol"
             }
+          },
+          {
+            "name": "report_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "weekly"
+              ],
+              "default": "standard",
+              "title": "Report Type"
+            },
+            "description": "Loại báo cáo cần lấy bản mới nhất."
           },
           {
             "name": "authorization",
@@ -2818,6 +2848,19 @@
           "radar": {
             "type": "object",
             "additionalProperties": true
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "weekly"
+            ],
+            "default": "standard",
+            "description": "Thiếu trường này nghĩa là standard."
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/WeeklyReport",
+            "description": "Chỉ có khi report_type = weekly. Khi đó last_session là phiên chốt tuần và deep là kết quả engine tại phiên đó."
           }
         },
         "additionalProperties": true
@@ -2851,7 +2894,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Riêng weekly có thêm INSUFFICIENT_HISTORY: mã không đủ 252 phiên cho hai tuần liền nhau. Job lỗi được hoàn quota."
           },
           "error_detail": {
             "type": [
@@ -2875,6 +2919,15 @@
           },
           "report": {
             "$ref": "#/components/schemas/AnalysisReport"
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "weekly"
+            ],
+            "default": "standard",
+            "description": "Loại báo cáo của job. Thiếu trường này nghĩa là standard."
           }
         },
         "additionalProperties": true,
@@ -2941,6 +2994,16 @@
               }
             ],
             "title": "Sizing"
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "weekly"
+            ],
+            "default": "standard",
+            "title": "Report Type",
+            "description": "weekly: báo cáo định lượng tuần, chốt ở phiên cuối của tuần gần nhất đã kết thúc; target_session và sizing không áp dụng. Trừ quota analysis và tính giới hạn đồng thời như standard."
           }
         },
         "type": "object",
@@ -2948,6 +3011,908 @@
           "symbol"
         ],
         "title": "AnalysisRequest"
+      },
+      "WeeklyPrevious": {
+        "type": "object",
+        "description": "Kết quả chấm tại phiên cuối tuần trước, cùng engine và cùng policy.",
+        "properties": {
+          "last_session": {
+            "type": "string",
+            "format": "date",
+            "description": "Phiên cuối của tuần trước."
+          },
+          "score": {
+            "type": "number",
+            "description": "0..100"
+          },
+          "rank": {
+            "type": "string",
+            "description": "Mã xếp hạng như `final_score.rank` của DeepReport.",
+            "enum": [
+              "SWING BUY",
+              "BUY & HOLD",
+              "THEO DÕI",
+              "YẾU",
+              "TRÁNH"
+            ]
+          },
+          "regime_multiplier": {
+            "type": "number",
+            "description": "Hệ số trạng thái VN-Index."
+          },
+          "factors": {
+            "type": "object",
+            "description": "Điểm từng thành phần, 0..100. Khoá trùng `final_score.factors`.",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "last_session",
+          "score",
+          "rank",
+          "regime_multiplier",
+          "factors"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyChange": {
+        "type": "object",
+        "description": "Phân rã thay đổi điểm trong tuần.",
+        "properties": {
+          "score_delta": {
+            "type": "number",
+            "description": "Điểm tuần này trừ điểm tuần trước."
+          },
+          "typical_abs_delta": {
+            "type": "number",
+            "description": "Trung vị mức đổi tuyệt đối giữa hai tuần liền nhau, đo trên lịch sử nhiều mã."
+          },
+          "notable": {
+            "type": "boolean",
+            "description": "true khi |score_delta| ≥ 5."
+          },
+          "factor_points": {
+            "type": "object",
+            "description": "Đóng góp của từng thành phần vào score_delta, đơn vị điểm.",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "market_points": {
+            "type": "number",
+            "description": "Đóng góp do hệ số VN-Index đổi. Tổng factor_points cộng market_points bằng score_delta, sai số làm tròn 0.05."
+          }
+        },
+        "required": [
+          "score_delta",
+          "typical_abs_delta",
+          "notable",
+          "factor_points",
+          "market_points"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyHistoryPoint": {
+        "type": "object",
+        "description": "Một tuần đã chấm lại bằng dữ liệu đến đúng tuần đó.",
+        "properties": {
+          "last_session": {
+            "type": "string",
+            "format": "date",
+            "description": "Phiên cuối tuần."
+          },
+          "score": {
+            "type": "number",
+            "description": "0..100"
+          },
+          "band_p05": {
+            "type": "number",
+            "description": "Cận dưới dải 90% sau 10 phiên, dự báo tại phiên đó. Tỷ lệ (0.01 = 1%)."
+          },
+          "band_p95": {
+            "type": "number",
+            "description": "Cận trên. Tỷ lệ (0.01 = 1%)."
+          },
+          "realized_return": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Lợi suất thật sau 10 phiên. null khi chưa đủ 10 phiên. Tỷ lệ (0.01 = 1%)."
+          }
+        },
+        "required": [
+          "last_session",
+          "score",
+          "band_p05",
+          "band_p95",
+          "realized_return"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyBandCheck": {
+        "type": "object",
+        "description": "Kết quả kiểm chứng các dải cũ.",
+        "properties": {
+          "graded": {
+            "type": "integer",
+            "description": "Số tuần đã đủ 10 phiên."
+          },
+          "covered": {
+            "type": "integer",
+            "description": "Số tuần có lợi suất thật nằm trong dải."
+          },
+          "score_return_rank_corr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Tương quan hạng giữa điểm và lợi suất 10 phiên sau. null khi có dưới 4 tuần."
+          }
+        },
+        "required": [
+          "graded",
+          "covered",
+          "score_return_rank_corr"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyRelative": {
+        "type": "object",
+        "description": "So với VN-Index.",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "description": "Phiên gốc, lợi suất 0."
+          },
+          "series": {
+            "type": "array",
+            "description": "Tối đa 121 phiên, tăng dần theo ngày. Không có giá.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "description": ""
+                },
+                "own": {
+                  "type": "number",
+                  "description": "Lợi suất tích luỹ của mã. Tỷ lệ (0.01 = 1%)."
+                },
+                "index": {
+                  "type": "number",
+                  "description": "Lợi suất tích luỹ của VN-Index. Tỷ lệ (0.01 = 1%)."
+                }
+              },
+              "required": [
+                "date",
+                "own",
+                "index"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 121
+          },
+          "weeks": {
+            "type": "array",
+            "description": "Tối đa 26 tuần. Không có khối lượng hay giá trị tuyệt đối.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "last_session": {
+                  "type": "string",
+                  "format": "date",
+                  "description": ""
+                },
+                "own": {
+                  "type": "number",
+                  "description": "Lợi suất tuần. Tỷ lệ (0.01 = 1%)."
+                },
+                "index": {
+                  "type": "number",
+                  "description": "Lợi suất tuần của VN-Index. Tỷ lệ (0.01 = 1%)."
+                },
+                "traded_value_ratio": {
+                  "type": "number",
+                  "description": "Giá trị giao dịch bình quân mỗi phiên trong tuần chia cho ADV20 tại phiên chốt. 1 = bằng ADV20."
+                }
+              },
+              "required": [
+                "last_session",
+                "own",
+                "index",
+                "traded_value_ratio"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 26
+          }
+        },
+        "required": [
+          "start",
+          "series",
+          "weeks"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyVolatility": {
+        "type": "object",
+        "description": "Biến động 20 phiên trong 12 tháng.",
+        "properties": {
+          "series": {
+            "type": "array",
+            "description": "Tăng dần theo ngày.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "description": ""
+                },
+                "value": {
+                  "type": "number",
+                  "description": "Biến động 20 phiên, quy năm. Tỷ lệ (0.01 = 1%)."
+                }
+              },
+              "required": [
+                "date",
+                "value"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 252
+          },
+          "median": {
+            "type": "number",
+            "description": "Trung vị của series."
+          },
+          "percentile": {
+            "type": "number",
+            "description": "Tỷ lệ phiên có biến động không cao hơn hiện tại, 0..1."
+          }
+        },
+        "required": [
+          "series",
+          "median",
+          "percentile"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyExit": {
+        "type": "object",
+        "description": "Thời gian thoát vị thế theo quy mô.",
+        "properties": {
+          "participation": {
+            "type": "number",
+            "description": "Tỷ lệ tối đa trên ADV20 được bán mỗi phiên, 0..1."
+          },
+          "positions": {
+            "type": "array",
+            "description": "",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "value_vnd": {
+                  "type": "number",
+                  "description": "Quy mô vị thế, VND."
+                },
+                "sessions": {
+                  "type": "number",
+                  "description": "Số phiên cần để thoát, chưa làm tròn."
+                }
+              },
+              "required": [
+                "value_vnd",
+                "sessions"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "participation",
+          "positions"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyScenarios": {
+        "type": "object",
+        "description": "Độ nhạy của điểm khi lặp lại các tuần đã qua. Không phải xác suất của tuần tới.",
+        "properties": {
+          "method": {
+            "type": "string",
+            "description": "",
+            "const": "replay-5-session-blocks-1"
+          },
+          "points": {
+            "type": "array",
+            "description": "Mỗi phần tử là một khối 5 phiên có thật trong 12 tháng, các khối chồng nhau.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "own": {
+                  "type": "number",
+                  "description": "Lợi suất 5 phiên của mã trong khối. Tỷ lệ (0.01 = 1%)."
+                },
+                "index": {
+                  "type": "number",
+                  "description": "Lợi suất 5 phiên của VN-Index. Tỷ lệ (0.01 = 1%)."
+                },
+                "score": {
+                  "type": "number",
+                  "description": "Điểm chấm lại sau khi nối khối, 0..100."
+                },
+                "regime_multiplier": {
+                  "type": "number",
+                  "description": ""
+                }
+              },
+              "required": [
+                "own",
+                "index",
+                "score",
+                "regime_multiplier"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 252
+          },
+          "median_score": {
+            "type": "number",
+            "description": "0..100"
+          },
+          "rank_shares": {
+            "type": "array",
+            "description": "Đủ năm xếp hạng, từ cao xuống thấp.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "rank": {
+                  "type": "string",
+                  "description": "Mã xếp hạng như `final_score.rank` của DeepReport.",
+                  "enum": [
+                    "SWING BUY",
+                    "BUY & HOLD",
+                    "THEO DÕI",
+                    "YẾU",
+                    "TRÁNH"
+                  ]
+                },
+                "share": {
+                  "type": "number",
+                  "description": "0..1. Tổng bằng 1."
+                }
+              },
+              "required": [
+                "rank",
+                "share"
+              ],
+              "additionalProperties": true
+            },
+            "minItems": 5,
+            "maxItems": 5
+          },
+          "regime_change_share": {
+            "type": "number",
+            "description": "Tỷ lệ khối làm hệ số VN-Index khác hiện tại, 0..1."
+          }
+        },
+        "required": [
+          "method",
+          "points",
+          "median_score",
+          "rank_shares",
+          "regime_change_share"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyPlanGrid": {
+        "type": "object",
+        "description": "Bảng kỳ vọng theo dừng lỗ và mục tiêu, tính trên giá đóng cửa mô phỏng.",
+        "properties": {
+          "stop_atr": {
+            "type": "array",
+            "description": "Các mức dừng lỗ, bội số ATR14.",
+            "items": {
+              "type": "number"
+            }
+          },
+          "target_atr": {
+            "type": "array",
+            "description": "Các mức mục tiêu, bội số ATR14.",
+            "items": {
+              "type": "number"
+            }
+          },
+          "net_expectancy_atr": {
+            "type": "array",
+            "description": "Kỳ vọng sau phí, đơn vị ATR14. Hàng theo stop_atr, cột theo target_atr.",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "best": {
+            "type": "object",
+            "description": "Cặp trùng `trade_plan.stop_atr_multiple` và `trade_plan.target_atr_multiple`.",
+            "properties": {
+              "stop_index": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0
+              },
+              "target_index": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0
+              },
+              "stop_first": {
+                "type": "number",
+                "description": "Tỷ lệ đường mô phỏng chạm dừng lỗ trước, 0..1."
+              },
+              "target_first": {
+                "type": "number",
+                "description": "Tỷ lệ chạm mục tiêu trước, 0..1."
+              },
+              "neither": {
+                "type": "number",
+                "description": "Tỷ lệ không chạm mức nào trong 10 phiên, 0..1."
+              },
+              "standard_error_atr": {
+                "type": "number",
+                "description": "Sai số chuẩn mô phỏng của kỳ vọng, đơn vị ATR14."
+              }
+            },
+            "required": [
+              "stop_index",
+              "target_index",
+              "stop_first",
+              "target_first",
+              "neither",
+              "standard_error_atr"
+            ],
+            "additionalProperties": true
+          },
+          "state": {
+            "type": "string",
+            "description": "NONE: kế hoạch không hợp lệ. FLAT: hợp lệ nhưng kỳ vọng sau phí không vượt hai sai số chuẩn. POSITIVE: vượt hai sai số chuẩn.",
+            "enum": [
+              "NONE",
+              "FLAT",
+              "POSITIVE"
+            ]
+          }
+        },
+        "required": [
+          "stop_atr",
+          "target_atr",
+          "net_expectancy_atr",
+          "best",
+          "state"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyPeers": {
+        "type": "object",
+        "description": "Các mã đi cùng nhịp sau khi trừ ảnh hưởng của VN-Index. Không dùng phân ngành, không tham gia chấm điểm.",
+        "properties": {
+          "window_sessions": {
+            "type": "integer",
+            "description": "Độ dài mỗi cửa sổ đo."
+          },
+          "universe_count": {
+            "type": "integer",
+            "description": "Số mã đem so."
+          },
+          "noise_level": {
+            "type": "number",
+            "description": "Tương quan tuyệt đối dưới mức này có thể do ngẫu nhiên."
+          },
+          "group_link": {
+            "type": "number",
+            "description": "Tương quan phần riêng của mã với bình quân nhóm, trên cửa sổ gần nhất."
+          },
+          "held": {
+            "type": "boolean",
+            "description": "true khi group_link lớn hơn noise_level."
+          },
+          "market_share": {
+            "type": "number",
+            "description": "Phần phương sai do VN-Index, 0..1."
+          },
+          "group_share": {
+            "type": "number",
+            "description": "Phần phương sai thêm do nhóm, 0..1."
+          },
+          "own_share": {
+            "type": "number",
+            "description": "Phần còn lại, 0..1. Ba phần cộng lại bằng 1."
+          },
+          "members": {
+            "type": "array",
+            "description": "Tối đa 10 mã, giảm dần theo corr_previous.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "symbol": {
+                  "type": "string",
+                  "description": ""
+                },
+                "in_group": {
+                  "type": "boolean",
+                  "description": "Thuộc nhóm được chọn bằng cửa sổ trước."
+                },
+                "corr_previous": {
+                  "type": "number",
+                  "description": "Tương quan phần riêng ở cửa sổ trước."
+                },
+                "corr_recent": {
+                  "type": "number",
+                  "description": "Tương quan phần riêng ở cửa sổ gần nhất."
+                }
+              },
+              "required": [
+                "symbol",
+                "in_group",
+                "corr_previous",
+                "corr_recent"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 10
+          },
+          "returns": {
+            "type": "array",
+            "description": "Tối đa 61 phiên.",
+            "items": {
+              "type": "object",
+              "description": "",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "description": ""
+                },
+                "own": {
+                  "type": "number",
+                  "description": "Lợi suất tích luỹ. Tỷ lệ (0.01 = 1%)."
+                },
+                "group": {
+                  "type": "number",
+                  "description": "Bình quân nhóm. Tỷ lệ (0.01 = 1%)."
+                }
+              },
+              "required": [
+                "date",
+                "own",
+                "group"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 61
+          }
+        },
+        "required": [
+          "window_sessions",
+          "universe_count",
+          "noise_level",
+          "group_link",
+          "held",
+          "market_share",
+          "group_share",
+          "own_share",
+          "members",
+          "returns"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyPatterns": {
+        "type": "object",
+        "description": "Phép thử quy luật lặp lại. Không tham gia chấm điểm hay dự báo.",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "description": "Phiên đầu của lịch sử dùng để đo."
+          },
+          "seasonality": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "p_value": {
+                "type": "number",
+                "description": "Xác suất tháng mạnh nhất nổi bật như vậy do ngẫu nhiên, theo hoán vị nhãn tháng."
+              },
+              "months": {
+                "type": "array",
+                "description": "Đủ 12 tháng.",
+                "items": {
+                  "type": "object",
+                  "description": "",
+                  "properties": {
+                    "month": {
+                      "type": "integer",
+                      "description": "",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "mean_excess": {
+                      "type": "number",
+                      "description": "Lợi suất tháng trừ VN-Index, bình quân nhiều năm. Tỷ lệ (0.01 = 1%)."
+                    },
+                    "standard_error": {
+                      "type": "number",
+                      "description": "Tỷ lệ (0.01 = 1%)."
+                    },
+                    "years": {
+                      "type": "integer",
+                      "description": "Số năm có dữ liệu."
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "mean_excess",
+                    "standard_error",
+                    "years"
+                  ],
+                  "additionalProperties": true
+                },
+                "minItems": 12,
+                "maxItems": 12
+              }
+            },
+            "required": [
+              "p_value",
+              "months"
+            ],
+            "additionalProperties": true
+          },
+          "analogs": {
+            "type": "object",
+            "description": "",
+            "properties": {
+              "horizon_sessions": {
+                "type": "integer",
+                "description": "Số phiên dùng để đếm up_count."
+              },
+              "up_count": {
+                "type": "integer",
+                "description": "Số giai đoạn có lợi suất dương sau horizon_sessions."
+              },
+              "base_up_rate": {
+                "type": "number",
+                "description": "Tỷ lệ tăng sau horizon_sessions trên toàn lịch sử của mã, 0..1."
+              },
+              "paths": {
+                "type": "array",
+                "description": "Từ giống nhất đến ít giống hơn.",
+                "items": {
+                  "type": "object",
+                  "description": "",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "Phiên giống hiện tại."
+                    },
+                    "returns": {
+                      "type": "array",
+                      "description": "Lợi suất tích luỹ từ phiên đó, phần tử đầu bằng 0. Tỷ lệ (0.01 = 1%).",
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "returns"
+                  ],
+                  "additionalProperties": true
+                },
+                "maxItems": 12
+              }
+            },
+            "required": [
+              "horizon_sessions",
+              "up_count",
+              "base_up_rate",
+              "paths"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "start",
+          "seasonality",
+          "analogs"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyNarrative": {
+        "type": "object",
+        "description": "Lời của một phần, sinh theo quy tắc từ các số trong báo cáo; không dùng mô hình ngôn ngữ.",
+        "properties": {
+          "section": {
+            "type": "string",
+            "description": "",
+            "enum": [
+              "cover",
+              "summary",
+              "change",
+              "relative",
+              "peers",
+              "volatility",
+              "liquidity",
+              "forecast",
+              "check",
+              "patterns",
+              "scenarios",
+              "levels",
+              "method"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Kết luận của phần."
+          },
+          "lead": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Câu dẫn."
+          },
+          "plain": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nói đơn giản."
+          },
+          "caution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dễ đọc nhầm."
+          }
+        },
+        "required": [
+          "section",
+          "title",
+          "lead",
+          "plain",
+          "caution"
+        ],
+        "additionalProperties": true
+      },
+      "WeeklyReport": {
+        "type": "object",
+        "description": "Khối riêng của báo cáo tuần. Phần lõi tại phiên chốt nằm ở `deep` của cùng báo cáo. Không chứa giá, khối lượng hay OHLC; mảng chuỗi chỉ gồm lợi suất, tỷ lệ, điểm và ngày.",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "week": {
+            "type": "string",
+            "description": "Tuần ISO, ví dụ 2026-W51.",
+            "pattern": "^\\d{4}-W\\d{2}$"
+          },
+          "exchange": {
+            "type": "string",
+            "description": "Sàn của mã, dùng cho biên độ và bước giá.",
+            "enum": [
+              "HOSE",
+              "HNX",
+              "UPCOM"
+            ]
+          },
+          "previous": {
+            "$ref": "#/components/schemas/WeeklyPrevious"
+          },
+          "change": {
+            "$ref": "#/components/schemas/WeeklyChange"
+          },
+          "history": {
+            "type": "array",
+            "description": "Tăng dần theo ngày, phần tử cuối là tuần báo cáo.",
+            "items": {
+              "$ref": "#/components/schemas/WeeklyHistoryPoint"
+            },
+            "minItems": 2,
+            "maxItems": 80
+          },
+          "band_check": {
+            "$ref": "#/components/schemas/WeeklyBandCheck"
+          },
+          "relative": {
+            "$ref": "#/components/schemas/WeeklyRelative"
+          },
+          "volatility": {
+            "$ref": "#/components/schemas/WeeklyVolatility"
+          },
+          "exit": {
+            "$ref": "#/components/schemas/WeeklyExit"
+          },
+          "cone": {
+            "type": "array",
+            "description": "Nón 10 phiên của báo cáo tuần. p05 và p95 đã giãn theo `simulation_risk.band_scale`, nên phiên cuối khớp `simulation_risk.return_p05` và `return_p95`. `research.cone` là phân vị chưa giãn.",
+            "items": {
+              "$ref": "#/components/schemas/ResearchCone"
+            },
+            "minItems": 10,
+            "maxItems": 10
+          },
+          "scenarios": {
+            "$ref": "#/components/schemas/WeeklyScenarios"
+          },
+          "plan_grid": {
+            "$ref": "#/components/schemas/WeeklyPlanGrid"
+          },
+          "peers": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyPeers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null khi không đủ dữ liệu các mã khác."
+          },
+          "patterns": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyPatterns"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null khi lịch sử của mã ngắn hơn khoảng 4 năm."
+          },
+          "narrative": {
+            "type": "array",
+            "description": "Theo thứ tự trình bày. Không có phần peers hoặc patterns khi khối tương ứng là null.",
+            "items": {
+              "$ref": "#/components/schemas/WeeklyNarrative"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "week",
+          "exchange",
+          "previous",
+          "change",
+          "history",
+          "band_check",
+          "relative",
+          "volatility",
+          "exit",
+          "cone",
+          "scenarios",
+          "plan_grid",
+          "peers",
+          "patterns",
+          "narrative"
+        ],
+        "additionalProperties": true
       },
       "HTTPValidationError": {
         "properties": {
