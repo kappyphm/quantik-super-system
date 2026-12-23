@@ -826,7 +826,7 @@
     "/internal/weekly-reports": {
       "post": {
         "summary": "Tạo và phát hành báo cáo tuần của một mã",
-        "description": "Chỉ người vận hành gọi, bằng token nội bộ; đường dẫn /internal không mở ra internet. Không có lịch tự chạy và người dùng cuối không tạo được báo cáo tuần. Báo cáo dựng xong là phát hành ngay cho gói Pro. Gọi lại cho cùng mã và cùng tuần thì bản mới thay bản cũ. Không trừ quota (ADR 0028).",
+        "description": "Chỉ người vận hành gọi, bằng token nội bộ; đường dẫn /internal không mở ra internet. Không có lịch tự chạy và người dùng cuối không tạo được báo cáo tuần. Báo cáo dựng xong là phát hành ngay cho gói Pro. Gọi lại cho cùng mã và cùng tuần thì bản mới thay bản cũ. Lệnh này không gắn với tài khoản người dùng nên không trừ quota của ai (ADR 0028).",
         "parameters": [
           {
             "name": "x-internal-token",
@@ -969,7 +969,7 @@
     "/api/v1/weekly-reports": {
       "get": {
         "summary": "Danh sách báo cáo tuần đã phát hành",
-        "description": "Chỉ gói Pro. Không trừ quota (ADR 0028).",
+        "description": "Chỉ gói Pro. Xem danh sách không trừ quota. Danh sách không có điểm hay kết luận; `unlocked` cho biết mở báo cáo có trừ quota hay không (ADR 0028).",
         "parameters": [
           {
             "name": "symbol",
@@ -1081,7 +1081,7 @@
     "/api/v1/weekly-reports/{report_id}": {
       "get": {
         "summary": "Một báo cáo tuần đã phát hành",
-        "description": "Chỉ gói Pro. Không trừ quota (ADR 0028).",
+        "description": "Chỉ gói Pro. Lần đầu một tài khoản mở báo cáo của một mã trong một tuần thì trừ một quota analysis. Mở lại, kể cả khi báo cáo đã được dựng lại, không trừ thêm. Không trừ khi không trả được báo cáo (ADR 0028).",
         "parameters": [
           {
             "name": "report_id",
@@ -1127,7 +1127,7 @@
             }
           },
           "403": {
-            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan)",
+            "description": "PLAN_REQUIRED (tài khoản không ở gói Pro, kèm required_plan) hoặc QUOTA_EXCEEDED (hết quota analysis)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4333,33 +4333,14 @@
             "format": "date",
             "description": "Phiên chốt."
           },
-          "score": {
-            "type": "number",
-            "description": "0..100"
-          },
-          "rank": {
-            "type": "string",
-            "description": "Mã xếp hạng như `final_score.rank` của DeepReport.",
-            "enum": [
-              "SWING BUY",
-              "BUY & HOLD",
-              "THEO DÕI",
-              "YẾU",
-              "TRÁNH"
-            ]
-          },
-          "score_delta": {
-            "type": "number",
-            "description": "Điểm so với tuần trước."
-          },
-          "title": {
-            "type": "string",
-            "description": "Kết luận trên bìa báo cáo."
-          },
           "published_at": {
             "type": "string",
             "description": "",
             "format": "date-time"
+          },
+          "unlocked": {
+            "type": "boolean",
+            "description": "true khi tài khoản đã trừ quota cho báo cáo của mã và tuần này, mở lại không trừ thêm."
           }
         },
         "required": [
@@ -4368,11 +4349,8 @@
           "exchange",
           "week",
           "last_session",
-          "score",
-          "rank",
-          "score_delta",
-          "title",
-          "published_at"
+          "published_at",
+          "unlocked"
         ],
         "additionalProperties": true
       },

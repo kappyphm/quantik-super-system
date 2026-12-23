@@ -6,7 +6,9 @@ Analysis dựng báo cáo định lượng tuần cho từng cổ phiếu, khổ
 - Chỉ người vận hành tạo báo cáo, qua `POST /internal/weekly-reports` với token nội bộ. Đường dẫn `/internal` không mở ra internet. Không có lịch tự chạy, người dùng cuối không tạo được.
 - Báo cáo dựng xong là phát hành ngay. Tạo lại cho cùng mã và cùng tuần thì bản mới thay bản cũ.
 - Chỉ gói Pro xem được, qua `GET /api/v1/weekly-reports`. Gói đọc từ identity như phòng phái sinh (ADR 0015).
-- Tạo và xem không trừ quota. Đây là ngoại lệ của ADR 0003, chỉ áp dụng cho báo cáo tuần: người xem không yêu cầu phân tích mới, và mọi người đọc cùng một bản đã dựng.
+- Mở báo cáo trừ một quota analysis, một lần cho mỗi tài khoản, mã và tuần. Mở lại không trừ thêm, kể cả khi báo cáo đã được dựng lại. Identity giữ việc trừ một lần này bằng `reference`, như bảng quét.
+- Danh sách không trừ quota và không có điểm hay kết luận, để người xem biết trước báo cáo nào sẽ trừ quota.
+- Lệnh tạo không gắn với tài khoản người dùng nên không trừ quota của ai.
 
 ## Nhịp báo cáo
 - Mỗi kỳ ứng với một tuần giao dịch đã kết thúc. Giữa hai tuần liền nhau, trung vị mức đổi điểm là 4,7 và 41% số lần đổi xếp hạng, nên mỗi kỳ có nội dung mới.

@@ -17,7 +17,7 @@ Phiên: cookie httpOnly, SameSite strict, secure ở production; lỗi xác th�
 Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT_DEPENDENCY_CORRUPTED, SNAPSHOT_ENGINE_UNAVAILABLE, DATA_QUALITY_FAIL, hết quota phân tích.
 
 ## Báo cáo định lượng tuần (ADR 0028)
-- GET /api/v1/weekly-reports?symbol=&limit=&cursor= -> WeeklyReportList; GET /api/v1/weekly-reports/{report_id} -> WeeklyReportView. Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED), không trừ quota.
+- GET /api/v1/weekly-reports?symbol=&limit=&cursor= -> WeeklyReportList; GET /api/v1/weekly-reports/{report_id} -> WeeklyReportView. Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED). Danh sách không trừ quota; mở báo cáo trừ 1 quota analysis một lần cho mỗi tài khoản, mã và tuần (hết quota nhận 403 QUOTA_EXCEEDED).
 - POST /internal/weekly-reports (X-Internal-Token, body symbol) -> 202 WeeklyJob; GET /internal/weekly-reports/{job_id} -> WeeklyJob. Chỉ người vận hành gọi. Job SUCCEEDED là báo cáo đã phát hành.
 - Trong báo cáo, `deep` là DeepReport tại phiên chốt tuần, khối `weekly` là WeeklyReport.
 Mã lỗi của job: EXCHANGE_UNKNOWN, EXCHANGE_NOT_VALIDATED, INSUFFICIENT_HISTORY, NO_SESSION_IN_WEEK, DATA_QUALITY_FAIL, ANALYSIS_ERROR, mã lỗi của nguồn giá.
