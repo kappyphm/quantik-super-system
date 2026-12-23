@@ -8,15 +8,19 @@
 Phiên: cookie httpOnly, SameSite strict, secure ở production; lỗi xác thực trả AuthError có mã.
 
 ## Phân tích
-- POST /api/v1/analyses -> 202, body AnalysisRequest (symbol, target_session tuỳ chọn, sizing tuỳ chọn, report_type tuỳ chọn), trả job. report_type là standard (mặc định) hoặc weekly; cả hai trừ quota analysis như nhau.
+- POST /api/v1/analyses -> 202, body AnalysisRequest (symbol, target_session tuỳ chọn, sizing tuỳ chọn), trả job.
 - GET /api/v1/analyses/options?target_session= -> danh sách mã + phiên.
 - GET /api/v1/analyses/previous-session?before=&symbol= (symbol khớp ^[A-Z0-9]{2,16}$).
-- GET /api/v1/analyses?cursor=&report_type= -> danh sách job của tài khoản, mặc định standard.
-- GET /api/v1/analyses/by-symbol/{symbol}?report_type= -> báo cáo mới nhất của tài khoản cho mã, mặc định standard.
+- GET /api/v1/analyses?cursor= -> danh sách job của tài khoản.
 - GET /api/v1/analyses/{job_id} -> trạng thái job.
 - GET /api/v1/reports/{report_id} -> ReportResult.
-Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT_DEPENDENCY_CORRUPTED, SNAPSHOT_ENGINE_UNAVAILABLE, DATA_QUALITY_FAIL, hết quota phân tích. Riêng weekly có INSUFFICIENT_HISTORY.
-- Báo cáo weekly: `deep` là DeepReport tại phiên chốt tuần, khối `weekly` là WeeklyReport (ADR 0028).
+Mã lỗi tiêu biểu: SYMBOL_SNAPSHOT_INELIGIBLE, SNAPSHOT_NOT_READY, SNAPSHOT_DEPENDENCY_CORRUPTED, SNAPSHOT_ENGINE_UNAVAILABLE, DATA_QUALITY_FAIL, hết quota phân tích.
+
+## Báo cáo định lượng tuần (ADR 0028)
+- GET /api/v1/weekly-reports?symbol=&limit=&cursor= -> WeeklyReportList; GET /api/v1/weekly-reports/{report_id} -> WeeklyReportView. Chỉ gói Pro (gói khác nhận 403 PLAN_REQUIRED). Danh sách không trừ quota; mở báo cáo trừ 1 quota analysis một lần cho mỗi tài khoản, mã và tuần (hết quota nhận 403 QUOTA_EXCEEDED).
+- POST /internal/weekly-reports (X-Internal-Token, body symbol) -> 202 WeeklyJob; GET /internal/weekly-reports/{job_id} -> WeeklyJob. Chỉ người vận hành gọi. Job SUCCEEDED là báo cáo đã phát hành.
+- Trong báo cáo, `deep` là DeepReport tại phiên chốt tuần, khối `weekly` là WeeklyReport.
+Mã lỗi của job: EXCHANGE_UNKNOWN, EXCHANGE_NOT_VALIDATED, INSUFFICIENT_HISTORY, NO_SESSION_IN_WEEK, DATA_QUALITY_FAIL, ANALYSIS_ERROR, mã lỗi của nguồn giá.
 
 ## Quét lọc
 - GET /api/v1/screenings/latest?slot=ALL|AM|PM -> header run đã công bố.

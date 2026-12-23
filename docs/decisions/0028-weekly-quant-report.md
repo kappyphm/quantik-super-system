@@ -1,11 +1,17 @@
 # Báo cáo định lượng tuần cho từng cổ phiếu
 
-Trạng thái: đề xuất, chờ Khánh hoặc Long duyệt.
-
 Analysis dựng báo cáo định lượng tuần cho từng cổ phiếu, khổ 16:9, chốt ở phiên cuối của tuần gần nhất đã kết thúc. Nội dung chỉ gồm kết quả của engine phân tích; không có nhận định vĩ mô, ngành hay định giá cơ bản. Bản mẫu nằm ở `research/2026-12-weekly-quant-report/`.
 
+## Quyền tạo và quyền xem
+- Chỉ người vận hành tạo báo cáo, qua `POST /internal/weekly-reports` với token nội bộ. Đường dẫn `/internal` không mở ra internet. Không có lịch tự chạy, người dùng cuối không tạo được.
+- Báo cáo dựng xong là phát hành ngay. Tạo lại cho cùng mã và cùng tuần thì bản mới thay bản cũ.
+- Chỉ gói Pro xem được, qua `GET /api/v1/weekly-reports`. Gói đọc từ identity như phòng phái sinh (ADR 0015).
+- Mở báo cáo trừ một quota analysis, một lần cho mỗi tài khoản, mã và tuần. Mở lại không trừ thêm, kể cả khi báo cáo đã được dựng lại. Identity giữ việc trừ một lần này bằng `reference`, như bảng quét.
+- Danh sách không trừ quota và không có điểm hay kết luận, để người xem biết trước báo cáo nào sẽ trừ quota.
+- Lệnh tạo không gắn với tài khoản người dùng nên không trừ quota của ai.
+
 ## Nhịp báo cáo
-- Mỗi tuần một kỳ. Giữa hai tuần liền nhau, trung vị mức đổi điểm là 4,7 và 41% số lần đổi xếp hạng, nên mỗi kỳ có nội dung mới.
+- Mỗi kỳ ứng với một tuần giao dịch đã kết thúc. Giữa hai tuần liền nhau, trung vị mức đổi điểm là 4,7 và 41% số lần đổi xếp hạng, nên mỗi kỳ có nội dung mới.
 - Mức đổi dưới 5 điểm được ghi là chưa đáng kể. Khuyến nghị đổi ở 27% số tuần trong khi tầm dự báo là 10 phiên, nên báo cáo trình bày trạng thái và không trình bày việc đổi nhãn như một tín hiệu.
 - Mỗi kỳ công khai kết quả các dải dự báo cũ đã đủ 10 phiên.
 
@@ -18,11 +24,7 @@ Analysis dựng báo cáo định lượng tuần cho từng cổ phiếu, khổ
 
 ## Dùng lại engine và hợp đồng phân tích
 - Engine: gọi `build_deep_report` nguyên bản cho phiên chốt tuần này và tuần trước. Không có công thức chấm điểm thứ hai.
-- Hợp đồng: báo cáo tuần là một loại báo cáo của luồng phân tích hiện có, không phải API mới. `POST /api/v1/analyses` nhận `report_type: weekly`; job, danh sách, quyền xem và `GET /api/v1/reports/{report_id}` dùng chung.
-- `deep` của báo cáo là `DeepReport` tại phiên chốt. Khối `weekly` (`WeeklyReport`) chỉ mang phần `DeepReport` không có.
-- `report_type` mặc định là `standard` ở mọi nơi, nên client hiện có không nhận báo cáo tuần ngoài ý muốn.
-- Quota: mỗi yêu cầu trừ một quota analysis, tính giới hạn đồng thời và hoàn khi lỗi như báo cáo thường (ADR 0003). Mở lại báo cáo đã có không trừ quota. Chính sách gói không đổi.
-- Kết quả dùng chung theo mã, tuần và loại báo cáo. Báo cáo tuần không dùng chung cache hay khoá với báo cáo thường.
+- Hợp đồng: `report` của báo cáo tuần là `AnalysisReport` với `report_type: weekly`. `deep` là `DeepReport` tại phiên chốt. Khối `weekly` (`WeeklyReport`) chỉ mang phần `DeepReport` không có.
 - Lời của báo cáo nằm trong `weekly.narrative`, do service sinh, để web và bản in có cùng nội dung.
 - Hợp đồng không có PDF. Web dựng các trang từ JSON và bản in là bản in của trang đó. Bước soát chữ tự động chạy trong kiểm thử của web.
 
@@ -51,7 +53,7 @@ Analysis dựng báo cáo định lượng tuần cho từng cổ phiếu, khổ
 
 ## Điều kiện trước khi làm trong service
 - Hợp đồng `packages/contracts/analysis.openapi.json` được duyệt qua PR riêng.
-- Pipeline truyền sàn của mã vào engine. Pipeline hiện để trống nên mọi mã được tính theo biên độ và bước giá HOSE.
-- Nguồn giá đáp ứng được khối lượng tải của nhóm cùng nhịp: khoảng 57 mã, 240 phiên mỗi mã, cho mỗi lần dựng. Các mã dựng trong cùng một lượt dùng chung dữ liệu trong bộ nhớ của lượt đó, không lưu lại.
-- Engine được kiểm định trên UPCOM trước khi phát hành cho mã UPCOM.
-- Danh sách mã dùng để tìm nhóm cùng nhịp được chốt.
+- Báo cáo tuần truyền sàn của mã vào engine. Báo cáo phân tích thường tính mọi mã theo biên độ và bước giá HOSE.
+- Nguồn giá đáp ứng được khối lượng tải của nhóm cùng nhịp: khoảng 57 mã, 240 phiên mỗi mã, cho mỗi lần dựng. Dữ liệu chỉ nằm trong bộ nhớ của lượt dựng, không lưu lại.
+- Engine được kiểm định trên UPCOM trước khi phát hành cho mã UPCOM. Trước đó service từ chối mã UPCOM (`QUANTIK_WEEKLY_EXCHANGES`).
+- Danh sách mã dùng để tìm nhóm cùng nhịp được chốt (`QUANTIK_WEEKLY_PEER_SYMBOLS`, để trống là tắt khối này).
