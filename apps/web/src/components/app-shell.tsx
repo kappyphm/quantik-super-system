@@ -195,8 +195,8 @@ function currentLabel(pathname: string, t: Translate): string {
   return navItems(t).find((item) => item.href === pathname)?.label ?? "QuanTik";
 }
 
-function contextLabel(pathname: string, t: Translate): string {
-  if (pathname === "/dashboard") return t("bang_dien_agr");
+function contextLabel(pathname: string, t: Translate): string | null {
+  if (pathname === "/dashboard") return null;
   if (pathname === "/portfolio") return t("danh_muc");
   if (pathname === "/screener") return t("ket_qua_dinh_ky");
   if (pathname === "/analysis") return t("yeu_cau_phan_tich");
@@ -284,6 +284,7 @@ export function AppShell({
   }
 
   const current = currentLabel(pathname, t);
+  const context = contextLabel(pathname, t);
 
   return (
     <div className="terminal min-h-screen" data-theme={theme}>
@@ -392,10 +393,12 @@ export function AppShell({
             </kbd>
           </form>
           <div className="flex shrink-0 items-center gap-3.5 max-[700px]:ml-auto max-[700px]:gap-2.5">
-            <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)] max-[700px]:hidden">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-              {contextLabel(pathname, t)}
-            </span>
+            {context ? (
+              <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)] max-[700px]:hidden">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                {context}
+              </span>
+            ) : null}
             {loggedIn ? (
               <span className="flex items-center gap-3 text-sm">
                 <Link href="/account" className="max-w-40 truncate hover:underline max-[700px]:max-w-24">
