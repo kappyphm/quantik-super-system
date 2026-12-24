@@ -86,9 +86,9 @@ export default function DerivativesPage() {
             <p className="max-w-[70ch] leading-7">
               Phòng phái sinh VN30, VN100 gồm bảng giá và biểu đồ, lịch đáo hạn bốn kỳ hạn, kịch bản vị thế sau chi phí, mô hình và kiểm định, nạp CSV và viết code riêng. Các quy tắc chỉ để tham chiếu, chưa kiểm định.
             </p>
-          <Link href="/plans" className="btn-primary">
-            Xem gói Pro
-          </Link>
+            <Link href="/plans" className="btn-primary">
+              Xem gói Pro
+            </Link>
           </div>
         </Panel>
       ) : null}
