@@ -28,6 +28,8 @@ function comparableQuotes(active) {
 
 function chart() {
   const active = quoteBook.active(current);
+  // Drawn while the desk is hidden, Plotly would keep its default width once real data arrives.
+  if (active.source === 'sample') return;
   const latest = active.rows.at(-1);
   const peers = comparableQuotes(active).filter(item => item.expiry && item.days > 0);
   const availability = active.source === 'sample' && active.days > 0;
@@ -214,6 +216,8 @@ function updateWorkspaceSource(active = quoteBook.active(current)) {
 }
 
 let marketLoading = true;
+/** Why the last load failed when it was not an outage (quota, plan, sign-in); empty otherwise. */
+let marketProblem = '';
 
 /** Without a real session no price, chart or result is shown: the desk says so instead (ADR 0015). */
 function showMarketState(available) {
@@ -221,9 +225,10 @@ function showMarketState(available) {
   el('market-empty').hidden = available;
   if (available) return;
   el('market-empty-title').textContent = marketLoading ? 'Đang tải dữ liệu thị trường' : 'Chưa có dữ liệu thị trường';
-  el('market-empty-text').textContent = marketLoading ? '' :
+  el('market-empty-text').textContent = marketLoading ? '' : marketProblem ||
     'Nguồn dữ liệu đang gián đoạn nên bàn chưa hiển thị giá. Bạn có thể thử lại hoặc nạp tệp CSV của mình.';
   el('market-empty-actions').hidden = marketLoading;
+  el('market-retry').hidden = Boolean(marketProblem);
 }
 
 function selectContract(index) {

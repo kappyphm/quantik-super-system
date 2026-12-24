@@ -7,7 +7,7 @@ const liveFutures = (() => {
   const SESSION_CLOSE = 'T14:45:00+07:00';
   const MESSAGES = {
     PLAN_REQUIRED:'Dữ liệu thị trường dành cho tài khoản QuanTik Pro còn hiệu lực.',
-    QUOTA_EXCEEDED:'Bạn đã dùng hết hạn mức phân tích hôm nay.',
+    QUOTA_EXCEEDED:'Bạn đã dùng hết lượt phân tích hôm nay. Mỗi lần mở bàn dùng 2 lượt; lượt mới có lúc 00:00 (giờ Việt Nam).',
     AUTH_REQUIRED:'Cần đăng nhập lại để tải dữ liệu thị trường.',
     TOKEN_INVALID:'Cần đăng nhập lại để tải dữ liệu thị trường.',
     IDENTITY_UNAVAILABLE:'Tạm thời chưa kiểm tra được gói. Vui lòng thử lại sau.',
@@ -19,6 +19,8 @@ const liveFutures = (() => {
     console.error('futures data',error.message);
     return fallback;
   }
+  // Retrying cannot help with these; the reader has to wait, sign in or change plan.
+  const ACCOUNT_PROBLEMS = new Set(['PLAN_REQUIRED','QUOTA_EXCEEDED','AUTH_REQUIRED','TOKEN_INVALID']);
   const signalText = {1:'Tăng',[-1]:'Giảm',0:'Trung tính'};
   const reasonText = {TREND:'xu hướng đồng thuận',NO_AGREEMENT:'chưa đồng thuận',VOLATILITY_TOO_HIGH:'biến động quá cao'};
 
@@ -150,6 +152,7 @@ const liveFutures = (() => {
     if (busy) return;
     busy = true;
     marketLoading = true;
+    marketProblem = '';
     const status = el('quote-import-status');
     const failures = [];
     let added = false;
@@ -170,6 +173,7 @@ const liveFutures = (() => {
         loaded.add(underlying);
         added = true;
       } catch (error) {
+        if (ACCOUNT_PROBLEMS.has(error.message)) marketProblem = MESSAGES[error.message]+' Bạn vẫn nạp được tệp CSV của mình.';
         failures.push(explain(error,'Chưa tải được '+underlying+'.'));
       }
     }
@@ -177,7 +181,7 @@ const liveFutures = (() => {
     marketLoading = false;
     selectContract(added ? quoteBook.keepLive() : current);
     status.textContent = [...new Set(failures)].join(' ');
-    el('quotes-retry').hidden = !failures.length || quoteBook.firstReal()===-1;
+    el('quotes-retry').hidden = !failures.length || Boolean(marketProblem) || quoteBook.firstReal()===-1;
   }
 
   el('quotes-retry').onclick = start;

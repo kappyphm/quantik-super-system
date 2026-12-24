@@ -132,7 +132,7 @@
   }
 
   function draw() {
-    if (desk.hidden) return;
+    if (desk.hidden || dataset?.source === 'sample') return;
     el('strategy-brief-status').textContent='';
     const values = Object.fromEntries(keys.map(key=>[key,el('strategy-'+key).valueAsNumber]));
     const index = slider.valueAsNumber;
