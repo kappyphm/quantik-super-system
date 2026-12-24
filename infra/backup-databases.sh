@@ -2,7 +2,7 @@
 # Runs on the VPS before every deploy: source archive plus a dump of each database.
 # Any failure stops the deploy, because the new version must never start without a way back.
 # Usage: infra/backup-databases.sh <timestamp>
-# Env: APP_DIR (default /opt/quantik-super), SCAN_WAIT_SECONDS (default 1800), SCAN_POLL_SECONDS (default 30)
+# Env: APP_DIR (default /opt/quantik-super), SCAN_WAIT_SECONDS (default 3600), SCAN_POLL_SECONDS (default 30)
 set -euo pipefail
 TS="${1:?timestamp required}"
 cd "${APP_DIR:-/opt/quantik-super}"
@@ -28,14 +28,27 @@ running() {
   compose exec -T screening-db psql -U postgres -d screening -tAc \
     "select count(*) from screening_runs where status = 'RUNNING' and created_at > now() - interval '2 hours'"
 }
+# Building the new version takes minutes, so a deploy also waits out a session about to start
+# (11:30 and 15:00 on weekdays) and the first minutes after it, when the run is being created.
+near_session() {
+  local now weekday minutes at
+  now="${FAKE_NOW:-$(TZ=Asia/Ho_Chi_Minh date '+%u %H %M')}"
+  read -r weekday hour minute <<< "$now"
+  [ "$weekday" -le 5 ] || return 1
+  minutes=$((10#$hour * 60 + 10#$minute))
+  for at in $((11 * 60 + 30)) $((15 * 60)); do
+    if [ "$minutes" -ge $((at - 15)) ] && [ "$minutes" -lt $((at + 3)) ]; then return 0; fi
+  done
+  return 1
+}
 waited=0
 active="$(running)"
-while [ "$active" != "0" ]; do
-  if [ "$waited" -ge "${SCAN_WAIT_SECONDS:-1800}" ]; then
-    echo "a screening run is still in progress; deploy again when it is done" >&2
+while [ "$active" != "0" ] || near_session; do
+  if [ "$waited" -ge "${SCAN_WAIT_SECONDS:-3600}" ]; then
+    echo "a screening run is in progress or about to start; deploy again when it is done" >&2
     exit 1
   fi
-  echo "waiting for the screening run to finish"
+  echo "waiting for the screening session"
   sleep "${SCAN_POLL_SECONDS:-30}"
   waited=$((waited + ${SCAN_POLL_SECONDS:-30}))
   active="$(running)"

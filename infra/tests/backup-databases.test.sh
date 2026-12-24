@@ -31,15 +31,21 @@ esac
 FAKE
 chmod +x "$WORK/bin/docker"
 failed=0
-check() { # case expected-exit
+check() { # case expected-exit [weekday hour minute]
   rm -f "$WORK/polls"
-  CASE="$1" WORK="$WORK" PATH="$WORK/bin:$PATH" APP_DIR="$WORK/app" SCAN_WAIT_SECONDS=3 SCAN_POLL_SECONDS=1 \
+  FAKE_NOW="${3:-3 20 00}" CASE="$1" WORK="$WORK" PATH="$WORK/bin:$PATH" APP_DIR="$WORK/app" SCAN_WAIT_SECONDS=3 SCAN_POLL_SECONDS=1 \
     bash -s -- "$1" < "$ROOT/infra/backup-databases.sh" > "$WORK/log" 2>&1
   code=$?
   if { [ "$2" = 0 ] && [ "$code" = 0 ]; } || { [ "$2" != 0 ] && [ "$code" != 0 ]; }; then echo "ok   $1"; else echo "FAIL $1 (exit $code)"; cat "$WORK/log"; failed=1; fi
 }
 check normal 0
 check first-install 0
+check before-am 1 "3 11 20"
+check just-after-pm 1 "5 15 02"
+check well-before-am 0 "3 11 14"
+check after-am 0 "3 11 33"
+check saturday 0 "6 11 20"
+check eight-oclock 0 "1 08 09"
 check scan-ends 0
 check scan-stuck 1
 check psql-down 1

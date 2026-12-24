@@ -10,7 +10,7 @@
 
 Push vào `develop` chạy `.github/workflows/deploy.yml`:
 1. Chạy toàn bộ CI. CI đỏ thì không deploy.
-2. `infra/backup-databases.sh` chạy trên VPS: nén mã nguồn, chờ phiên quét đang chạy kết thúc (tối đa 30 phút), dump 3 database và kiểm tra bản dump đầy đủ. Lỗi ở bất kỳ bước nào thì dừng, VPS giữ nguyên bản đang chạy.
+2. `infra/backup-databases.sh` chạy trên VPS: nén mã nguồn, chờ phiên quét đang chạy hoặc sắp chạy (11:30, 15:00 ngày làm việc) kết thúc, tối đa 60 phút, dump 3 database và kiểm tra bản dump đầy đủ. Lỗi ở bất kỳ bước nào thì dừng, VPS giữ nguyên bản đang chạy.
 3. Đồng bộ mã, build, chờ `/health/ready`, kiểm tra trang công khai. Lỗi sau khi đã đồng bộ thì khôi phục mã nguồn trước đó.
 
 Bản sao lưu nằm trên cùng VPS nên không bảo vệ được khi mất máy.
