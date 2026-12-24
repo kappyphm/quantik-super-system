@@ -81,6 +81,14 @@ test("a factor without data is left open on the radar, not drawn at 50", () => {
   assert.match(words(r), /mô hình tạm tính 50/);
 });
 
+test("a failed ARIMA or GARCH fit is stated even when its history chart remains", () => {
+  const base = report();
+  const r = modules(buildFullReport(report({ modules: { ...base.deep.modules, arima: { available: false }, garch: { available: false } }, component_errors: { arima: "INSUFFICIENT_HISTORY" } })));
+  assert.match(words(r[2]), /Mô hình ARIMA không có kết quả trong lần phân tích này: lịch sử giá chưa đủ dài/);
+  assert.match(words(r[3]), /Mô hình GARCH không có kết quả trong lần phân tích này\./);
+  assert.doesNotMatch(words(modules(buildFullReport(base))), /không có kết quả trong lần phân tích này/);
+});
+
 test("an empty payload keeps sixteen modules and invents nothing", () => {
   const r = buildFullReport({ symbol: "XYZ", last_session: "2026-12-23", deep: { component_errors: { stats: "INSUFFICIENT_HISTORY" } } });
   assert.equal(modules(r).length, 16);

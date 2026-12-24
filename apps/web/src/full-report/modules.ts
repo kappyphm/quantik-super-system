@@ -18,10 +18,15 @@ const p3 = (v: number | null) => (v == null ? DASH : v < 0.001 ? "p < 0,001" : `
 const what = (text: string): Block => ({ kind: "note", text });
 const text = (value: string): Block[] => (value ? [{ kind: "text", text: value }] : []);
 
+/** Why a component gave no result, in the reader's words; empty when the engine did not say. */
+function whyMissing(d: Data, ...components: string[]): string {
+  const errors = obj(d.deep.component_errors);
+  return components.map((c) => COMPONENT_REASONS[s(errors[c])]).find(Boolean) ?? "";
+}
+
 /** The model gave no result: the section keeps its place, says why and shows no figure. */
 function absent(d: Data, id: string, title: string, about: string, ...components: string[]): Draft {
-  const errors = obj(d.deep.component_errors);
-  const why = components.map((c) => COMPONENT_REASONS[s(errors[c])]).find(Boolean);
+  const why = whyMissing(d, ...components);
   return {
     id,
     title,
@@ -101,14 +106,16 @@ function arima(d: Data, sessions: number | null): Draft {
   const beyond = band == null ? [] : lags.filter((l) => Math.abs(l.value) > band);
   const path = Array.isArray(m.forecast_path) ? m.forecast_path.filter(isNum) : [];
   const coefficients = Array.isArray(m.coefficients) ? m.coefficients.filter(isNum) : [];
+  const failed = whyMissing(d, "arima");
   const memory = band == null || !lags.length ? "" : beyond.length ? `Có ${beyond.length} trên ${lags.length} độ trễ vượt vùng nhiễu 95% (trễ ${list(beyond.map((l) => String(l.lag)))}). Với ${lags.length} phép thử, một độ trễ vượt ngưỡng vẫn có thể do ngẫu nhiên.` : "Không độ trễ nào vượt vùng nhiễu 95%, nên chuỗi giá đã qua gần như không giúp đoán phiên kế tiếp.";
   return {
     id,
     title,
     result: order == null ? `${beyond.length}/${lags.length} độ trễ` : `(${order})`,
-    reading: next == null ? "Quan hệ giữa các phiên liên tiếp" : `Dự báo phiên kế tiếp ${signedPct(next, 2)}, không tham gia điểm số`,
+    reading: order == null ? "Mô hình ARIMA không có kết quả; chỉ có tự tương quan" : next == null ? "Quan hệ giữa các phiên liên tiếp" : `Dự báo phiên kế tiếp ${signedPct(next, 2)}, không tham gia điểm số`,
     blocks: [
       what(about),
+      ...text(order == null ? `Mô hình ARIMA không có kết quả trong lần phân tích này${failed ? `: ${failed}` : ""}. Phần dưới chỉ có tự tương quan của lợi suất.` : ""),
       ...text(memory),
       ...columns(
         lags.length
@@ -145,15 +152,17 @@ function garch(d: Data): Draft {
   ].filter((x): x is { label: string; value: number; strong?: boolean } => x.value != null);
   if (now == null && !vols.length) return absent(d, id, title, about, "garch", "vol");
   const path = Array.isArray(m.vol_forecast_path) ? m.vol_forecast_path.filter(isNum) : [];
+  const failed = whyMissing(d, "garch");
   const trend = ratio == null ? "" : ratio >= 1.2 ? "đang tăng" : ratio <= 0.8 ? "đang lắng xuống" : "gần mức thường gặp";
   return {
     id,
     title,
     result: now == null ? pct(vols[vols.length - 1].value) : pct(now),
-    reading: trend ? `Biến động quy năm, ${trend}` : "Biến động quy năm hiện tại",
+    reading: now == null ? "Mô hình GARCH không có kết quả; đây là biến động lịch sử" : trend ? `Biến động quy năm, ${trend}` : "Biến động quy năm hiện tại",
     tone: ratio != null && ratio >= 1.2 ? "negative" : undefined,
     blocks: [
       what(about),
+      ...text(now == null ? `Mô hình GARCH không có kết quả trong lần phân tích này${failed ? `: ${failed}` : ""}. Phần dưới chỉ có biến động lịch sử.` : ""),
       ...text(ratio == null ? "" : `Biến động 10 phiên bằng ${num(ratio)} lần mức 60 phiên, tức là ${trend}.`),
       ...columns(
         vols.length > 1 ? [{ kind: "chart", title: "Biến động quy năm", chart: pctBars(vols, vols.map((x) => `${x.label} ${pct(x.value)}`).join("; ")) }] : [],
