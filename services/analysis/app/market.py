@@ -14,6 +14,7 @@ adapter below already speaks the Vnstock().stock().quote.history API.
 """
 
 import logging
+import re
 import threading
 import time
 from datetime import date, timedelta
@@ -110,6 +111,8 @@ def _rejects_symbol(exc: BaseException) -> bool:
         if isinstance(status, int):
             return status in (400, 404)
     text = str(exc).lower()
+    if re.search(r"\b(?:http|status)(?: code)?[ :=]*(?:400|404)\b", text):
+        return True
     return any(marker in text for marker in ("invalid symbol", "symbol not found", "unknown symbol"))
 
 

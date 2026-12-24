@@ -117,7 +117,7 @@ def _use_provider(monkeypatch, answers):
     return provider
 
 
-@pytest.mark.parametrize("error", [_HttpError(400), _HttpError(404), RuntimeError("Invalid symbol XYZ")])
+@pytest.mark.parametrize("error", [_HttpError(400), _HttpError(404), RuntimeError("Invalid symbol XYZ"), RuntimeError("request failed: HTTP 400"), RuntimeError("status code: 404")])
 def test_a_rejected_symbol_does_not_pause_other_readers(monkeypatch, error):
     provider = _use_provider(monkeypatch, {"XYZ": error, "FPT": make_bars(5)})
     with pytest.raises(MarketDataError) as caught:
