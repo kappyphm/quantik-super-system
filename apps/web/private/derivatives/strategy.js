@@ -7,7 +7,7 @@
     <div class="desk-top">
       <div class="strategy-pick">
         <strong id="strategy-symbol"></strong>
-        <button id="strategy-demo" class="desk-btn" type="button">Dùng lại phiên mẫu</button>
+        <button id="strategy-demo" class="desk-btn" type="button">Bỏ tệp CSV</button>
       </div>
       <label class="import-label">Nạp nến CSV <input id="strategy-csv" type="file" accept=".csv,text/csv"></label>
     </div>
@@ -116,7 +116,7 @@
     dataset = next;
     symbol = next.code;
     rows = next.rows;
-    source = next.source === 'csv' ? 'CSV do bạn nạp · '+next.sourceName : 'Dữ liệu mô phỏng';
+    source = next.source === 'csv' ? 'CSV do bạn nạp · '+next.sourceName : 'DNSE · '+next.sourceName;
     el('strategy-symbol').textContent = next.alias ? 'VN30'+next.alias+' · '+symbol : symbol;
     slider.max = rows.length-1;
     slider.value = next.source === 'csv' ? rows.length-1 : Math.min(58,rows.length-1);

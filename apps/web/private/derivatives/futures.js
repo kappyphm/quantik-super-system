@@ -22,7 +22,7 @@ function comparableQuotes(active) {
   const latest = active.rows.at(-1);
   return contracts.map((_,index) => ({...quoteBook.active(index),index})).filter(item => {
     const row = item.rows.at(-1);
-    return item.source === active.source && row.time === latest.time && row.spot === latest.spot;
+    return item.source !== 'sample' && item.source === active.source && row.time === latest.time && row.spot === latest.spot;
   });
 }
 
@@ -123,7 +123,8 @@ function sparkline(canvas, rows, active) {
 }
 
 function renderQuoteCards(index) {
-  el('cards').replaceChildren(...contracts.map((_,i) => {
+  const shown = contracts.map((_,i) => i).filter(i => quoteBook.active(i).source !== 'sample');
+  el('cards').replaceChildren(...shown.map(i => {
     const active = quoteBook.active(i);
     const row = active.rows.at(-1);
     const button = document.createElement('button');
@@ -137,7 +138,7 @@ function renderQuoteCards(index) {
     const name = document.createElement('strong');
     name.textContent = quoteTitle(active);
     const source = document.createElement('small');
-    source.textContent = active.source === 'csv' ? 'CSV' : active.source === 'live' ? 'DNSE' : 'Mô phỏng';
+    source.textContent = active.source === 'csv' ? 'CSV' : 'DNSE';
     top.append(name,source);
     const identity = document.createElement('small');
     identity.className = 'terminal-contract-identity';
@@ -181,9 +182,7 @@ function renderQuoteSummary(active) {
   el('quotes-time').textContent = active.daily ? quoteBook.day(latest.time) : quoteBook.time(latest.time)+' ICT';
   el('comparison-note').textContent = active.source === 'live' ?
     'Hợp đồng tháng gần nhất từ DNSE, giá đóng cửa phiên. Basis năm = (Futures / '+spotName(active)+' − 1) × 365 / số ngày còn lại.' :
-    active.source === 'csv' ?
-    'Đối chiếu các tệp CSV có cùng mốc giờ và mức VN30. Nguồn gốc giá do người nạp cung cấp. CSV thiếu ngày đáo hạn.' :
-    'Cùng phiên mô phỏng và giá VN30. Basis năm = (Futures / VN30 − 1) × 365 / số ngày còn lại.';
+    'Đối chiếu các tệp CSV có cùng mốc giờ và mức VN30. Nguồn gốc giá do người nạp cung cấp. CSV thiếu ngày đáo hạn.';
   el('quotes').replaceChildren(...comparableQuotes(active).map(item => {
     const row = item.rows.at(-1);
     const tr = document.createElement('tr');
@@ -209,13 +208,32 @@ function renderQuoteSummary(active) {
 function updateWorkspaceSource(active = quoteBook.active(current)) {
   const source = el('workspace-source');
   source.textContent = activeWorkspace==='custom' ? 'Bản nháp cục bộ' :
-    active.source==='csv' ? 'CSV · '+active.sourceName : active.source==='live' ? 'DNSE · '+active.sourceName : 'Dữ liệu mô phỏng';
-  source.dataset.source = activeWorkspace==='custom' ? activeWorkspace : active.source;
+    active.source==='csv' ? 'CSV · '+active.sourceName : active.source==='live' ? 'DNSE · '+active.sourceName :
+    marketLoading ? 'Đang tải dữ liệu' : 'Không có dữ liệu';
+  source.dataset.source = activeWorkspace==='custom' ? activeWorkspace : active.source==='sample' ? 'none' : active.source;
+}
+
+let marketLoading = true;
+
+/** Without a real session no price, chart or result is shown: the desk says so instead (ADR 0015). */
+function showMarketState(available) {
+  el('futures-workspace').classList.toggle('no-market',!available);
+  el('market-empty').hidden = available;
+  if (available) return;
+  el('market-empty-title').textContent = marketLoading ? 'Đang tải dữ liệu thị trường' : 'Chưa có dữ liệu thị trường';
+  el('market-empty-text').textContent = marketLoading ? '' :
+    'Nguồn dữ liệu đang gián đoạn nên bàn chưa hiển thị giá. Bạn có thể thử lại hoặc nạp tệp CSV của mình.';
+  el('market-empty-actions').hidden = marketLoading;
 }
 
 function selectContract(index) {
   const active = quoteBook.active(index);
   if (!active?.rows.length) return;
+  if (active.source==='sample' && quoteBook.firstReal()!==-1) {
+    selectContract(quoteBook.firstReal());
+    return;
+  }
+  showMarketState(active.source!=='sample');
   current = index;
   el('quote-import-status').textContent = '';
   const latest = active.rows.at(-1);
@@ -260,6 +278,7 @@ el('futures-models').onclick = () => navigate('strategy');
 el('quotes-import').onclick = () => {
   el('strategy-csv').click();
 };
+el('market-import').onclick = () => el('strategy-csv').click();
 el('quotes-template').onclick = () => el('strategy-template').click();
 el('futures-workspace').onclick = event => {
   const target = event.target.closest('[data-id]');

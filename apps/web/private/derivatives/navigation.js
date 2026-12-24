@@ -2,7 +2,8 @@
   const dialog = document.getElementById('searchBox');
   const query = document.getElementById('lookup');
   const results = document.getElementById('matches');
-  const instruments = () => contracts.map((contract,i) => {
+  const real = () => contracts.map((contract,i) => ({contract,i})).filter(({i}) => quoteBook.active(i).source !== 'sample');
+  const instruments = () => real().map(({i}) => {
     const active = quoteBook.active(i);
     return {
       label: active.alias ? 'VN30'+active.alias+' · '+active.code : active.code,
@@ -27,7 +28,7 @@
     const matchesWords=entry=>words.every(w=>normalize(entry.label+' '+entry.detail).includes(w));
     let matches=instruments().concat(tools).filter(matchesWords);
     if(words.length>1 && !matches.length){
-      matches=views.flatMap((view,viewIndex)=>contracts.map((contract,index)=>({
+      matches=views.flatMap((view,viewIndex)=>real().map(({contract,i:index})=>({
         label:view.label+' · '+quoteTitle(quoteBook.active(index)),detail:contract.code,
         run(){el('view').selectedIndex=viewIndex;navigate('futures');selectContract(index)}
       }))).filter(matchesWords);
