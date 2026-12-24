@@ -6,6 +6,7 @@ import type { ScreeningRow } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useT, type Translate } from "@/lib/i18n";
 import { formatNumber } from "@/components/quant/format";
+import { floorScore } from "@/design-quant/lib/quant-first-screen";
 import { TermHint } from "@/components/quant/term-hint";
 import { CRITERIA, sheetEvidence, type Evidence } from "./evidence";
 import { assessment } from "./labels";
@@ -52,7 +53,7 @@ function QuantCell({ symbol, reports, session, t }: { symbol: string; reports: Q
     <span className="scr-quant">
       {action ? <span className={`scr-chip scr-chip-${action.tone} scr-chip-small`}>{t(action.key)}</span> : null}
       <span className="font-mono">
-        {typeof score === "number" ? formatNumber(score, 0) : "—"}
+        {typeof score === "number" ? formatNumber(floorScore(score), 1) : "—"}
         <small>/100</small>
       </span>
       {reportSession && reportSession !== session ? (

@@ -1,3 +1,4 @@
+import { floorScore } from "@/design-quant/lib/quant-first-screen";
 import type { AnalysisReport, ScreeningRow } from "@/lib/api";
 import type { DictionaryKey, Translate } from "@/lib/i18n";
 import { formatNumber, formatPct, formatSignedPct } from "@/components/quant/format";
@@ -95,7 +96,7 @@ export const SHEET_COLUMNS: SheetColumn[] = [
     quant: true,
     value: ({ report }) => {
       const score = num(report?.deep?.final_score, "score");
-      return score == null ? null : { text: formatNumber(score, 0), bar: score };
+      return score == null ? null : { text: formatNumber(floorScore(score), 1), bar: score };
     },
   },
   {
@@ -262,7 +263,7 @@ export const SHEET_COLUMNS: SheetColumn[] = [
     hint: "sheet_hint_tp1",
     align: "right",
     quant: true,
-    value: ({ report }) => plan(report, "take_profit"),
+    value: ({ report }) => plan(report, "tp1") ?? plan(report, "take_profit"),
   },
   {
     key: "take_profit_2",
@@ -270,7 +271,8 @@ export const SHEET_COLUMNS: SheetColumn[] = [
     label: "sheet_col_tp2",
     hint: "sheet_hint_tp2",
     align: "right",
-    value: notComputed,
+    quant: true,
+    value: ({ report }) => plan(report, "tp2"),
   },
   {
     key: "commentary",
