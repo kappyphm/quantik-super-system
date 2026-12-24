@@ -15,7 +15,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "QuanTik — Kiểm định cổ phiếu Việt Nam",
+  title: { default: "QuanTik — Kiểm định cổ phiếu Việt Nam", template: "%s · QuanTik" },
   description: "Kiểm định cổ phiếu Việt Nam bằng hồ sơ bằng chứng định lượng",
   icons: { icon: "/quantik-logo.jpg" },
 };
