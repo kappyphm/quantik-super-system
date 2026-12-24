@@ -149,7 +149,7 @@
 /* Compact sheet */
 .scr-compact-table { width: 100%; }
 .scr-compact-table th, .scr-compact-table td { vertical-align: top; }
-.scr-compact-table .scr-analyse-link { white-space: normal; }
+.scr-compact-table .scr-analyse-link { display: inline-block; min-width: 9ch; white-space: normal; }
 .scr-compact-table tr[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .scr-rank { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .scr-rank small { color: var(--muted); font-family: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; }
