@@ -354,7 +354,7 @@ export function AppShell({
       </aside>
       <div className="ml-[216px] min-w-0 max-[900px]:ml-[192px] max-[700px]:ml-0">
         <header className="flex h-20 items-center justify-between gap-6 border-b border-[var(--hairline)] bg-[var(--glass)] px-8 max-[1250px]:gap-4 max-[1250px]:px-6 max-[900px]:px-5 max-[700px]:h-auto max-[700px]:min-h-[74px] max-[700px]:flex-wrap max-[700px]:gap-3 max-[700px]:px-[18px] max-[700px]:py-[15px]">
-          <div className="flex items-center gap-3 max-[900px]:hidden max-[700px]:flex">
+          <div className="flex items-center gap-3 max-[1150px]:hidden max-[700px]:flex">
             <button
               type="button"
               aria-label={mobile ? t("dong_menu") : t("mo_menu")}
@@ -373,7 +373,7 @@ export function AppShell({
           <form
             role="search"
             onSubmit={onSearch}
-            className="flex w-[min(320px,30vw)] items-center gap-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-[9px] text-[var(--muted)] focus-within:border-[var(--accent)] max-[900px]:w-[260px] max-[700px]:order-3 max-[700px]:w-full"
+            className="flex w-[min(320px,30vw)] min-w-[150px] items-center gap-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-[9px] text-[var(--muted)] focus-within:border-[var(--accent)] max-[900px]:w-[260px] max-[700px]:order-3 max-[700px]:w-full"
           >
             <Search size={18} />
             <label className="sr-only" htmlFor="global-search">
@@ -394,7 +394,7 @@ export function AppShell({
           </form>
           <div className="flex shrink-0 items-center gap-3.5 max-[700px]:ml-auto max-[700px]:gap-2.5">
             {context ? (
-              <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)] max-[700px]:hidden">
+              <span className="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--muted)] max-[900px]:hidden">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                 {context}
               </span>
@@ -404,7 +404,7 @@ export function AppShell({
                 <Link href="/account" className="max-w-40 truncate hover:underline max-[700px]:max-w-24">
                   {me?.account.display_name || me?.account.email || t("tai_khoan")}
                 </Link>
-                <button type="button" onClick={onLogout} className="hover:underline">
+                <button type="button" onClick={onLogout} className="whitespace-nowrap hover:underline">
                   {t("dang_xuat")}
                 </button>
               </span>

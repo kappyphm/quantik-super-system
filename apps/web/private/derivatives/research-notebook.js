@@ -54,7 +54,7 @@ if __name__ == "__main__":
     const last = contract.rows.at(-1);
     return {
       schema_version: 2,
-      source: contract.source === 'csv' ? 'user_csv' : 'quantik_simulated',
+      source: contract.source === 'csv' ? 'user_csv' : 'dnse_daily',
       source_name: contract.sourceName,
       as_of: new Date(last.time).toISOString(),
       symbol: contract.code,
@@ -71,10 +71,21 @@ if __name__ == "__main__":
   }
 
   function update() {
+    // No real session, no snapshot: the sample rows never leave the desk as data.
+    const available = quoteBook.active(current).source !== 'sample';
+    el('notebook-export-data').disabled = !available;
+    el('notebook-json').closest('details').hidden = !available;
+    if (!available) {
+      el('notebook-symbol').textContent = '';
+      el('notebook-fields').replaceChildren();
+      el('notebook-json').textContent = '';
+      el('notebook-command').textContent = 'Chưa có dữ liệu thị trường để xuất. Mở lại bàn khi có dữ liệu hoặc nạp tệp CSV.';
+      return;
+    }
     const data = snapshot();
     el('notebook-symbol').textContent = data.symbol;
     const fields = [
-      ['Nguồn', data.source === 'user_csv' ? 'CSV · '+data.source_name : 'Phiên mô phỏng'],
+      ['Nguồn', (data.source === 'user_csv' ? 'CSV · ' : 'DNSE · ')+data.source_name],
       ['Thời điểm',quoteBook.time(Date.parse(data.as_of))+' ICT'],
       ['Kỳ hạn', data.alias || data.symbol],
       ['Đáo hạn', quoteBook.active(current).expiry || 'CSV chưa có ngày đáo hạn'],

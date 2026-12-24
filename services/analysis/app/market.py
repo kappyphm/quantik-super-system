@@ -14,6 +14,7 @@ adapter below already speaks the Vnstock().stock().quote.history API.
 """
 
 import logging
+import re
 import threading
 import time
 from datetime import date, timedelta
@@ -103,6 +104,18 @@ def _normalize_rows(rows) -> list[dict]:
     return bars[-LOOKBACK_DAYS:]
 
 
+def _rejects_symbol(exc: BaseException) -> bool:
+    """The provider answered and refused this symbol; the provider itself is healthy."""
+    for source in (exc, getattr(exc, "response", None)):
+        status = getattr(source, "status_code", None) or getattr(source, "status", None)
+        if isinstance(status, int):
+            return status in (400, 404)
+    text = str(exc).lower()
+    if re.search(r"\b(?:http|status)(?: code)?[ :=]*(?:400|404)\b", text):
+        return True
+    return any(marker in text for marker in ("invalid symbol", "symbol not found", "unknown symbol"))
+
+
 def _fetch_frame(vnstock, symbol: str, start: date, end: date):
     vnstock.sources.use("DNSE")
     limit = min(20000, (end - start).days + 1)
@@ -119,6 +132,8 @@ def fetch_bars(symbol: str) -> list[dict]:
     Non-auth provider errors retry up to MAX_RETRIES times with
     exponential backoff. Auth errors fail immediately with a 300s
     cooldown; the 60s cooldown trips only after retries are exhausted.
+    A symbol the provider rejects fails at once as NO_DATA, without
+    retry or cooldown.
     """
     vnstock = _import_vnstock()
     end = date.today()
@@ -134,6 +149,9 @@ def fetch_bars(symbol: str) -> list[dict]:
             raise
         except Exception as exc:
             message = str(exc)
+            if _rejects_symbol(exc):
+                # One wrong symbol must not pause every other reader.
+                raise MarketDataError("NO_DATA", f"provider rejected {symbol}: {message}") from exc
             if "VNSTOCK_AUTH" in message or "auth" in message.lower():
                 _limiter.cooldown(300)
                 raise MarketDataError("VNSTOCK_AUTH_FAILED", message) from exc

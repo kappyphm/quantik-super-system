@@ -165,27 +165,3 @@ def test_health_ready_endpoints(make_client):
     ready = client.get("/health/ready")
     assert ready.status_code == 200
     assert ready.json()["checks"]["database"] == "ok"
-
-
-def test_rate_limit_returns_429(make_client, keypair):
-    from fastapi.testclient import TestClient
-
-    from app.main import create_app
-
-    ctx = make_client()
-    settings = ctx["settings"]
-    settings.rate_limit_per_minute = 2
-    app = create_app(
-        settings=settings,
-        db=ctx["db"],
-        cache=ctx["cache"],
-        identity=ctx["identity_client"],
-        fetch_bars_fn=lambda symbol: make_bars(80),
-        fetch_listing_fn=lambda: ["FPT"],
-    )
-    client = TestClient(app)
-    codes = [client.get("/api/v1/analyses").status_code for _ in range(3)]
-    assert codes[0] != 429 and codes[1] != 429
-    assert codes[2] == 429
-    # Health endpoints are exempt.
-    assert client.get("/health/live").status_code == 200

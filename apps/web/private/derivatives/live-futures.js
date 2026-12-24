@@ -7,12 +7,20 @@ const liveFutures = (() => {
   const SESSION_CLOSE = 'T14:45:00+07:00';
   const MESSAGES = {
     PLAN_REQUIRED:'Dữ liệu thị trường dành cho tài khoản QuanTik Pro còn hiệu lực.',
-    QUOTA_EXCEEDED:'Bạn đã dùng hết hạn mức phân tích hôm nay.',
+    QUOTA_EXCEEDED:'Bạn đã dùng hết lượt phân tích hôm nay. Mỗi lần mở bàn dùng 2 lượt; lượt mới có lúc 00:00 (giờ Việt Nam).',
     AUTH_REQUIRED:'Cần đăng nhập lại để tải dữ liệu thị trường.',
     TOKEN_INVALID:'Cần đăng nhập lại để tải dữ liệu thị trường.',
     IDENTITY_UNAVAILABLE:'Tạm thời chưa kiểm tra được gói. Vui lòng thử lại sau.',
     NETWORK_ERROR:'Không kết nối được tới máy chủ.'
   };
+  // Codes help support, not the reader: they go to the console only.
+  function explain(error, fallback) {
+    if (MESSAGES[error.message]) return MESSAGES[error.message];
+    console.error('futures data',error.message);
+    return fallback;
+  }
+  // Retrying cannot help with these; the reader has to wait, sign in or change plan.
+  const ACCOUNT_PROBLEMS = new Set(['PLAN_REQUIRED','QUOTA_EXCEEDED','AUTH_REQUIRED','TOKEN_INVALID']);
   const signalText = {1:'Tăng',[-1]:'Giảm',0:'Trung tính'};
   const reasonText = {TREND:'xu hướng đồng thuận',NO_AGREEMENT:'chưa đồng thuận',VOLATILITY_TOO_HIGH:'biến động quá cao'};
 
@@ -96,7 +104,7 @@ const liveFutures = (() => {
     } catch (error) {
       body.replaceChildren();
       el('expiry-as-of').textContent = '';
-      note.textContent = MESSAGES[error.message] || 'Chưa tải được lịch đáo hạn ('+error.message+').';
+      note.textContent = explain(error,'Chưa tải được lịch đáo hạn.');
       return null;
     }
   }
@@ -136,30 +144,48 @@ const liveFutures = (() => {
     };
   }
 
+  const loaded = new Set();
+  let calendar = null, busy = false;
+
+  /** Loads the indices that are still missing, so a retry never charges again for one already on screen. */
   async function start() {
+    if (busy) return;
+    busy = true;
+    marketLoading = true;
+    marketProblem = '';
     const status = el('quote-import-status');
     const failures = [];
-    let first = null;
-    const calendar = await expiries();
-    for (const underlying of UNDERLYINGS) {
+    let added = false;
+    status.textContent = '';
+    el('quotes-retry').hidden = true;
+    selectContract(current);
+    calendar = calendar || await expiries();
+    for (const underlying of UNDERLYINGS.filter(name => !loaded.has(name))) {
       try {
         const summary = await load(underlying,false);
         if (underlying==='VN30' && typeof strategyLibrary!=='undefined') strategyLibrary.render(summary.intraday);
         const live = entry(summary,calendar);
         if (!live) {
-          failures.push('Chưa tải được dữ liệu thị trường (NO_DATA).');
+          failures.push('Chưa tải được '+underlying+'.');
           continue;
         }
-        const index = quoteBook.putLive(live);
-        if (first===null) first = index;
+        quoteBook.putLive(live);
+        loaded.add(underlying);
+        added = true;
       } catch (error) {
-        failures.push(MESSAGES[error.message] || 'Chưa tải được dữ liệu thị trường ('+error.message+').');
+        if (ACCOUNT_PROBLEMS.has(error.message)) marketProblem = MESSAGES[error.message]+' Bạn vẫn nạp được tệp CSV của mình.';
+        failures.push(explain(error,'Chưa tải được '+underlying+'.'));
       }
     }
-    if (first!==null) selectContract(quoteBook.keepLive());
-    else renderQuoteCards(current);
+    busy = false;
+    marketLoading = false;
+    selectContract(added ? quoteBook.keepLive() : current);
     status.textContent = [...new Set(failures)].join(' ');
+    el('quotes-retry').hidden = !failures.length || Boolean(marketProblem) || quoteBook.firstReal()===-1;
   }
+
+  el('quotes-retry').onclick = start;
+  el('market-retry').onclick = start;
 
   /** Refresh of the intraday strategy library; Pro only, no quota. */
   function intraday(underlying) {

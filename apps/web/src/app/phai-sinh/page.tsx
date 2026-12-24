@@ -82,10 +82,14 @@ export default function DerivativesPage() {
       {error ? <ErrorNotice message={error} /> : null}
       {!error && state === "not-pro" ? (
         <Panel title="Dành cho QuanTik Pro">
-          <p className="mb-5 leading-7">Tính năng dành cho tài khoản QuanTik Pro còn hiệu lực.</p>
-          <Link href="/plans" className="btn-primary">
-            Xem gói Pro
-          </Link>
+          <div className="grid justify-items-start gap-4 p-6 max-[640px]:p-4">
+            <p className="max-w-[70ch] leading-7">
+              Phòng phái sinh VN30, VN100 gồm bảng giá và biểu đồ, lịch đáo hạn bốn kỳ hạn, kịch bản vị thế sau chi phí, mô hình và kiểm định, nạp CSV và viết code riêng. Các quy tắc chỉ để tham chiếu, chưa kiểm định.
+            </p>
+            <Link href="/plans" className="btn-primary">
+              Xem gói Pro
+            </Link>
+          </div>
         </Panel>
       ) : null}
       {!error && state !== "not-pro" ? (

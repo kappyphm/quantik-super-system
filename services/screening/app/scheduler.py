@@ -22,6 +22,9 @@ TRIGGERS = (("AM", time(11, 30)), ("PM", time(15, 0)))
 SHADOW_TRIGGERS = (("Q09", time(9, 0)), ("Q12", time(12, 0)), ("Q16", time(16, 0)))
 SHADOW_SLOTS = frozenset(slot for slot, _ in SHADOW_TRIGGERS)
 
+#: Wait before looking for the next trigger again after an error.
+RETRY_SECONDS = 60.0
+
 _stop_event = threading.Event()
 _thread: threading.Thread | None = None
 
@@ -74,7 +77,14 @@ def _loop() -> None:
     shadow = Settings().quant_shadow_enabled
     while not _stop_event.is_set():
         now = datetime.now(TZ)
-        when, slot = _next_trigger(now, shadow=shadow)
+        try:
+            when, slot = _next_trigger(now, shadow=shadow)
+        except Exception:
+            # The thread must outlive a calendar or database error, or no later session runs.
+            logger.exception("next screening trigger could not be computed; retrying")
+            if _stop_event.wait(timeout=RETRY_SECONDS):
+                return
+            continue
         wait = max(0.0, (when - now).total_seconds())
         logger.info("next screening trigger %s at %s", slot, when.isoformat())
         if _stop_event.wait(timeout=wait):

@@ -1,5 +1,14 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    # deploy.yml runs these jobs for develop before it deploys.
+    branches-ignore: [develop]
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ""
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -8,6 +17,8 @@ jobs:
         service: [identity, screening, analysis]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
         working-directory: services/${{ matrix.service }}
@@ -17,18 +28,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: corepack enable && corepack prepare pnpm@latest --activate
       - run: pnpm install --frozen-lockfile
         working-directory: apps/web
+      - run: pnpm test && pnpm check:i18n && pnpm exec tsc --noEmit && pnpm exec eslint src
+        working-directory: apps/web
       - run: pnpm run build
         working-directory: apps/web
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - run: infra/tests/backup-databases.test.sh
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - run: docker compose -f infra/docker-compose.yml build
         env:
           POSTGRES_PASSWORD: ci

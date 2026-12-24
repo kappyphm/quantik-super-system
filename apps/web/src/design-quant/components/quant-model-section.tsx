@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { analysisReason, type AnalysisReport, type ReportSection } from "@/design-quant/lib/api/analysis";
-import { at, metricText, moduleGuides, number, record, researchFor } from "@/design-quant/lib/quant-reader";
+import { at, guideMetrics, metricText, moduleGuides, number, record, researchFor } from "@/design-quant/lib/quant-reader";
 import { moduleMetricTerms } from "@/design-quant/content/quant-module-terms";
 import TermHint from "./term-hint";
 import { quantSummary } from "@/design-quant/lib/quant-summary";
@@ -52,7 +52,7 @@ function AlphaEvidence({ report, metrics, agreementId, compact, onSelect }: { re
   const residualReason = typeof residual.reason === "string" ? reasons[residual.reason] : undefined;
   const agreement = readableMetrics(report.sections.agreement), fcast = record(agreement.fcast);
   return <div className="grid min-w-0 gap-5">
-    <div className="max-w-4xl"><p className="text-[13px] font-medium tracking-widest text-[var(--accent)]">KẾT QUẢ CỦA {report.symbol}</p><h4 className="mt-2 text-lg font-medium leading-8">{momRead}; {forecastRead}.</h4><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]">Hurst: {regimes[regime] || "chưa có nhãn trạng thái"}. Cấu trúc chuỗi và hướng dự báo được đọc riêng.</p></div>
+    <div className="max-w-4xl"><p className="text-[13px] font-medium tracking-widest text-[var(--accent)]">KẾT QUẢ CỦA {report.symbol}</p><h4 className="mt-2 text-lg font-medium leading-8">{momRead}; {forecastRead}.</h4><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]">Hurst: {regimes[regime] || "chưa có nhãn trạng thái"}. Trên mẫu ngắn, Hurst thường vượt 0,5 cả khi giá đi ngẫu nhiên, nên không dùng để kết luận xu hướng.</p></div>
     <div className={`grid min-w-0 gap-3 ${compact ? "" : "xl:grid-cols-3"}`}>
       <article aria-label="Bằng chứng Momentum" className="min-w-0 rounded border border-[var(--border)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]"><h5 className="font-medium"><TermHint id="module_momentum">Momentum</TermHint></h5><span className="text-[var(--muted)]">Điểm có dấu</span></div>
@@ -77,7 +77,7 @@ function AlphaEvidence({ report, metrics, agreementId, compact, onSelect }: { re
     </div>
     <div className={`grid min-w-0 gap-5 border-t border-[var(--border)] pt-4 ${compact ? "" : "lg:grid-cols-2"}`}>
       <div className="max-w-2xl"><h5 className="text-[13px] font-medium"><TermHint id="module_residual">Hồi quy phần dư</TermHint> · {residual.active === true ? "Đang hoạt động" : residual.active === false ? "Chưa kích hoạt" : "Chưa xác nhận trạng thái"}</h5><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]">{`Giá cách MA20 ${number(residual.z_ma20_atr)} lần ATR. `}{residual.active === true ? `Dự báo riêng ${signed(residual.proj_pct, "%")}; chỉ dùng cùng điều kiện của nguồn.` : residualReason || (residual.active === false ? "Báo cáo chưa công bố lý do chi tiết; không suy nguyên nhân chỉ từ nhãn Hurst." : "Chưa đủ dữ liệu để kết luận về nguồn này.")}</p></div>
-      <div className="max-w-2xl"><h5 className="text-[13px] font-medium">Đối chiếu với tổng hợp</h5><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]"><TermHint id="action_forecast">Dự báo</TermHint> {signed(fcast.ensemble_ret_pct, "%")} · <TermHint id="action_agreement">Đồng thuận</TermHint> {number(fcast.agreement_pct, "%")} · <TermHint id="model_coverage">Độ phủ</TermHint> {number(fcast.coverage_pct, "%")}. Hurst không bỏ phiếu hướng; chỉ các nguồn đủ điều kiện mới tham gia tổng hợp.</p>{agreementId && <a href={`#${agreementId}`} onClick={() => { onSelect?.("agreement"); const section = document.getElementById(agreementId); if (section instanceof HTMLDetailsElement) section.open = true; }} className="mt-2 inline-block text-[13px] text-[var(--accent)] underline underline-offset-4">Xem đồng thuận & forecast →</a>}</div>
+      <div className="max-w-2xl"><h5 className="text-[13px] font-medium">Đối chiếu với tổng hợp</h5><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]"><TermHint id="action_forecast">Dự báo</TermHint> {signed(fcast.ensemble_ret_pct, "%")} · <TermHint id="action_agreement">Đồng thuận</TermHint> {fcast.active_models === 1 ? "chỉ một mô hình tham gia" : number(fcast.agreement_pct, "%")} · <TermHint id="model_coverage">Độ phủ</TermHint> {number(fcast.coverage_pct, "%")}. Hurst không bỏ phiếu hướng; chỉ các nguồn đủ điều kiện mới tham gia tổng hợp.</p>{agreementId && <a href={`#${agreementId}`} onClick={() => { onSelect?.("agreement"); const section = document.getElementById(agreementId); if (section instanceof HTMLDetailsElement) section.open = true; }} className="mt-2 inline-block text-[13px] text-[var(--accent)] underline underline-offset-4">Xem đồng thuận & forecast →</a>}</div>
     </div>
   </div>;
 }
@@ -89,7 +89,7 @@ export function QuantModelSection({ name, report, compact, id, agreementId, navi
   if (!guide) return null;
   const metrics = readableMetrics(section);
   if (name === "statistics" && section.status === "AVAILABLE" && Object.keys(record(metrics.stats)).length > 0 && metrics.n == null) metrics.n = researchFor(report).observations;
-  const rows = guide.metrics.map(([label, path, unit]) => { const value = at(metrics,path); return { label, path, value: Array.isArray(value) && value.every(finite) ? `(${value.join(", ")})` : metricText(value,unit) }; });
+  const rows = guideMetrics(name, metrics).map(([label, path, unit]) => { const value = at(metrics,path); return { label, path, value: Array.isArray(value) && value.every(finite) ? `(${value.join(", ")})` : metricText(value,unit) }; });
   const analysis = moduleAnalysis(name, metrics, report);
   const children = Object.values(section.metrics).flatMap(v => [record(v), ...Object.values(record(v)).map(record)]);
   const failed = children.some(v => v.error || v.available === false), fallback = children.some(v => v.method === "fallback");

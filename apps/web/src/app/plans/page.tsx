@@ -15,6 +15,8 @@ import {
 import { formatVnd } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
+/** Plans that open the derivatives desk, as checked by /phai-sinh. */
+const DESK_PLAN_CODES = new Set(["pro"]);
 
 function PlanCard({
   plan,
@@ -32,10 +34,10 @@ function PlanCard({
   const paid = plan.price_vnd > 0;
   const isCurrent = currentPlanCode === plan.code;
   const t = useT();
+  const desk = DESK_PLAN_CODES.has(plan.code);
   const features = [
-    t("quet_toan_san_5_ma_tot_nhat_5_ma_nen_tranh"),
-    t("bao_cao_quant_ket_luan_vung_gia_rui_ro"),
-    t("han_muc_luot_phan_tich_dat_lai_luc_00_00_gio_vie"),
+    { included: desk, text: desk ? t("goi_co_phong_phai_sinh") : t("goi_khong_gom_phong_phai_sinh") },
+    ...(paid ? [{ included: true, text: t("mua_tiep_khong_mat_ngay") }] : []),
   ];
   return (
     <article
@@ -83,11 +85,11 @@ function PlanCard({
       </dl>
       <ul className="my-4 list-none space-y-2 p-0 text-sm leading-6">
         {features.map((feature) => (
-          <li key={feature} className="flex gap-2">
-            <span aria-hidden="true" className="text-[var(--positive)]">
-              ✓
+          <li key={feature.text} className="flex gap-2">
+            <span aria-hidden="true" className={feature.included ? "text-[var(--positive)]" : "text-[var(--muted)]"}>
+              {feature.included ? "✓" : "–"}
             </span>
-            {feature}
+            {feature.text}
           </li>
         ))}
       </ul>
@@ -199,6 +201,9 @@ export default function PlansPage() {
               />
             ))}
           </div>
+        ) : null}
+        {plans !== null && plans.length > 0 ? (
+          <p className="max-w-[80ch] text-sm leading-7 text-[var(--muted)]">{t("moi_goi_deu_gom")}</p>
         ) : null}
       </div>
     </AppShell>

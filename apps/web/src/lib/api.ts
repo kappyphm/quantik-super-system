@@ -199,7 +199,10 @@ const ERROR_MESSAGES_VI: Record<string, string> = {
   VNSTOCK_AUTH_FAILED: "Nguồn dữ liệu thị trường từ chối xác thực. Vui lòng thử lại sau.",
   VNSTOCK_NOT_INSTALLED: "Nguồn dữ liệu thị trường chưa sẵn sàng trên hệ thống.",
   PROVIDER_ERROR: "Nguồn dữ liệu thị trường đang gặp lỗi. Vui lòng thử lại sau.",
-  PROVIDER_COOLDOWN: "Nguồn dữ liệu thị trường đang tạm nghỉ sau lỗi xác thực. Vui lòng thử lại sau ít phút.",
+  PROVIDER_COOLDOWN: "Nguồn dữ liệu thị trường đang tạm nghỉ. Vui lòng thử lại sau ít phút.",
+  NO_DATA: "Nguồn dữ liệu không có giá của mã này. Kiểm tra lại mã chứng khoán.",
+  RATE_LIMITED: "Bạn thao tác quá nhanh. Vui lòng đợi một phút rồi thử lại.",
+  HTTP_429: "Bạn thao tác quá nhanh. Vui lòng đợi một phút rồi thử lại.",
 };
 
 const ERROR_MESSAGES_EN: Record<string, string> = {
@@ -235,7 +238,10 @@ const ERROR_MESSAGES_EN: Record<string, string> = {
   VNSTOCK_AUTH_FAILED: "The market data provider rejected authentication. Please try again later.",
   VNSTOCK_NOT_INSTALLED: "The market data provider is not available on the system.",
   PROVIDER_ERROR: "The market data provider is having problems. Please try again later.",
-  PROVIDER_COOLDOWN: "The market data provider is paused after an authentication error. Please try again in a few minutes.",
+  PROVIDER_COOLDOWN: "The market data provider is paused. Please try again in a few minutes.",
+  NO_DATA: "The data source has no prices for this symbol. Please check the ticker.",
+  RATE_LIMITED: "Too many requests. Please wait a minute and try again.",
+  HTTP_429: "Too many requests. Please wait a minute and try again.",
 };
 
 function errorMessages(): Record<string, string> {
@@ -248,16 +254,19 @@ export function analysisJobErrorMessage(
 ): string {
   const messages = errorMessages();
   if (errorCode && messages[errorCode]) return messages[errorCode];
-  if (errorCode && errorDetail) return `${errorCode}: ${errorDetail}`;
-  return errorCode ?? errorDetail ?? (currentLocale() === "en" ? "Analysis failed." : "Phân tích thất bại.");
+  // Codes help support, not the reader: they go to the console only.
+  if (errorCode || errorDetail) console.error("analysis failed", errorCode, errorDetail);
+  return currentLocale() === "en" ? "The analysis did not finish. Please try again." : "Phân tích không hoàn tất. Vui lòng thử lại.";
 }
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    const fallback = currentLocale() === "en"
-      ? `Something went wrong (${error.code}).`
-      : `Đã xảy ra lỗi (${error.code}).`;
-    return errorMessages()[error.code] ?? fallback;
+    const known = errorMessages()[error.code];
+    if (known) return known;
+    console.error("api error", error.status, error.code);
+    return currentLocale() === "en"
+      ? "Could not load the data. Please try again in a few minutes."
+      : "Chưa tải được dữ liệu. Vui lòng thử lại sau ít phút.";
   }
   return currentLocale() === "en" ? "An unknown error occurred." : "Đã xảy ra lỗi không xác định.";
 }

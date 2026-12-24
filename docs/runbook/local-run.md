@@ -16,7 +16,8 @@
 
 - Sau khi recreate container service, chạy `docker compose -f infra/docker-compose.yml --env-file infra/.env restart gateway` để nginx phân giải lại địa chỉ container.
 - `/health` và `/health/live` chỉ kiểm tra tiến trình sống. `/health/ready` kiểm tra kết nối DB (analysis kiểm tra thêm Redis) và trả 503 khi chưa sẵn sàng.
-- Log của 3 service là JSON một dòng trên stdout, kèm `request_id`. Giới hạn tần suất mặc định 300 request/phút/IP (`QUANTIK_RATE_LIMIT_PER_MINUTE`), endpoint `/health*` được miễn.
+- Log của 3 service là JSON một dòng trên stdout, kèm `request_id`.
+- Giới hạn tần suất đặt ở gateway (`infra/nginx.conf`, ADR 0007): 10 request/giây mỗi địa chỉ khách, dồn tối đa 200, `/health*` được miễn. Quá hạn trả 429 với mã `RATE_LIMITED`. Gateway lấy địa chỉ khách từ `X-Real-IP` do nginx trên host đặt, nên file `infra/host-nginx-quantik.conf` phải được cài đúng trên VPS.
 - Môi trường `production` (`QUANTIK_ENVIRONMENT=production`) thiếu biến bắt buộc (database URL, internal token, khoá JWT, identity URL, Redis URL) sẽ dừng ngay khi khởi động.
 
 ## Chạy test

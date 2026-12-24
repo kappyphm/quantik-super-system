@@ -25,7 +25,6 @@ class Settings(BaseSettings):
     provider_min_interval_seconds: float = 1.0
     provider_max_retries: int = 2
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
-    rate_limit_per_minute: int = 300
     # Exchange holidays beyond 1/1, 30/4, 1/5, 2/9 (Tết, Giỗ Tổ, substitute days),
     # comma-separated ISO dates, updated every year from HOSE/HNX announcements.
     market_holidays: str = ""

@@ -29,3 +29,27 @@ def test_next_trigger_skips_weekend():
     assert slot == "AM"
     assert when.weekday() == 0  # Monday
     assert when.date().isoformat() == "2026-12-07"
+
+
+def test_loop_survives_an_error_while_computing_the_next_trigger(monkeypatch):
+    import app.scheduler as scheduler
+
+    ran: list[str] = []
+    answers = iter([RuntimeError("database down"), "PM"])
+
+    def next_trigger(now, shadow=False):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return now, answer
+
+    def run_session(slot):
+        ran.append(slot)
+        scheduler._stop_event.set()
+
+    monkeypatch.setattr(scheduler, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(scheduler, "_next_trigger", next_trigger)
+    monkeypatch.setattr(scheduler, "run_session", run_session)
+    scheduler._stop_event.clear()
+    scheduler._loop()
+    assert ran == ["PM"]

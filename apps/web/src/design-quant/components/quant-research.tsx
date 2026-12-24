@@ -59,7 +59,7 @@ export function LinePlot({ title, rows, unit, band = false, regime = false, draw
       {(hover !== null || selectedIndex !== undefined) && <><line x1={x(index)} x2={x(index)} y1={T} y2={B} stroke={muted} strokeDasharray="3 3"/><circle cx={x(index)} cy={y(current.value)} r="4" fill={accent}/></>}
       <text x={L} y="237" fill={muted} fontSize="13">{rows[0].label || `+${rows[0].x} phiên`}</text><text x={R} y="237" textAnchor="end" fill={muted} fontSize="13">{rows.at(-1)?.label || `+${rows.at(-1)?.x} phiên`}</text>
     </svg>
-    {band && <div className="flex flex-wrap gap-4 text-[13px] text-[var(--muted)]"><span>{plain ? "Vùng rộng: 90% kịch bản" : "P05–P95"}</span><span>{plain ? "Vùng trong: 50% kịch bản" : "P25–P75"}</span><span className="text-[var(--accent)]">{plain ? "Mốc giữa" : "Trung vị P50"}</span></div>}
+    {band && <div className="flex flex-wrap gap-4 text-[13px] text-[var(--muted)]"><span>{plain ? "Vùng rộng: dải dự báo 90%" : "Dải dự báo 90% (đã giãn)"}</span><span>{plain ? "Vùng trong: 50% kịch bản" : "P25–P75"}</span><span className="text-[var(--accent)]">{plain ? "Mốc giữa" : "Trung vị P50"}</span></div>}
     {regime && <div className="flex gap-4 text-[13px]"><span style={{ color: positive }}>BULL</span><span className="text-[var(--neutral)]">SIDEWAY</span><span style={{ color: negative }}>BEAR</span></div>}
   </div>;
 }
@@ -104,7 +104,7 @@ export function QuantResearchVisuals({ report }: { report: AnalysisReport }) {
   return <section aria-label={`Visual Quant ${report.symbol}`} className="grid min-w-0 gap-4">
     <div><p className="text-[13px] tracking-widest text-[var(--accent)]">BẰNG CHỨNG / RỦI RO / KỊCH BẢN</p><h3 className="mt-2 text-xl font-medium">Góc nhìn định lượng</h3><p className="mt-2 text-sm leading-7 text-[var(--muted)]">Dữ liệu từ báo cáo {report.symbol}{research.horizon_sessions ? ` · Horizon ${research.horizon_sessions} phiên` : ""}{research.simulation_count ? ` · ${research.simulation_count.toLocaleString("vi-VN")} kịch bản` : ""}. Giá theo VND.</p></div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <Panel title="Dải giá dự báo" term="monte_carlo" note="P05–P95 và P25–P75; đường giữa P50. Các phân vị được tổng hợp từ đúng lần mô phỏng của báo cáo." table={!!research.cone.length && <DataTable columns={["Phiên +", "P05 (VND)", "P25", "P50", "P75", "P95"]} rows={research.cone.map(p => [p.session, p.p05, p.p25, p.p50, p.p75, p.p95])}/> }>
+      <Panel title="Dải giá dự báo" term="monte_carlo" note="Vùng ngoài là dải dự báo 90%, đã giãn theo kiểm định lịch sử. Vùng trong là P25–P75 và đường giữa P50 của mô phỏng." table={!!research.cone.length && <DataTable columns={["Phiên +", "P05 (VND)", "P25", "P50", "P75", "P95"]} rows={research.cone.map(p => [p.session, p.p05, p.p25, p.p50, p.p75, p.p95])}/> }>
         <QuantScenarioView report={report} kind="monte">{!!research.cone.length && <LinePlot title={`Dải giá Monte Carlo ${report.symbol}`} unit="VND" band rows={research.cone.map(p => ({ x: p.session, value: p.p50, low: p.p05, innerLow: p.p25, innerHigh: p.p75, high: p.p95 }))}/>}</QuantScenarioView>
       </Panel>
       <Panel title="Phân phối lợi suất" term="mc_volatility" note="Phân phối cuối kỳ của cùng horizon. Không phải xác suất TP chạm trước SL." table={!!research.distribution.length && <DataTable columns={["Biên dưới (%)", "Biên trên (%)", "Tần suất (%)"]} rows={research.distribution.map(p => [p.lowerPct ?? p.returnPct, p.upperPct ?? p.returnPct, p.probabilityPct])}/> }><Histogram data={research.distribution}/></Panel>

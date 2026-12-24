@@ -219,19 +219,6 @@ export function ScreeningSheet({
                             {t("lbl_sharpe")} <Cell value={value("sharpe")} t={t} />
                           </span>
                         </span>
-                        {report.deep?.trade_plan?.valid ? (
-                          <span className="scr-card-facts">
-                            <span>
-                              {t("sheet_col_entry")} <b>{value("entry")?.text}</b>
-                            </span>
-                            <span>
-                              {t("sheet_col_stop_loss")} <b>{value("stop_loss")?.text}</b>
-                            </span>
-                            <span>
-                              {t("sheet_col_tp1")} <b>{value("take_profit_1")?.text}</b>
-                            </span>
-                          </span>
-                        ) : null}
                       </>
                     ) : reports[row.symbol] === null ? (
                       <Link href={analyseHref(row.symbol)} className="scr-analyse-link">

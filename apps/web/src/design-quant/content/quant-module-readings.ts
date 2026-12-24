@@ -34,7 +34,7 @@ export const moduleEvidenceReadings: Record<string,[string,string]> = {
   ],
   "simulation_risk": [
     "Phân vị không phải đường giá chắc chắn",
-    "Dải giá mô tả phân bố theo phiên; histogram mô tả lợi suất cuối horizon. Rủi ro T-lock xét thời gian chờ riêng. Không dùng xác suất tăng cuối kỳ làm xác suất TP chạm trước SL."
+    "Dải giá mô tả phân bố theo phiên; histogram mô tả lợi suất cuối horizon. Tỷ lệ giảm hơn 3% cũng tính tại cuối horizon, không phải trong thời gian chờ cổ phiếu về. Không dùng xác suất tăng cuối kỳ làm xác suất TP chạm trước SL."
   ],
   "costs": [
     "Lợi thế còn lại sau chi phí",
@@ -42,7 +42,7 @@ export const moduleEvidenceReadings: Record<string,[string,string]> = {
   ],
   "trade_plan": [
     "Một kế hoạch có điều kiện",
-    "Khoảng giá cho thấy vị trí tương đối của SL, Entry và hai mục tiêu. Số cổ phiếu, giá trị vị thế và lỗ tại SL phải được đọc cùng loại vốn, Kelly và giới hạn thanh khoản ở khối hành động."
+    "Khoảng giá cho thấy vị trí tương đối của SL, Entry và hai mục tiêu. Khối lượng chỉ xuất hiện khi mô hình đủ điều kiện, và tính trên vốn tham chiếu."
   ],
   "liquidity": [
     "Quy mô phải phù hợp sức giao dịch",

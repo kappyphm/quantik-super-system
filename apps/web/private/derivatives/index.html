@@ -12,16 +12,21 @@ header strong{display:flex;align-items:center;gap:9px}header img{object-fit:cove
 <main>
 <div class="bar terminal-title">
   <h1 id="pageTitle">Phòng phái sinh</h1>
-  <span id="workspace-source" class="terminal-source">Dữ liệu mô phỏng</span>
+  <span id="workspace-source" class="terminal-source">Đang tải dữ liệu</span>
 </div>
-<section id="futures-workspace" aria-label="Hợp đồng tương lai">
+<section id="futures-workspace" class="no-market" aria-label="Hợp đồng tương lai">
   <div class="futures-mode">
     <nav aria-label="Công cụ hợp đồng tương lai">
       <button id="futures-quotes" class="active" aria-pressed="true" aria-controls="desk">Bảng giá &amp; biểu đồ</button>
       <button id="futures-models" aria-pressed="false" aria-controls="strategy-desk">Mô hình &amp; kiểm định</button>
     </nav>
-    <div class="terminal-import-wrap"><span id="quote-import-status" role="status"></span><button id="quotes-template" class="terminal-template" type="button">Tải CSV mẫu</button><button id="quotes-import" class="terminal-import" type="button">Nạp CSV</button></div>
+    <div class="terminal-import-wrap"><span id="quote-import-status" role="status"></span><button id="quotes-retry" class="terminal-template" type="button" hidden>Thử lại</button><button id="quotes-template" class="terminal-template" type="button">Tải CSV mẫu</button><button id="quotes-import" class="terminal-import" type="button">Nạp CSV</button></div>
   </div>
+  <section id="market-empty" class="panel" aria-live="polite">
+    <h2 id="market-empty-title">Đang tải dữ liệu thị trường</h2>
+    <p id="market-empty-text" class="terminal-subtle"></p>
+    <div id="market-empty-actions" class="terminal-empty-actions" hidden><button id="market-retry" class="terminal-import" type="button">Thử lại</button><button id="market-import" class="terminal-template" type="button">Nạp CSV</button></div>
+  </section>
   <div id="cards" class="contracts" aria-label="Chọn kỳ hạn VN30"></div>
   <section id="desk" aria-label="Bảng giá và biểu đồ VN30">
     <div class="grid terminal-desk">

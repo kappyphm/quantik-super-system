@@ -1,6 +1,8 @@
 "use client";
 
 import { LoadingText } from "@/components/loading-text";
+import { AnalysisQuotaEnded, ExpiryReminder } from "@/components/plan-notice";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
@@ -36,6 +38,7 @@ import {
   isTerminalAnalysisStatus,
 } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { FULL_REPORT_ID, FullReportPanel } from "@/full-report/full-report-panel";
 import { QuantReport } from "./report-view";
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,16}$/;
@@ -81,6 +84,11 @@ function AnalysisContent() {
     setError(null);
     setSaved(urlSymbol ? { state: "loading", symbol: urlSymbol } : { state: "idle" });
   }
+
+  // The tab names the stock, so several open reports can be told apart.
+  useEffect(() => {
+    document.title = `${urlSymbol ? t("phan_tich_ma_title", { symbol: urlSymbol }) : t("phan_tich_quant")} · QuanTik`;
+  }, [urlSymbol, t]);
 
   function loadHistory(cursor: string | null = pages[pages.length - 1] ?? null) {
     return listAnalyses(HISTORY_PAGE, cursor)
@@ -145,6 +153,18 @@ function AnalysisContent() {
     };
   }, [ready, urlSymbol, reloadKey, router]);
 
+  /** A report that has just been made is the latest one, also after a later request fails. */
+  function keepAsSaved(done: AnalysisJob) {
+    if (!done.report || !done.job_id || !done.symbol) return;
+    const next = {
+      state: "found" as const,
+      symbol: done.symbol,
+      data: { report_id: done.report_id ?? "", job_id: done.job_id, symbol: done.symbol, created_at: done.created_at ?? null, report: done.report },
+    };
+    // The reader may have moved on to another symbol while this one was running.
+    setSaved((current) => (current.state !== "idle" && current.symbol === next.symbol ? next : current));
+  }
+
   async function openHistoryJob(jobId: string, jobSymbol?: string) {
     setError(null);
     if (jobSymbol && jobSymbol !== urlSymbol) {
@@ -165,7 +185,9 @@ function AnalysisContent() {
     const timer = setInterval(() => {
       getAnalysis(jobId)
         .then((response) => {
-          if (!cancelled) setJob(response);
+          if (cancelled) return;
+          setJob(response);
+          keepAsSaved(response);
         })
         .catch((err: unknown) => {
           if (!cancelled && !redirectIfAuthError(err, router)) {
@@ -190,6 +212,7 @@ function AnalysisContent() {
     try {
       const response = await createAnalysis(urlSymbol);
       setJob(response);
+      keepAsSaved(response);
     } catch (err) {
       if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
     } finally {
@@ -200,6 +223,8 @@ function AnalysisContent() {
 
   function reloadSaved() {
     if (!urlSymbol) return;
+    // A running request keeps its progress; dropping it would invite a second paid one.
+    if (!jobActive) setJob(null);
     setSaved({ state: "loading", symbol: urlSymbol });
     setReloadKey((key) => key + 1);
   }
@@ -231,7 +256,23 @@ function AnalysisContent() {
   ]).size;
   const viewReport = shownJob ? (shownJob.report ?? null) : savedHere?.state === "found" ? savedHere.data.report : null;
   const viewCreated = shownJob ? shownJob.created_at : savedHere?.state === "found" ? savedHere.data.created_at : null;
-  const currentSession = viewReport?.last_session ?? null;
+  // A report opened from the history that is not the latest one for this symbol.
+  const older = Boolean(shownJob?.report) && savedHere?.state === "found" && (shownJob?.report?.generated_at ?? "") < (savedHere.data.report?.generated_at ?? "");
+  const quotaEnded = usage != null && usage.remaining === 0;
+  const usageText = usage ? t("con_luot_hom_nay", { remaining: usage.remaining, limit: usage.limit }) : t("chua_tai_duoc_luot");
+  const confirmBox = (
+    <div className="motion-pop grid gap-3 rounded border border-[var(--accent)] p-4" role="group" aria-label={t("xac_nhan_gui_yeu_cau")}>
+      <p className="text-sm">{t("xac_nhan_dung_luot", { symbol: urlSymbol })}</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" className="btn-secondary" onClick={() => setConfirming(false)}>
+          {t("huy")}
+        </button>
+        <button type="button" className="btn-primary" autoFocus onClick={() => void createReport()}>
+          {t("xac_nhan")}
+        </button>
+      </div>
+    </div>
+  );
 
   if (!ready) {
     return (
@@ -247,7 +288,8 @@ function AnalysisContent() {
   return (
     <AppShell
       title={t("phan_tich_quant")}
-      description={t("hieu_tin_hieu_xem_cac_kich_ban_va_biet_nhung_rui")}
+      // With a report on screen the conclusion comes first, so the page intro steps aside.
+      description={viewReport ? undefined : t("hieu_tin_hieu_xem_cac_kich_ban_va_biet_nhung_rui")}
       actions={
         <form onSubmit={onSubmit} className="flex items-center gap-2.5">
           <input
@@ -271,35 +313,63 @@ function AnalysisContent() {
 
         {error ? <ErrorNotice message={error} /> : null}
 
-        {urlSymbol ? (
+        <ExpiryReminder me={me} />
+
+        {urlSymbol && viewReport ? (
+          <section className="panel grid gap-3 px-5 py-3 max-[640px]:px-4" aria-label={t("phan_tich_ma_title", { symbol: urlSymbol })}>
+            {confirming ? (
+              confirmBox
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
+                <p className="text-sm text-[var(--muted)]">
+                  {quotaEnded ? t("het_luot_phan_tich_ngan", { limit: usage.limit }) : usageText}
+                  {viewCreated ? <span className={older ? "" : "max-[640px]:hidden"}> · {t(older ? "bao_cao_cu_tao_luc" : "bao_cao_gan_nhat_tao_luc", { time: formatDateTime(viewCreated) })}</span> : null}
+                </p>
+                <div className="flex flex-wrap gap-2.5 max-[640px]:w-full max-[640px]:[&>*]:flex-1">
+                  {viewReport.deep ? (
+                    <a href={`#${FULL_REPORT_ID}`} className="btn-secondary min-h-11">
+                      {t("den_bao_cao_tong_quat")}
+                    </a>
+                  ) : null}
+                  {older ? (
+                    <button type="button" className="btn-secondary min-h-11" onClick={() => setJob(null)}>
+                      {t("xem_bao_cao_gan_nhat")}
+                    </button>
+                  ) : null}
+                  {!quotaEnded ? (
+                    <button type="button" className="btn-primary min-h-11" disabled={submitting} onClick={() => setConfirming(true)}>
+                      {t("phan_tich_lai")}
+                    </button>
+                  ) : me?.plan.price_vnd === 0 ? (
+                    <Link href="/plans" className="btn-primary min-h-11">
+                      {t("xem_goi_pro")}
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </section>
+        ) : urlSymbol ? (
           <Panel title={t("phan_tich_ma_title", { symbol: urlSymbol })}>
             <div className="grid gap-3 px-[22px] py-5 max-[640px]:px-4" aria-live="polite">
               <p className="text-sm">
-                {usage
-                  ? t("con_luot_hom_nay", { remaining: usage.remaining, limit: usage.limit })
-                  : t("chua_tai_duoc_luot")}
+                {usageText}
                 {activeLimit != null ? ` · ${t("dang_xu_ly_n", { active: activeJobs, limit: activeLimit })}` : ""}
               </p>
-              <p className="text-sm">
-                {t("phien_phan_tich")}: <b className="font-mono">{currentSession ?? "-"}</b>
-                <span className="text-[var(--muted)]">
-                  {" · "}
-                  {shownJob?.report
-                    ? t("bao_cao_vua_tao")
-                    : jobActive
-                      ? t("dang_phan_tich_ma", { symbol: urlSymbol })
-                      : savedHere?.state === "loading"
-                        ? t("dang_tim_bao_cao_da_luu")
-                        : savedHere?.state === "found"
-                          ? t("bao_cao_gan_nhat_tao_luc", {
-                              time: savedHere.data.created_at ? formatDateTime(savedHere.data.created_at) : "-",
-                            })
-                          : savedHere?.state === "none"
-                            ? t("chua_co_bao_cao_cho_ma")
-                            : savedHere?.state === "error"
-                              ? t("chua_tai_duoc_bao_cao")
-                              : null}
-                </span>
+              <p className="text-sm text-[var(--muted)]">
+                {jobActive
+                  ? t("dang_phan_tich_ma", { symbol: urlSymbol })
+                  : savedHere?.state === "loading"
+                    ? t("dang_tim_bao_cao_da_luu")
+                    : savedHere?.state === "found"
+                      ? t("bao_cao_gan_nhat_tao_luc", {
+                          time: savedHere.data.created_at ? formatDateTime(savedHere.data.created_at) : "-",
+                        })
+                      : savedHere?.state === "none"
+                        ? t("chua_co_bao_cao_cho_ma")
+                        : savedHere?.state === "error"
+                          ? t("chua_tai_duoc_bao_cao")
+                          : null}
               </p>
               {savedHere?.state === "error" || (shownJob && savedHere?.state === "found") ? (
                 <div className="flex flex-wrap gap-2.5">
@@ -315,29 +385,23 @@ function AnalysisContent() {
                   ) : null}
                 </div>
               ) : null}
-              {confirming ? (
-                <div className="motion-pop grid gap-3 rounded border border-[var(--accent)] p-4" role="group" aria-label={t("xac_nhan_gui_yeu_cau")}>
-                  <p className="text-sm">{t("xac_nhan_dung_luot", { symbol: urlSymbol })}</p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button type="button" className="btn-secondary" onClick={() => setConfirming(false)}>
-                      {t("huy")}
-                    </button>
-                    <button type="button" className="btn-primary" autoFocus onClick={() => void createReport()}>
-                      {t("xac_nhan")}
-                    </button>
-                  </div>
-                </div>
+              {quotaEnded && me ? (
+                <AnalysisQuotaEnded me={me} />
+              ) : confirming ? (
+                confirmBox
               ) : (
-                <button
-                  type="button"
-                  className="btn-primary min-h-11 w-full"
-                  disabled={submitting || jobActive || savedHere?.state === "loading" || usage?.remaining === 0}
-                  onClick={() => setConfirming(true)}
-                >
-                  {submitting ? t("dang_gui_yeu_cau") : t("gui_yeu_cau_quant", { symbol: urlSymbol })}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn-primary min-h-11 w-full"
+                    disabled={submitting || jobActive || savedHere?.state === "loading"}
+                    onClick={() => setConfirming(true)}
+                  >
+                    {submitting ? t("dang_gui_yeu_cau") : t("gui_yeu_cau_quant", { symbol: urlSymbol })}
+                  </button>
+                  <p className="text-xs text-[var(--muted)]">{t("tao_bao_cao_moi_hint")}</p>
+                </>
               )}
-              {confirming ? null : <p className="text-xs text-[var(--muted)]">{t("tao_bao_cao_moi_hint")}</p>}
             </div>
           </Panel>
         ) : (
@@ -346,16 +410,17 @@ function AnalysisContent() {
 
         {savedHere?.state === "error" ? <ErrorNotice message={savedHere.message} /> : null}
 
-        {viewReport || shownJob ? (
+        {viewReport ? (
+          <QuantReport report={viewReport} />
+        ) : shownJob ? (
           <section className="panel p-5 max-[640px]:p-3" aria-live="polite">
             <div className="aurora-card aurora-strip -mx-5 -mt-5 mb-4 border-b border-[var(--border)] px-5 py-4 max-[640px]:-mx-3 max-[640px]:-mt-3 max-[640px]:px-3">
-            <h2 className="text-lg font-semibold">
-              {urlSymbol} · {viewReport?.last_session ? `${viewReport.last_session} · ` : ""}
-              {shownJob ? analysisStatusLabel(shownJob.status) : t("da_hoan_tat")}
-            </h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {t("gui_luc", { time: viewCreated ? formatDateTime(viewCreated) : "-" })}
-            </p>
+              <h2 className="text-lg font-semibold">
+                {urlSymbol} · {analysisStatusLabel(shownJob.status)}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                {t("gui_luc", { time: viewCreated ? formatDateTime(viewCreated) : "-" })}
+              </p>
             </div>
             {jobActive ? (
               <div className="mt-4">
@@ -365,21 +430,15 @@ function AnalysisContent() {
                 <p className="mt-3 text-sm text-[var(--muted)]">{t("dang_phan_tich_hint")}</p>
               </div>
             ) : null}
-            {failed && shownJob && (shownJob.error_code || shownJob.error_detail) ? (
+            {failed && (shownJob.error_code || shownJob.error_detail) ? (
               <div className="mt-4">
                 <ErrorNotice message={analysisJobErrorMessage(shownJob.error_code, shownJob.error_detail)} />
               </div>
             ) : null}
-            {viewReport ? (
-              <>
-                <p className="notice mt-4 text-xs leading-[1.6]">{t("canh_bao_mo_hinh")}</p>
-                <div className="mt-4">
-                  <QuantReport report={viewReport} />
-                </div>
-              </>
-            ) : null}
           </section>
         ) : null}
+
+        {viewReport ? <FullReportPanel key={`${viewReport.symbol}-${viewReport.generated_at}`} report={viewReport} createdAt={viewCreated} /> : null}
 
         <Panel title={t("lich_su_yeu_cau")}>
           {historyLoading ? (

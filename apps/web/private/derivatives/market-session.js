@@ -101,28 +101,36 @@ const quoteBook = (() => {
   function putLive(entry) {
     const live = {...entry, coverage:replayCoverage(entry.rows), source:'live'};
     let index = sessions.findIndex(item => item.source==='live' && item.underlying===entry.underlying);
-    if (index===-1 && entry.underlying==='VN30') index = 0;
+    if (index===-1 && entry.underlying==='VN30' && sessions[0].source==='sample') index = 0;
     if (index===-1) {
       index = contracts.length;
-      contracts.push({code:entry.code});
     }
+    // The slot takes the live code, so a CSV of the old sample contract does not replace it.
+    contracts[index] = {code:entry.code};
     sessions[index] = live;
     return index;
   }
 
-  // Once live sessions are loaded, simulated contracts are no longer shown beside them.
+  // The sample contracts only feed the CSV template; once live sessions are loaded they are dropped.
   function keepLive() {
     for (let i = sessions.length-1; i >= 0; i--) {
-      if (sessions[i].source!=='live') {
+      if (sessions[i].source==='sample') {
         sessions.splice(i,1);
         contracts.splice(i,1);
       }
     }
-    return 0;
+    return sessions.findIndex(entry => entry.source==='live');
   }
 
+  /** First session backed by real data (API or the user's CSV); -1 when there is none. */
+  function firstReal() {
+    return sessions.findIndex(entry => entry.source!=='sample');
+  }
+
+  /** Removes the imported CSV at `index`; a live session has nothing to remove. */
   function reset(index) {
-    if (sessions.some(entry => entry.source==='live') && sessions[index]?.source!=='live') {
+    if (sessions[index]?.source==='live') return index;
+    if (sessions.some(entry => entry.source==='live')) {
       contracts.splice(index,1);
       sessions.splice(index,1);
       return 0;
@@ -146,7 +154,7 @@ const quoteBook = (() => {
   return {
     active: index => sessions[index],
     template: index => samples[index] || samples[0],
-    put, putLive, keepLive, reset,
+    put, putLive, keepLive, firstReal, reset,
     time: time => dateTime.format(time),
     clock: time => clock.format(time),
     day: time => dayFormat.format(time)
