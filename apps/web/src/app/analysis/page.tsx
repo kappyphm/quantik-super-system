@@ -156,11 +156,13 @@ function AnalysisContent() {
   /** A report that has just been made is the latest one, also after a later request fails. */
   function keepAsSaved(done: AnalysisJob) {
     if (!done.report || !done.job_id || !done.symbol) return;
-    setSaved({
-      state: "found",
+    const next = {
+      state: "found" as const,
       symbol: done.symbol,
       data: { report_id: done.report_id ?? "", job_id: done.job_id, symbol: done.symbol, created_at: done.created_at ?? null, report: done.report },
-    });
+    };
+    // The reader may have moved on to another symbol while this one was running.
+    setSaved((current) => (current.state !== "idle" && current.symbol === next.symbol ? next : current));
   }
 
   async function openHistoryJob(jobId: string, jobSymbol?: string) {
@@ -221,7 +223,8 @@ function AnalysisContent() {
 
   function reloadSaved() {
     if (!urlSymbol) return;
-    setJob(null);
+    // A running request keeps its progress; dropping it would invite a second paid one.
+    if (!jobActive) setJob(null);
     setSaved({ state: "loading", symbol: urlSymbol });
     setReloadKey((key) => key + 1);
   }
@@ -254,7 +257,7 @@ function AnalysisContent() {
   const viewReport = shownJob ? (shownJob.report ?? null) : savedHere?.state === "found" ? savedHere.data.report : null;
   const viewCreated = shownJob ? shownJob.created_at : savedHere?.state === "found" ? savedHere.data.created_at : null;
   // A report opened from the history that is not the latest one for this symbol.
-  const older = Boolean(shownJob?.report) && savedHere?.state === "found" && (viewCreated ?? "") < (savedHere.data.created_at ?? "");
+  const older = Boolean(shownJob?.report) && savedHere?.state === "found" && (shownJob?.report?.generated_at ?? "") < (savedHere.data.report?.generated_at ?? "");
   const quotaEnded = usage != null && usage.remaining === 0;
   const usageText = usage ? t("con_luot_hom_nay", { remaining: usage.remaining, limit: usage.limit }) : t("chua_tai_duoc_luot");
   const confirmBox = (
