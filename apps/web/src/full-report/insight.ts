@@ -83,7 +83,7 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
       const m = d.mod("dist"), in2 = n(m.within_2sigma), in3 = n(m.within_3sigma), rejects = n(m.reject_count);
       return explain(
         sigma != null && in2 != null && in2 < 1 && [MEANS, `Một phiên vượt 2 độ lệch chuẩn là phiên đổi hơn ${pct(2 * sigma)}. Trong dữ liệu, trung bình cứ ${num(1 / (1 - in2), 0)} phiên gặp một lần; theo phân phối chuẩn là khoảng 22 phiên.${in3 != null ? ` Phiên vượt 3 độ lệch chuẩn (hơn ${pct(3 * sigma)}) chiếm ${pct(1 - in3)}, chuẩn là 0,3%.` : ""}`],
-        rejects != null && [WHY, rejects === 0 ? "Độ lệch, độ nhọn và Jarque–Bera đều nằm trong vùng chấp nhận, nên công thức dựa trên độ lệch chuẩn mô tả khá đúng cổ phiếu này." : "Phiên cực mạnh hoặc lệch một chiều nhiều hơn mức chuẩn, nên công thức chỉ dựa vào độ lệch chuẩn sẽ đánh giá thấp rủi ro."],
+        rejects != null && [WHY, rejects === 0 ? "Độ lệch, độ nhọn và Jarque–Bera đều nằm trong vùng chấp nhận, nên công thức dựa trên độ lệch chuẩn mô tả khá đúng cổ phiếu này." : "Phiên cực mạnh hoặc lệch một chiều nhiều hơn mức chuẩn, nên công thức chỉ dựa vào độ lệch chuẩn mô tả chưa đúng rủi ro."],
         impact(factors, ["distribution_quality"], "Module này nói về hình dạng rủi ro, không nói giá sẽ lên hay xuống."),
       );
     }
@@ -95,7 +95,7 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
         chart("Dự báo ARIMA đặt trong vùng nhiễu 95%", fan(path.map((mid, i) => ({ mid, half: 1.96 * sd * Math.sqrt(i + 1) })), `Dự báo cộng dồn ${signedPct(last, 2)}, vùng nhiễu cộng trừ ${pct(half)}`), "Đường cam là dự báo, vùng màu là 1,96 × sigma × căn số phiên, tính xấp xỉ."),
         ...explain(
           [WHY, `Dự báo cộng dồn ${path.length} phiên là ${signedPct(last, 2)}, trong khi nhiễu có thể đẩy giá ±${pct(half)}. ${Math.abs(last) < half ? "Dự báo nằm lọt trong vùng nhiễu, nên không phân biệt được với số 0." : "Dự báo vượt ra ngoài vùng nhiễu, hiếm gặp và cần kiểm tra lại dữ liệu."}`],
-          next != null && next !== 0 && [MEANS, `Cho phiên kế tiếp, độ nhiễu lớn gấp khoảng ${num(sd / Math.abs(next), 0)} lần tín hiệu. Lợi suất quá khứ gần như không giúp đoán phiên mai.`],
+          next != null && next !== 0 && [MEANS, `Cho phiên kế tiếp, độ nhiễu lớn gấp khoảng ${num(sd / Math.abs(next), 0)} lần tín hiệu.${sd / Math.abs(next) >= 10 ? " Lợi suất quá khứ gần như không giúp đoán phiên mai." : ""}`],
           [IMPACT, "Không cộng điểm nào. Kết quả này là lý do báo cáo dùng mô phỏng rủi ro thay vì một đường giá dự báo."],
         ),
       ];
@@ -107,10 +107,10 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
       const after = (shock: number, k: number) => Math.sqrt(base + pers ** (k - 1) * (omega + al * shock * shock + be * now * now - base));
       const cap = n(d.sim.price_limit_pct) ?? 0.07, shock = cap;
       return [
-        chart("Mặt 3D: biến động ngày sau một cú sốc giá", surface({ label: `Biến động ngày theo cú sốc hôm nay và số phiên sau đó, từ công thức GARCH`, xs: range(-cap, cap, 21), ys: range(1, 10, 10), z: after, xName: "Giá đổi hôm nay", yName: "Số phiên sau", xText: (v) => signedPct(v, 0), yText: (v) => num(v, 0), zText: (v) => pct(v, 2) }), "Tính từ công thức GARCH(1,1) với α, β và phương sai nền ở trên. Hai mép cao là phiên tăng hoặc giảm hết biên độ."),
+        chart("Mặt 3D: biến động ngày sau một cú sốc giá", surface({ label: `Biến động ngày theo cú sốc ở phiên kế tiếp và số phiên sau đó, từ công thức GARCH`, xs: range(-cap, cap, 21), ys: range(1, 10, 10), z: after, xName: "Giá đổi ở phiên kế tiếp", yName: "Số phiên sau đó", xText: (v) => signedPct(v, 0), yText: (v) => num(v, 0), zText: (v) => pct(v, 2) }), "Tính từ công thức GARCH(1,1) với α, β và phương sai nền ở trên. Hai mép cao là phiên tăng hoặc giảm hết biên độ."),
         ...explain(
           [WHY, `Mỗi phiên, biến động mới lấy ${pct(al, 0)} từ cú sốc vừa xảy ra và giữ ${pct(be, 0)} từ mức cũ; phần còn lại kéo về mức nền ${pct(sigma, 2)} mỗi ngày.`],
-          [MEANS, `Nếu hôm nay giá đổi hết biên độ ${pct(shock, 0)}, biến động phiên sau là ${pct(after(shock, 1), 2)} thay vì ${pct(after(0, 1), 2)} khi giá đứng yên. Sau 5 phiên còn ${pct(after(shock, 5), 2)}. ${pers >= 0.9 ? "Cú sốc kéo dài, nên rủi ro cao không hết ngay sau một phiên yên." : "Cú sốc tắt nhanh."}`],
+          [MEANS, `Biến động hiện tại đã tính cả phiên hôm nay. Nếu phiên kế tiếp giá đổi hết biên độ ${pct(shock, 0)}, biến động phiên sau đó là ${pct(after(shock, 1), 2)} thay vì ${pct(after(0, 1), 2)} khi giá đứng yên. Sau 5 phiên còn ${pct(after(shock, 5), 2)}. ${pers >= 0.9 ? "Cú sốc kéo dài, nên rủi ro cao không hết ngay sau một phiên yên." : "Cú sốc tắt nhanh."}`],
           impact(factors, ["vol_regime"], "GARCH còn cấp độ rộng cho mô phỏng Monte Carlo ở module 10."),
           [LIMIT, "GARCH coi tăng mạnh và giảm mạnh như nhau, và không cho biết chiều giá."],
         ),
@@ -141,7 +141,7 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
         ...(g.length ? [chart("Ba thước đo trên thang của chúng", gauges(g))] : []),
         ...explain(
           er != null && [WHY, `Hệ số hiệu quả ${num(er)} nghĩa là quãng đường giá đi trong 20 phiên chỉ có ${pct(er, 0)} thành dịch chuyển thật, phần còn lại là đi tới đi lui.${r2 != null ? ` R² ${num(r2)} cho biết đường thẳng giải thích được ${pct(r2, 0)} dao động.` : ""}`],
-          [MEANS, `${t.direction === "DOWN" ? "Hướng đi xuống" : t.direction === "UP" ? "Hướng đi lên" : "Giá đi ngang"}${cmf == null ? "" : Math.abs(cmf) < 0.05 ? ", dòng tiền cân bằng" : (cmf > 0) === (t.direction === "UP") ? ", dòng tiền cùng chiều nên xu hướng được khối lượng ủng hộ" : ", nhưng dòng tiền ngược chiều nên xu hướng chưa được khối lượng xác nhận"}.${d.close && sup && res ? ` Từ giá đóng cửa tới hỗ trợ là ${signedPct(sup / d.close - 1)}, tới kháng cự là ${signedPct(res / d.close - 1)}.${sigma && Math.max(res / d.close - 1, 1 - sup / d.close) < sigma ? " Cả hai gần hơn một phiên dao động thường gặp, nên dễ bị xuyên qua." : ""}` : ""}`],
+          t.direction != null && [MEANS, `${t.direction === "DOWN" ? "Hướng đi xuống" : t.direction === "UP" ? "Hướng đi lên" : "Giá đi ngang"}${cmf == null ? "" : Math.abs(cmf) < 0.05 ? ", dòng tiền cân bằng" : t.direction !== "UP" && t.direction !== "DOWN" ? `, dòng tiền nghiêng về bên ${cmf > 0 ? "mua" : "bán"}` : (cmf > 0) === (t.direction === "UP") ? ", dòng tiền cùng chiều nên xu hướng được khối lượng ủng hộ" : ", nhưng dòng tiền ngược chiều nên xu hướng chưa được khối lượng xác nhận"}.${d.close && sup && res ? ` Từ giá đóng cửa tới hỗ trợ là ${signedPct(sup / d.close - 1)}, tới kháng cự là ${signedPct(res / d.close - 1)}.${sigma && Math.max(res / d.close - 1, 1 - sup / d.close) < sigma ? " Cả hai gần hơn một phiên dao động thường gặp, nên dễ bị xuyên qua." : ""}` : ""}`],
           impact(factors, ["trend_quality", "cmf"]),
         ),
       ];
@@ -152,8 +152,8 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
       return [
         ...(bars.length > 1 ? [chart("Cổ phiếu so với VN-Index", signedBars(bars, "So với VN-Index"))] : []),
         ...explain(
-          rs20 != null && index != null && [WHY, `VN-Index đổi ${signedPct(index)} sau 20 phiên, cổ phiếu đổi ${signedPct(rs20 + index)}.${beta != null ? ` Với beta ${num(beta)}, phần đi theo thị trường chỉ khoảng ${signedPct(beta * index)}; phần còn lại là chuyện riêng của cổ phiếu.` : ""}`],
-          rs10 != null && rs20 != null && [MEANS, `${rs10 < 0 && rs20 < 0 ? "Yếu hơn thị trường ở cả 10 và 20 phiên" : rs10 > 0 && rs20 > 0 ? "Mạnh hơn thị trường ở cả 10 và 20 phiên" : rs10 > rs20 ? "Sức mạnh đang cải thiện ở 10 phiên gần đây" : "Sức mạnh đang giảm ở 10 phiên gần đây"}.${mom != null ? ` Mô hình động lượng kéo dài đà này thành ${signedPct(mom)} cho 10 phiên tới.` : ""}`],
+          rs20 != null && index != null && [WHY, `VN-Index đổi ${signedPct(index)} sau 20 phiên, cổ phiếu đổi ${signedPct(rs20 + index)}.${beta != null ? ` Với beta ${num(beta)}, phần đi theo thị trường khoảng ${signedPct(beta * index)}; phần còn lại là chuyện riêng của cổ phiếu.` : ""}`],
+          rs10 != null && rs20 != null && [MEANS, `${rs10 < 0 && rs20 < 0 ? "Yếu hơn thị trường ở cả 10 và 20 phiên" : rs10 > 0 && rs20 > 0 ? "Mạnh hơn thị trường ở cả 10 và 20 phiên" : rs10 > rs20 ? "Sức mạnh đang cải thiện ở 10 phiên gần đây" : "Sức mạnh đang giảm ở 10 phiên gần đây"}.${mom != null ? ` Riêng động lượng giá của chính cổ phiếu, không so với chỉ số, cho dự phóng ${signedPct(mom)} trong 10 phiên tới.` : ""}`],
           impact(factors, ["alpha_composite"]),
         ),
       ];
@@ -163,10 +163,10 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
       const bars = [["1 phiên", d.index.ret_1d], ["5 phiên", d.index.ret_5d], ["20 phiên", d.index.ret_20d]].flatMap(([label, value]) => (isNum(value) ? [{ label: `VN-Index ${label}`, value }] : []));
       return [
         ...(bars.length ? [chart("Lợi suất VN-Index", signedBars(bars, "Lợi suất VN-Index"))] : []),
-        ...(d.validated && raw ? [{ kind: "table", columns: [{ label: "Nếu VN-Index ở trạng thái", width: 40 }, { label: "Hệ số", align: "right", width: 20 }, { label: "Điểm của mã", align: "right", width: 20 }, { label: "So với mốc 80", width: 20 }], rows: MULTIPLIERS.map(([k, v]): Cell[] => { const score = Math.floor(Math.min(raw * v, 100) * 10) / 10; return [k === regime ? cell(`${REGIMES[k].text} (hiện tại)`) : REGIMES[k].text, num(v), k === regime ? cell(num(score, 1)) : num(score, 1), score >= 80 ? "Đạt" : "Chưa đạt"]; }) } as Block] : []),
+        ...(d.validated && raw ? [{ kind: "table", columns: [{ label: "Nếu VN-Index ở trạng thái", width: 40 }, { label: "Hệ số", align: "right", width: 20 }, { label: "Điểm của mã", align: "right", width: 20 }, { label: "So với mốc 80", width: 20 }], rows: MULTIPLIERS.map(([k, v]): Cell[] => { const score = k === regime && d.score != null ? d.score : Math.floor(Math.min(raw * v, 100) * 10) / 10; return [k === regime ? cell(`${REGIMES[k].text} (hiện tại)`) : REGIMES[k].text, num(v), k === regime ? cell(num(score, 1)) : num(score, 1), score >= 80 ? "Đạt" : "Chưa đạt"]; }) } as Block] : []),
         ...explain(
           [WHY, "Phần lớn cổ phiếu khó đi ngược thị trường chung lâu, nên điểm bị nhân theo trạng thái VN-Index thay vì chỉ cộng thêm."],
-          [MEANS, `Bảng trên giữ nguyên mọi chỉ số của ${d.symbol} và chỉ đổi thị trường. Trạng thái Xu hướng giảm hoặc Biến động mạnh còn chặn hẳn tín hiệu tích cực, dù điểm cao.`],
+          [MEANS, `${d.validated && raw ? `Bảng trên giữ nguyên mọi chỉ số của ${d.symbol} và chỉ đổi thị trường. ` : ""}Trạng thái Xu hướng giảm hoặc Biến động mạnh chặn hẳn tín hiệu tích cực, dù điểm cao.`],
         ),
       ];
     }
@@ -185,7 +185,7 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
     }
     case "simulation_risk": {
       const path = rows(d.research.cone).flatMap((r) => (isNum(r.session) && isNum(r.p05) && isNum(r.p50) && isNum(r.p95) ? [{ k: r.session, p05: r.p05, p50: r.p50, p95: r.p95 }] : []));
-      const end = bins(d.research.terminal_distribution), loss = n(d.sim.lock_risk_prob_loss_gt_3pct);
+      const end = bins(d.research.terminal_distribution), loss = n(d.sim.lock_risk_prob_loss_gt_3pct), mid = n(d.sim.return_p50);
       const last = path[path.length - 1];
       // A bell curve per session with its own width on each side, through the simulated P05, P50 and P95.
       const density = (x: number, k: number) => { const r = path[Math.round(k) - path[0].k], l = (r.p50 - r.p05) / 1.645, u = (r.p95 - r.p50) / 1.645, w = x < r.p50 ? l : u; return (Math.exp(-0.5 * ((x - r.p50) / (w || 1e-6)) ** 2) * 2) / ((l + u) * Math.sqrt(2 * Math.PI) || 1); };
@@ -195,7 +195,7 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
         ...(path.length > 2 ? [chart("Mặt 3D: phân phối lợi suất mô phỏng theo từng phiên", surface({ label: "Mật độ lợi suất mô phỏng theo mức lợi suất và số phiên", xs: range(last.p05 * 1.3, last.p95 * 1.3, 33), ys: path.map((r) => r.k), z: density, xName: "Lợi suất tích luỹ", yName: "Phiên thứ", xText: (v) => signedPct(v, 0), yText: (v) => num(v, 0), zText: (v) => `${num(v, 0)}%` }), "Đỉnh cao và hẹp ở phiên đầu, thấp và rộng dần về sau: càng xa càng khó đoán. Thang màu là mật độ, % kịch bản trên mỗi 1% lợi suất. Đường cong dựng xấp xỉ qua phân vị 5%, 50%, 95% của mô phỏng, trước khi giãn dải.")] : []),
         ...(table.length ? [{ kind: "table", columns: [{ label: `Mức giảm sau ${d.horizon} phiên`, width: 30 }, { label: "Tỷ lệ kịch bản", align: "right", width: 24 }, { label: "Tức giá còn", width: 46 }], rows: [...(loss == null ? [] : [["Giảm hơn 3%", cell(pct(loss), "negative"), below(-0.03)] as Cell[]]), ...table] } as Block] : []),
         ...explain(
-          [WHY, `Mỗi kịch bản bốc lại các phiên đã xảy ra, chỉnh theo biến động hiện tại và chặn ở biên độ ngày. Xu hướng nền gần bằng 0, nên hai phía tăng và giảm khá cân; điều mô phỏng cho biết là độ rộng.`],
+          [WHY, `Mỗi kịch bản bốc lại các phiên đã xảy ra, chỉnh theo biến động hiện tại và chặn ở biên độ ngày. ${mid != null && Math.abs(mid) < 0.01 ? "Trung vị gần 0, nên hai phía tăng và giảm khá cân; điều mô phỏng cho biết là độ rộng." : mid != null ? `Trung vị ${signedPct(mid)} mang theo đà của quá khứ, không phải dự báo chiều giá; điều mô phỏng cho biết là độ rộng.` : ""}`],
           path.length > 2 && [MEANS, `Dải mô phỏng rộng ${num((path[0].p95 - path[0].p05) * 100, 1)} điểm phần trăm sau phiên đầu và ${num((last.p95 - last.p05) * 100, 1)} điểm sau ${last.k} phiên. Rủi ro tăng theo thời gian nắm giữ.`],
           impact(factors, ["lock_safety"], "Đây là nhân tố nặng nhất: 0% kịch bản giảm hơn 3% được 100 điểm, từ 50% trở lên được 0."),
         ),
@@ -239,9 +239,9 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
       ];
     }
     case "data_quality": {
-      const all = Object.values(obj(d.deep.modules)).map(obj), ok = all.filter((m) => m.available !== false).length;
+      const all = Object.values(obj(d.deep.modules)).map(obj), ok = all.filter((m) => m.available !== false).length, stand = d.mod("hmm").state != null && d.mod("hmm").probabilities == null;
       return explain(
-        all.length > 0 && [MEANS, `${ok}/${all.length} mô hình thành phần chạy được. ${ok < all.length ? "Phần thiếu được ghi rõ ở từng module và làm giảm giá trị của kết luận." : "Mọi module phía trên đều dựa trên kết quả thật của lần phân tích này."}`],
+        all.length > 0 && [MEANS, `${stand ? ok - 1 : ok}/${all.length} mô hình thành phần chạy đầy đủ${stand ? "; HMM dùng quy tắc MA20, MA50 thay thế" : ""}. ${ok < all.length ? "Phần thiếu được ghi rõ ở từng module và làm giảm giá trị của kết luận." : ""}`],
         impact(factors, ["data_quality"], "Dữ liệu tốt là điều kiện để đọc báo cáo, không phải lý do để mua."),
       );
     }
@@ -276,7 +276,7 @@ export function insight(id: string, d: Data, factors: Factor[]): Block[] {
         { kind: "table", columns: [{ label: "Đối chiếu các module", width: 46 }, { label: "Trả lời", width: 27 }, { label: "Nghiêng về", width: 27 }], rows: all.map((x): Cell[] => [x.q, cell(x.a, x.tone), x.tone === "positive" ? "Ủng hộ" : x.tone === "negative" ? "Bất lợi" : "Trung tính"]) },
         ...explain(
           [MEANS, `${up}/${all.length} câu trả lời ủng hộ, ${down} bất lợi, ${all.length - up - down} trung tính. ${up && down ? `Phần ủng hộ đến từ module ${list([...new Set(pro)])}; phần bất lợi đến từ module ${list([...new Set(against)])}.` : up ? "Không có câu trả lời bất lợi." : down ? "Không có câu trả lời ủng hộ." : ""}`],
-          [WHY, `Các câu này không ngang nhau: điểm cuối ${d.score == null ? DASH : num(d.score, 1)} đã tính theo trọng số, trong đó rủi ro giảm giá nặng nhất.${d.action ? ` Vì vậy mô hình xếp vào “${d.action.text}”.` : ""}`],
+          [WHY, `Các câu này không ngang nhau: điểm cuối ${d.score == null ? DASH : num(d.score, 1)} đã tính theo trọng số, trong đó rủi ro giảm giá nặng nhất.${d.action ? ` Cùng các điều kiện ở module 15, mô hình xếp vào “${d.action.text}”.` : ""}`],
         ),
       ];
     }
