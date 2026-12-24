@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     signup_trial_plan: str = "pro"
     signup_trial_weekdays: int = 7
     cors_origins: str = "http://localhost:8080,https://quantik.io.vn"
-    rate_limit_per_minute: int = 300
 
     # Google OAuth. Plain GOOGLE_* env is read as fallback in code because
     # pydantic-settings only maps the QUANTIK_ prefix.

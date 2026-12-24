@@ -1,23 +1,21 @@
-"""Structured logging, request context, CORS and rate limiting.
+"""Structured logging, request context and CORS.
 
 Installed on every service app via install(app, settings). Logs go to
 stdout as one JSON object per line so container log collectors can parse
-them. Rate limiting is a per-client-IP fixed window held in memory; the
-gateway is the public edge, this is a backstop inside each service.
+them. Rate limiting lives at the gateway (ADR 0007): a service only sees
+the gateway's address, so a limit here would be shared by every visitor.
 """
 from __future__ import annotations
 
 import json
 import logging
 import sys
-import threading
 import time
 import uuid
 from contextvars import ContextVar
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
@@ -68,34 +66,6 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, per_minute: int = 300):
-        super().__init__(app)
-        self.per_minute = max(per_minute, 1)
-        self._lock = threading.Lock()
-        self._buckets: dict[str, tuple[int, float]] = {}
-
-    async def dispatch(self, request: Request, call_next):
-        if request.url.path.startswith("/health"):
-            return await call_next(request)
-        client = request.client.host if request.client else "unknown"
-        now = time.monotonic()
-        with self._lock:
-            count, window_start = self._buckets.get(client, (0, now))
-            if now - window_start >= 60:
-                count, window_start = 0, now
-            count += 1
-            self._buckets[client] = (count, window_start)
-            over = count > self.per_minute
-        if over:
-            return JSONResponse(
-                status_code=429,
-                content={"code": "RATE_LIMITED", "detail": "too many requests"},
-                headers={"retry-after": "60"},
-            )
-        return await call_next(request)
-
-
 def install(app: FastAPI, settings, service: str) -> None:
     configure_logging(service)
     origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
@@ -106,5 +76,4 @@ def install(app: FastAPI, settings, service: str) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_middleware(RateLimitMiddleware, per_minute=settings.rate_limit_per_minute)
     app.add_middleware(RequestContextMiddleware)
