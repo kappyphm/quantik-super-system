@@ -236,7 +236,7 @@ function summary(d: Data): Section {
   if (volRatio != null) add(volRatio >= 1.2, `Biến động đang tăng, mức 10 phiên bằng ${num(volRatio)} lần mức 60 phiên.`, bad);
   add(d.liquidity.meets_min_adv20 === false, "Giá trị giao dịch chưa đạt ngưỡng thanh khoản tối thiểu.", bad);
   add(d.plan.valid === false, "Không có kế hoạch giao dịch đạt điều kiện.", bad);
-  if (var95 != null) add(var95 < 0, `5% kịch bản xấu nhất lỗ từ ${pct(Math.abs(var95))} trở lên sau ${d.horizon} phiên.`, bad);
+  if (var95 != null) add(var95 < 0, `5% kịch bản xấu nhất giảm từ ${pct(Math.abs(var95))} trở lên sau ${d.horizon} phiên.`, bad);
   if (edge != null) add(d.planValid && edge < 0.1, `Kế hoạch giao dịch chỉ hơn hoà vốn một chút sau phí, kỳ vọng ${num(edge)} ATR.`, bad);
   if (stretch != null) add(stretch > 1.5, `Giá đã đi xa trung bình 20 phiên, cao hơn ${num(stretch, 1)} lần ATR.`, bad);
   add(d.agreement.signal_strong === false && (net ?? 0) > 0, "Các mô hình dự báo chưa đồng thuận đủ mạnh ở chiều tăng.", bad);
