@@ -23,6 +23,8 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@latest --activate
       - run: pnpm install --frozen-lockfile
         working-directory: apps/web
+      - run: pnpm test && pnpm check:i18n && pnpm exec tsc --noEmit && pnpm exec eslint src
+        working-directory: apps/web
       - run: pnpm run build
         working-directory: apps/web
   docker:
