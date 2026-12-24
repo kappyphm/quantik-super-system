@@ -87,7 +87,7 @@ function AnalysisContent() {
 
   // The tab names the stock, so several open reports can be told apart.
   useEffect(() => {
-    if (urlSymbol) document.title = `${t("phan_tich_ma_title", { symbol: urlSymbol })} · QuanTik`;
+    document.title = `${urlSymbol ? t("phan_tich_ma_title", { symbol: urlSymbol }) : t("phan_tich_quant")} · QuanTik`;
   }, [urlSymbol, t]);
 
   function loadHistory(cursor: string | null = pages[pages.length - 1] ?? null) {
@@ -153,6 +153,16 @@ function AnalysisContent() {
     };
   }, [ready, urlSymbol, reloadKey, router]);
 
+  /** A report that has just been made is the latest one, also after a later request fails. */
+  function keepAsSaved(done: AnalysisJob) {
+    if (!done.report || !done.job_id || !done.symbol) return;
+    setSaved({
+      state: "found",
+      symbol: done.symbol,
+      data: { report_id: done.report_id ?? "", job_id: done.job_id, symbol: done.symbol, created_at: done.created_at ?? null, report: done.report },
+    });
+  }
+
   async function openHistoryJob(jobId: string, jobSymbol?: string) {
     setError(null);
     if (jobSymbol && jobSymbol !== urlSymbol) {
@@ -173,7 +183,9 @@ function AnalysisContent() {
     const timer = setInterval(() => {
       getAnalysis(jobId)
         .then((response) => {
-          if (!cancelled) setJob(response);
+          if (cancelled) return;
+          setJob(response);
+          keepAsSaved(response);
         })
         .catch((err: unknown) => {
           if (!cancelled && !redirectIfAuthError(err, router)) {
@@ -198,6 +210,7 @@ function AnalysisContent() {
     try {
       const response = await createAnalysis(urlSymbol);
       setJob(response);
+      keepAsSaved(response);
     } catch (err) {
       if (!redirectIfAuthError(err, router)) setError(errorMessage(err));
     } finally {
@@ -208,6 +221,7 @@ function AnalysisContent() {
 
   function reloadSaved() {
     if (!urlSymbol) return;
+    setJob(null);
     setSaved({ state: "loading", symbol: urlSymbol });
     setReloadKey((key) => key + 1);
   }
@@ -239,6 +253,8 @@ function AnalysisContent() {
   ]).size;
   const viewReport = shownJob ? (shownJob.report ?? null) : savedHere?.state === "found" ? savedHere.data.report : null;
   const viewCreated = shownJob ? shownJob.created_at : savedHere?.state === "found" ? savedHere.data.created_at : null;
+  // A report opened from the history that is not the latest one for this symbol.
+  const older = Boolean(shownJob?.report) && savedHere?.state === "found" && (viewCreated ?? "") < (savedHere.data.created_at ?? "");
   const quotaEnded = usage != null && usage.remaining === 0;
   const usageText = usage ? t("con_luot_hom_nay", { remaining: usage.remaining, limit: usage.limit }) : t("chua_tai_duoc_luot");
   const confirmBox = (
@@ -304,13 +320,18 @@ function AnalysisContent() {
               <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
                 <p className="text-sm text-[var(--muted)]">
                   {quotaEnded ? t("het_luot_phan_tich_ngan", { limit: usage.limit }) : usageText}
-                  {viewCreated ? <span className="max-[640px]:hidden"> · {t("bao_cao_gan_nhat_tao_luc", { time: formatDateTime(viewCreated) })}</span> : null}
+                  {viewCreated ? <span className={older ? "" : "max-[640px]:hidden"}> · {t(older ? "bao_cao_cu_tao_luc" : "bao_cao_gan_nhat_tao_luc", { time: formatDateTime(viewCreated) })}</span> : null}
                 </p>
                 <div className="flex flex-wrap gap-2.5 max-[640px]:w-full max-[640px]:[&>*]:flex-1">
                   {viewReport.deep ? (
                     <a href={`#${FULL_REPORT_ID}`} className="btn-secondary min-h-11">
                       {t("den_bao_cao_tong_quat")}
                     </a>
+                  ) : null}
+                  {older ? (
+                    <button type="button" className="btn-secondary min-h-11" onClick={() => setJob(null)}>
+                      {t("xem_bao_cao_gan_nhat")}
+                    </button>
                   ) : null}
                   {!quotaEnded ? (
                     <button type="button" className="btn-primary min-h-11" disabled={submitting} onClick={() => setConfirming(true)}>
