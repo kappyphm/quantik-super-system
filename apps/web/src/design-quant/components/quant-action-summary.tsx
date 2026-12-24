@@ -37,6 +37,7 @@ export function QuantActionSummary({ report, compact, showAction }: { report: An
   const executable = report.decision.executable;
   const reasons = Array.isArray(report.decision.reason_codes) ? report.decision.reason_codes.map(code => analysisReason(String(code))) : [];
   const horizon = numeric(forecast.horizon);
+  const simHorizon = numeric(simulation.horizon);
   const riskFlag = sl.lock_risk_flag;
   const sizing = trade.sizing_mode === "PERSONALIZED" ? "Theo vốn cá nhân" : trade.sizing_mode === "REFERENCE" ? "Theo vốn tham chiếu" : "Chưa có thông tin vốn";
   return <section aria-label={showAction ? "Hành động thực thi" : "Kế hoạch giao dịch"} className={card}>
@@ -69,7 +70,7 @@ export function QuantActionSummary({ report, compact, showAction }: { report: An
             <Metric id="risk-nav" label="Rủi ro / NAV" term="action_risk_nav" value={percentage(pos.risk_pct_nav)}/>
             <Metric id="rr-tp2" label="R:R TP2 (gộp)" term="action_rr_tp2" value={number(sl.rr2, "x")}/>
             <Metric id="lock-drawdown" label="Sụt giảm T+2" term="action_lock_drawdown" value={percentage(lock.max_dd_lock_pct)}/>
-            <Metric id="lock-loss" label="P(lỗ trên 3% trong T+2)" term="action_lock_loss" value={percentage(lock.prob_loss_gt_3pct)}/>
+            <Metric id="lock-loss" label={`P(lỗ trên 3% ${simHorizon != null ? `sau ${number(simHorizon)} phiên` : "cuối kỳ"})`} term="action_lock_loss" value={percentage(lock.prob_loss_gt_3pct)}/>
             <Metric id="lock-sessions" label="Cửa sổ khóa thanh toán" term="action_lock_sessions" value={number(lock.lock_sessions, " phiên")}/>
           </dl>
           <p className={`mt-4 border-t border-[var(--border)] pt-3 text-[13px] leading-6 ${riskFlag === true ? "text-[var(--negative)]" : "text-[var(--muted)]"}`}><TermHint id="action_lock_flag">Cờ rủi ro T+2</TermHint>: {riskFlag === true ? "Có cảnh báo rủi ro trước khi cổ phiếu về tài khoản." : riskFlag === false ? "Báo cáo không bật cờ cảnh báo T+2; vẫn cần đối chiếu mức lỗ mô phỏng." : "Chưa có kết luận về cờ rủi ro T+2."}</p>

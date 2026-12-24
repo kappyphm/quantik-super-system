@@ -17,9 +17,9 @@ export function quantSummary(report: AnalysisReport): [string,string][] {
  if(phase==='BULL')support.push('mô hình nhận diện pha tăng');else if(phase==='BEAR')risks.push('mô hình nhận diện pha giảm');
  if(cmf!=null&&cmf>0)support.push('giá–khối lượng nghiêng về bên mua');else if(cmf!=null&&cmf<0)risks.push('giá–khối lượng nghiêng về bên bán');
  if(net!=null){if(net>0)support.push(`dự báo sau phí còn +${number(net)}%`);else risks.push(`dự báo sau phí ${number(net)}%`);}
- const dd=num('statistics','stats.max_dd_pct'),lock=num('simulation_risk','simulation_risk.lock_risk.prob_loss_gt_3pct');
+ const dd=num('statistics','stats.max_dd_pct'),lock=num('simulation_risk','simulation_risk.lock_risk.prob_loss_gt_3pct'),horizon=num('simulation_risk','simulation_risk.horizon');
  if(dd!=null&&dd<0)risks.push(`lịch sử từng giảm ${number(Math.abs(dd))}% từ đỉnh`);
- if(lock!=null&&lock>=0&&lock<=100)risks.push(`mô phỏng có ${number(lock)}% khả năng lỗ trên 3% khi chờ cổ phiếu về`);
+ if(lock!=null&&lock>=0&&lock<=100)risks.push(`mô phỏng có ${number(lock)}% khả năng lỗ trên 3% ${horizon!=null?`sau ${number(horizon)} phiên`:'cuối kỳ'}`);
  if(read('liquidity','liquidity.pass')===false)risks.push('khả năng mua bán chưa đạt yêu cầu');
  const missing=Object.entries(report.sections).filter(([key,s])=>key!=='commentary'&&(s.status==='UNAVAILABLE'||s.status==='DISABLED')).length;
  const coverage=num('agreement','fcast.coverage_pct');

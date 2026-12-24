@@ -64,7 +64,8 @@ export default function TermHint({ id, children, definition }: {
         if (!mode)
             return;
         // A tooltip opened in a modal must remain in that modal's top layer.
-        setHost(anchor.current?.closest('dialog[open]') ?? document.body);
+        // Otherwise it stays inside the workspace shell, which defines the theme colours.
+        setHost(anchor.current?.closest('dialog[open]') ?? anchor.current?.closest('.terminal') ?? document.body);
         const place = () => {
             const r = anchor.current?.getBoundingClientRect();
             if (!r)

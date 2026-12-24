@@ -1,0 +1,52 @@
+/** Colour roles; each renderer maps them to its own palette. */
+export type Role =
+  | "ink"
+  | "muted"
+  | "grid"
+  | "axis"
+  | "track"
+  | "surface"
+  | "primary"
+  | "accent"
+  | "positive"
+  | "negative"
+  | "neutral";
+
+export type Tone = "positive" | "negative" | "neutral";
+
+export type Shape =
+  | { t: "line"; x1: number; y1: number; x2: number; y2: number; c: Role; w?: number; dash?: boolean }
+  | { t: "rect"; x: number; y: number; w: number; h: number; c: Role; r?: number; o?: number }
+  | { t: "poly"; pts: [number, number][]; c: Role; w?: number }
+  | { t: "area"; pts: [number, number][]; c: Role; o: number }
+  | { t: "dot"; x: number; y: number; c: Role; r?: number }
+  | { t: "text"; x: number; y: number; s: string; c?: Role; a?: "start" | "middle" | "end"; b?: boolean };
+
+/** Drawn at the width the renderer has, so text keeps its size on every screen and on paper. */
+export type Chart = { height: (width: number) => number; label: string; draw: (width: number) => Shape[] };
+
+export type Cell = string | { text: string; tone?: Tone; strong?: boolean };
+export type Column = { label: string; align?: "left" | "right"; width: number };
+
+export type Block =
+  | { kind: "lead"; text: string }
+  | { kind: "text"; text: string }
+  | { kind: "note"; text: string }
+  | { kind: "heading"; text: string }
+  | { kind: "bullets"; title?: string; tone?: Tone; items: string[] }
+  | { kind: "kpis"; items: { label: string; value: string; note?: string; tone?: Tone }[] }
+  | { kind: "table"; columns: Column[]; rows: Cell[][] }
+  | { kind: "chart"; title: string; chart: Chart; legend?: { c: Role; text: string }[]; note?: string }
+  | { kind: "columns"; columns: Block[][] };
+
+export type Section = { id: string; title: string; blocks: Block[] };
+
+export type FullReport = {
+  symbol: string;
+  session: string;
+  createdAt: string;
+  headline: string;
+  fileName: string;
+  sections: Section[];
+  disclaimer: string;
+};

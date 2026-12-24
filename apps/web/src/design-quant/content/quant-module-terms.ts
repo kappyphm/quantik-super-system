@@ -346,7 +346,7 @@ export const quantModuleTerms: TermDefinition[] = [
     "formulaLatex": "P_{up}=100\\frac{\\sum_{i=1}^{M}\\mathbf1(P_H^{(i)}>P_0)}{M}",
     "variables": "M: số kịch bản; H: horizon. Không xét TP/SL chạm trước và chưa mặc nhiên trừ chi phí.",
     "example": "560/1.000 kịch bản kết thúc trên P0 tương ứng 56% tăng cuối kỳ.",
-    "usage": "Đọc cùng phân phối lỗ và rủi ro T-lock; khác đồng thuận mô hình và win rate lịch sử.",
+    "usage": "Đọc cùng phân phối lỗ và khả năng lỗ trên 3% cuối kỳ; khác đồng thuận mô hình và win rate lịch sử.",
     "parameters": "Dùng cửa sổ, đơn vị và phiên bản cấu hình của báo cáo đang xem.",
     "conditions": "Chỉ đọc khi nguồn có dữ liệu hợp lệ. Trường không công bố được giữ là thiếu; không thay bằng dữ liệu mẫu.",
     "limitations": "Chỉ số cần được đọc cùng bằng chứng, giới hạn và quyết định của toàn báo cáo.",

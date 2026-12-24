@@ -1,0 +1,312 @@
+import type { Chart, Role, Shape } from "./types";
+import { dayShort, num, pct, signedPct, vnd } from "./format";
+
+const FONT = 8;
+/** Rough text width in chart units, for placing labels without collisions. */
+const textWidth = (s: string) => s.length * FONT * 0.54;
+
+function niceStep(span: number, count: number): number {
+  const raw = span / Math.max(count, 1);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+}
+
+/** Clean ticks that cover [lo, hi]. */
+function ticks(lo: number, hi: number, count: number): number[] {
+  const step = niceStep(hi - lo || 1, count);
+  const out: number[] = [];
+  for (let i = Math.floor(lo / step + 1e-9); i <= Math.ceil(hi / step - 1e-9); i += 1) out.push(i * step);
+  return out;
+}
+
+const axisPct = (v: number, step: number) => pct(v, Math.abs(step * 100 - Math.round(step * 100)) > 1e-6 ? 1 : 0);
+
+function frame(w: number, h: number, lo: number, hi: number, opts: { left?: number; right?: number; bottom?: number; top?: number; count?: number } = {}) {
+  const { left = 34, right = 6, bottom = 16, top = 8, count = 4 } = opts;
+  const at = ticks(lo, hi, count);
+  const min = at[0], max = at[at.length - 1];
+  const step = at[1] - at[0];
+  const y = (v: number) => top + ((max - v) / (max - min || 1)) * (h - top - bottom);
+  const shapes: Shape[] = at.flatMap((v): Shape[] => [
+    { t: "line", x1: left, y1: y(v), x2: w - right, y2: y(v), c: Math.abs(v) < step / 1e6 ? "axis" : "grid", w: 0.6 },
+    { t: "text", x: left - 5, y: y(v) + 2.8, s: axisPct(v, step), c: "muted", a: "end" },
+  ]);
+  return { left, right, bottom, y, x0: left, x1: w - right, base: h - bottom, shapes };
+}
+
+/** Evenly spaced date labels that never touch each other or the edges. */
+function dateAxis(dates: string[], x: (i: number) => number, y: number, width: number): Shape[] {
+  const n = Math.max(2, Math.min(7, Math.floor(width / 52)));
+  return Array.from({ length: n }, (_, k) => Math.round((k * (dates.length - 1)) / (n - 1))).map(
+    (i, k): Shape => ({ t: "text", x: x(i), y, s: dayShort(dates[i]), c: "muted", a: k === 0 ? "start" : k === n - 1 ? "end" : "middle" }),
+  );
+}
+
+const STATE_ROLE: Record<string, Role> = { BULL: "positive", SIDEWAY: "neutral", BEAR: "negative" };
+
+export type FactorBar = { label: string; got: number; max: number };
+
+/** Points earned against the maximum each factor can give. */
+export function factorBars(rows: FactorBar[]): Chart {
+  const row = 15.5;
+  return {
+    height: () => rows.length * row + 2,
+    label: rows.map((r) => `${r.label} ${num(r.got, 1)} trên ${num(r.max, 0)}`).join("; "),
+    draw: (w) => {
+      const left = Math.min(128, Math.max(w * 0.38, 98)), right = 28;
+      const scale = (w - left - right) / Math.max(...rows.map((r) => r.max));
+      return rows.flatMap((r, i): Shape[] => {
+        const y = i * row + 3;
+        return [
+          { t: "text", x: 0, y: y + 7.6, s: r.label },
+          { t: "rect", x: left, y, w: r.max * scale, h: 9, c: "track", r: 2 },
+          { t: "rect", x: left, y, w: Math.max(r.got * scale, 0.5), h: 9, c: "primary", r: 2 },
+          { t: "text", x: left + r.max * scale + 5, y: y + 7.6, s: num(r.got, 1), b: true },
+        ];
+      });
+    },
+  };
+}
+
+/** The 0–100 scale with its rank bands and the current score. */
+export function scoreScale(score: number, bands: { from: number; label: string }[]): Chart {
+  const asc = [...bands].sort((a, b) => a.from - b.from);
+  return {
+    height: () => 50,
+    label: `Điểm ${num(score, 1)} trên thang 0 đến 100`,
+    draw: (w) => {
+      const x = (v: number) => (v / 100) * w;
+      const roles: Role[] = ["negative", "negative", "neutral", "positive", "positive"];
+      const out: Shape[] = asc.flatMap((b, i): Shape[] => {
+        const end = asc[i + 1]?.from ?? 100, now = score >= b.from && (score < end || end === 100);
+        // Narrow screens have room for the current band's name only.
+        const last = i === asc.length - 1;
+        const name: Shape[] = now || w >= 360 ? [{ t: "text", x: last ? w : x(b.from) + 1, y: 37, s: b.label, c: now ? "ink" : "muted", b: now, a: last ? "end" : "start" }] : [];
+        return [
+          { t: "rect", x: x(b.from), y: 18, w: x(end - b.from) - 1.5, h: 9, c: roles[i], r: 1.5, o: now ? 0.95 : 0.22 },
+          ...name,
+          { t: "text", x: x(b.from) + 1, y: 47, s: String(b.from), c: "muted" },
+        ];
+      });
+      const at = x(Math.min(Math.max(score, 0), 100)), label = num(score, 1), half = textWidth(label) / 2 + 2;
+      out.push(
+        { t: "text", x: Math.min(Math.max(at, half), w - half), y: 9, s: label, a: "middle", b: true },
+        { t: "line", x1: at, y1: 12, x2: at, y2: 28, c: "ink", w: 1.6 },
+        { t: "text", x: w, y: 47, s: "100", c: "muted", a: "end" },
+      );
+      return out;
+    },
+  };
+}
+
+/** Trend state per session as a strip. */
+export function regimeStrip(days: { date: string; state: string }[]): Chart {
+  return {
+    height: () => 40,
+    label: `Trạng thái xu hướng từ ${dayShort(days[0].date)} đến ${dayShort(days[days.length - 1].date)}`,
+    draw: (w) => {
+      const step = w / days.length;
+      const runs: { from: number; to: number; state: string }[] = [];
+      days.forEach((d, i) => {
+        const last = runs[runs.length - 1];
+        if (last && last.state === d.state) last.to = i + 1;
+        else runs.push({ from: i, to: i + 1, state: d.state });
+      });
+      return [
+        ...runs.map((r): Shape => ({ t: "rect", x: r.from * step, y: 4, w: Math.max((r.to - r.from) * step - 0.8, 0.4), h: 18, c: STATE_ROLE[r.state] ?? "axis" })),
+        ...dateAxis(days.map((d) => d.date), (i) => (i / Math.max(days.length - 1, 1)) * w, 35, w),
+      ];
+    },
+  };
+}
+
+export function drawdownArea(points: { date: string; value: number }[]): Chart {
+  const low = points.reduce((a, b) => (b.value < a.value ? b : a));
+  return {
+    height: () => 130,
+    label: `Mức giảm từ đỉnh, sâu nhất ${pct(low.value)}`,
+    draw: (w) => {
+      const f = frame(w, 130, low.value, 0);
+      const x = (i: number) => f.x0 + (i / Math.max(points.length - 1, 1)) * (f.x1 - f.x0);
+      const line = points.map((p, i): [number, number] => [x(i), f.y(p.value)]);
+      const li = points.indexOf(low);
+      const s = pct(low.value);
+      const side = x(li) + textWidth(s) + 12 > f.x1 ? -1 : 1;
+      return [
+        ...f.shapes,
+        { t: "area", pts: [[x(0), f.y(0)], ...line, [x(points.length - 1), f.y(0)]], c: "negative", o: 0.12 },
+        { t: "poly", pts: line, c: "negative", w: 1.2 },
+        { t: "dot", x: x(li), y: f.y(low.value), c: "negative" },
+        { t: "text", x: x(li) + 7 * side, y: f.y(low.value) + 3, s, a: side < 0 ? "end" : "start", b: true },
+        ...dateAxis(points.map((p) => p.date), x, 126, w),
+      ];
+    },
+  };
+}
+
+export type Bin = { lower: number; upper: number; probability: number };
+
+/** Histogram of returns; `mark` draws one named reference level. */
+export function histogram(bins: Bin[], label: string, mark?: { value: number; name: string }): Chart {
+  return {
+    height: () => 128,
+    label,
+    draw: (w) => {
+      // The reference label sits above the plot so that it never covers a bar.
+      const f = frame(w, 128, 0, Math.max(...bins.map((b) => b.probability)), { left: 26, top: mark ? 18 : 8, count: 3 });
+      const lo = bins[0].lower, hi = bins[bins.length - 1].upper;
+      const x = (v: number) => f.x0 + ((v - lo) / (hi - lo || 1)) * (f.x1 - f.x0);
+      const out: Shape[] = [...f.shapes];
+      for (const b of bins) {
+        if (b.probability <= 0) continue;
+        out.push({
+          t: "rect", x: x(b.lower) + 0.5, y: f.y(b.probability), w: Math.max(x(b.upper) - x(b.lower) - 1, 0.5), h: f.base - f.y(b.probability),
+          c: (b.lower + b.upper) / 2 < 0 ? "negative" : "primary", o: 0.85,
+        });
+      }
+      const at = ticks(lo, hi, 4).filter((v) => v >= lo && v <= hi);
+      const step = at.length > 1 ? at[1] - at[0] : 0.01;
+      out.push(...at.map((v): Shape => ({ t: "text", x: x(v), y: 124, s: axisPct(v, step), c: "muted", a: "middle" })));
+      if (mark && mark.value > lo && mark.value < hi) {
+        const s = `${mark.name} ${pct(mark.value)}`;
+        const right = x(mark.value) - textWidth(s) - 4 < f.x0;
+        out.push(
+          { t: "line", x1: x(mark.value), y1: 2, x2: x(mark.value), y2: f.base, c: "muted", w: 1, dash: true },
+          { t: "text", x: x(mark.value) + (right ? 4 : -4), y: 9, s, a: right ? "start" : "end", b: true },
+        );
+      }
+      return out;
+    },
+  };
+}
+
+/** Horizontal bars of percentages sharing one baseline. */
+export function pctBars(rows: { label: string; value: number; strong?: boolean }[], label: string): Chart {
+  const row = 22;
+  return {
+    height: () => rows.length * row + 2,
+    label,
+    draw: (w) => {
+      const left = Math.min(96, w * 0.42), right = 34;
+      const max = Math.max(...rows.map((r) => r.value), 1e-9);
+      return rows.flatMap((r, i): Shape[] => {
+        const y = i * row + 5, len = (r.value / max) * (w - left - right);
+        return [
+          { t: "text", x: 0, y: y + 8.6, s: r.label },
+          { t: "rect", x: left, y, w: Math.max(len, 0.5), h: 11, c: r.strong ? "accent" : "primary", r: 2 },
+          { t: "text", x: left + len + 5, y: y + 8.6, s: pct(r.value), b: true },
+        ];
+      });
+    },
+  };
+}
+
+export type ConeRow = { session: number; p05: number; p25: number; p50: number; p75: number; p95: number };
+
+export function cone(rows: ConeRow[]): Chart {
+  const all: ConeRow[] = [{ session: 0, p05: 0, p25: 0, p50: 0, p75: 0, p95: 0 }, ...rows];
+  const last = all[all.length - 1];
+  return {
+    height: () => 170,
+    label: `Dải lợi suất mô phỏng sau ${last.session} phiên, từ ${signedPct(last.p05)} đến ${signedPct(last.p95)}`,
+    draw: (w) => {
+      const f = frame(w, 170, Math.min(...all.map((r) => r.p05)), Math.max(...all.map((r) => r.p95)), { right: 44, count: 5 });
+      const x = (s: number) => f.x0 + (s / last.session) * (f.x1 - f.x0);
+      const band = (lo: "p05" | "p25", hi: "p95" | "p75"): [number, number][] => [
+        ...all.map((r): [number, number] => [x(r.session), f.y(r[hi])]),
+        ...[...all].reverse().map((r): [number, number] => [x(r.session), f.y(r[lo])]),
+      ];
+      const out: Shape[] = [
+        ...f.shapes,
+        { t: "area", pts: band("p05", "p95"), c: "primary", o: 0.14 },
+        { t: "area", pts: band("p25", "p75"), c: "primary", o: 0.26 },
+        { t: "poly", pts: all.map((r) => [x(r.session), f.y(r.p50)]), c: "accent", w: 1.6 },
+        { t: "dot", x: x(last.session), y: f.y(last.p50), c: "accent" },
+      ];
+      let floor = -Infinity;
+      for (const key of ["p95", "p75", "p50", "p25", "p05"] as const) {
+        const y = Math.max(f.y(last[key]) + 2.8, floor + 9);
+        floor = y;
+        out.push({ t: "text", x: f.x1 + 6, y, s: signedPct(last[key]), b: key === "p50" });
+      }
+      const every = last.session > 6 && w < 300 ? 2 : 1;
+      for (let s = 0; s <= last.session; s += every) out.push({ t: "text", x: x(s), y: 166, s: s === 0 ? "Phiên 0" : String(s), c: "muted", a: "middle" });
+      return out;
+    },
+  };
+}
+
+export type Level = { label: string; price: number; role: Role };
+
+/** Label rows as offsets from the scale: near and far, above and below. */
+const LADDER_SLOTS = [-18, 17, -41, 40];
+
+/** Gives each level the first label row where it touches no other label. */
+function ladderLayout(sorted: Level[], w: number) {
+  const pad = 34, lo = sorted[0].price, hi = sorted[sorted.length - 1].price;
+  const used = LADDER_SLOTS.map(() => [] as [number, number][]);
+  const placed = sorted.map((l) => {
+    const x = pad + ((l.price - lo) / (hi - lo || 1)) * (w - pad * 2);
+    const half = Math.max(textWidth(l.label), textWidth(vnd(l.price))) / 2 + 3;
+    const cx = Math.min(Math.max(x, half), w - half);
+    const free = used.findIndex((u) => u.every(([a, b]) => cx + half <= a || cx - half >= b));
+    const slot = free < 0 ? LADDER_SLOTS.length - 1 : free;
+    used[slot].push([cx - half, cx + half]);
+    return { ...l, x, cx, slot };
+  });
+  const mid = used[2].length ? 56 : 33;
+  return { placed, mid, h: mid + (used[3].length ? 56 : used[1].length ? 33 : 8) };
+}
+
+/** Price levels on one horizontal scale. */
+export function priceLadder(levels: Level[]): Chart {
+  const sorted = [...levels].sort((a, b) => a.price - b.price);
+  return {
+    height: (w) => ladderLayout(sorted, w).h,
+    label: sorted.map((l) => `${l.label} ${vnd(l.price)}`).join("; "),
+    draw: (w) => {
+      const { placed, mid } = ladderLayout(sorted, w);
+      const out: Shape[] = [{ t: "line", x1: 0, y1: mid, x2: w, y2: mid, c: "axis", w: 1.2 }];
+      const stop = placed.find((l) => l.role === "negative"), now = placed.find((l) => l.role === "ink");
+      const top = [...placed].reverse().find((l) => l.role === "positive");
+      if (stop && now) out.push({ t: "rect", x: stop.x, y: mid - 3, w: Math.max(now.x - stop.x, 0), h: 6, c: "negative", o: 0.25 });
+      if (top && now) out.push({ t: "rect", x: now.x, y: mid - 3, w: Math.max(top.x - now.x, 0), h: 6, c: "positive", o: 0.25 });
+      for (const l of placed) {
+        const y = mid + LADDER_SLOTS[l.slot], above = y < mid;
+        out.push({ t: "line", x1: l.x, y1: above ? y + 7 : y - 7, x2: l.x, y2: mid, c: "axis", w: 0.6 });
+        out.push({ t: "text", x: l.cx, y: above ? y - 6 : y + 2, s: l.label, c: "muted", a: "middle" });
+        out.push({ t: "text", x: l.cx, y: above ? y + 4 : y + 12, s: vnd(l.price), a: "middle", b: true });
+      }
+      out.push(...placed.map((l): Shape => ({ t: "dot", x: l.x, y: mid, c: l.role })));
+      return out;
+    },
+  };
+}
+
+/** Autocorrelation columns with the 95% noise band. */
+export function autocorrelation(lags: { lag: number; value: number }[], band: number | null): Chart {
+  return {
+    height: () => 120,
+    label: lags.map((l) => `trễ ${l.lag}: ${num(l.value)}`).join("; "),
+    draw: (w) => {
+      const reach = Math.max(...lags.map((l) => Math.abs(l.value)), band ?? 0) * 1.1;
+      const at = ticks(-reach, reach, 4);
+      const min = at[0], max = at[at.length - 1], left = 28, base = 104;
+      const y = (v: number) => 8 + ((max - v) / (max - min)) * (base - 8);
+      const step = (w - left) / lags.length;
+      const out: Shape[] = at.flatMap((v): Shape[] => [
+        { t: "line", x1: left, y1: y(v), x2: w, y2: y(v), c: Math.abs(v) < 1e-9 ? "axis" : "grid", w: 0.6 },
+        { t: "text", x: left - 5, y: y(v) + 2.8, s: num(v, 2), c: "muted", a: "end" },
+      ]);
+      lags.forEach((l, i) => {
+        const bw = Math.min(step * 0.5, 16), cx = left + (i + 0.5) * step;
+        out.push(
+          { t: "rect", x: cx - bw / 2, y: Math.min(y(l.value), y(0)), w: bw, h: Math.max(Math.abs(y(l.value) - y(0)), 0.5), c: band != null && Math.abs(l.value) > band ? "accent" : "primary", r: 1.5 },
+          { t: "text", x: cx, y: 116, s: String(l.lag), c: "muted", a: "middle" },
+        );
+      });
+      if (band != null) for (const v of [band, -band]) out.push({ t: "line", x1: left, y1: y(v), x2: w, y2: y(v), c: "muted", w: 1, dash: true });
+      return out;
+    },
+  };
+}
