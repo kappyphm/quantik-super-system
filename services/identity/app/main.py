@@ -14,7 +14,7 @@ import jwt as pyjwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -108,17 +108,45 @@ def get_plan_by_code(session: Session, code: str) -> Plan | None:
 
 
 def active_subscription(session: Session, account_id: str) -> Subscription | None:
+    """The term in force now. A paid plan wins over a free one, which lasts longer."""
     now = datetime.now(timezone.utc)
     stmt = (
         select(Subscription)
+        .outerjoin(Plan, Plan.id == Subscription.plan_id)
         .where(
             Subscription.account_id == account_id,
             Subscription.status == "active",
+            Subscription.valid_from <= now,
             Subscription.valid_until > now,
         )
-        .order_by(Subscription.valid_until.desc())
+        .order_by(case((Plan.price_vnd > 0, 0), else_=1), Subscription.valid_until.desc())
     )
     return session.scalar(stmt)
+
+
+def as_utc(value: datetime) -> datetime:
+    """SQLite returns naive datetimes; every stored value is UTC."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def paid_through(session: Session, account_id: str) -> datetime | None:
+    """End of the last paid-plan term that has not ended, terms still to start included."""
+    end = session.scalar(
+        select(func.max(Subscription.valid_until))
+        .join(Plan, Plan.id == Subscription.plan_id)
+        .where(
+            Subscription.account_id == account_id,
+            Subscription.status == "active",
+            Subscription.valid_until > datetime.now(timezone.utc),
+            Plan.price_vnd > 0,
+        )
+    )
+    return as_utc(end) if end is not None else None
+
+
+def lock_account(session: Session, account_id: str) -> None:
+    """Serialise grants per account, so two payments never start at the same moment."""
+    session.execute(select(Account.id).where(Account.id == account_id).with_for_update())
 
 
 def effective_plan(session: Session, account_id: str) -> Plan:
@@ -529,6 +557,12 @@ def me(account: Account = Depends(require_account), session: Session = Depends(g
         used = bucket.used if bucket else 0
         usage[kind] = {"used": used, "limit": limit, "remaining": max(limit - used, 0), "date": today}
     sub = active_subscription(session, account.id)
+    # The end of access, not of the current term: renewals queue behind it.
+    until = None
+    if sub is not None:
+        until = as_utc(sub.valid_until)
+        if plan.price_vnd > 0:
+            until = max(until, paid_through(session, account.id) or until)
     return {
         "account": account_view(account),
         "plan": plan_view(plan),
@@ -536,8 +570,8 @@ def me(account: Account = Depends(require_account), session: Session = Depends(g
             {
                 "id": sub.id,
                 "plan_code": sub.plan_code,
-                "valid_from": sub.valid_from.isoformat(),
-                "valid_until": sub.valid_until.isoformat(),
+                "valid_from": as_utc(sub.valid_from).isoformat(),
+                "valid_until": until.isoformat(),
             }
             if sub
             else None
@@ -953,7 +987,7 @@ def maybe_grant_signup_trial(session: Session, account: Account) -> Subscription
             UsageLedger.ref_type == "signup_trial",
         )
     )
-    if granted is not None or active_subscription(session, account.id) is not None:
+    if granted is not None or active_subscription(session, account.id) is not None or paid_through(session, account.id):
         return None
     plan = get_plan_by_code(session, settings.signup_trial_plan)
     if plan is None:
@@ -977,16 +1011,32 @@ def maybe_grant_signup_trial(session: Session, account: Account) -> Subscription
     return sub
 
 
+def settle_order(session: Session, order: Order) -> Subscription | None:
+    """Mark an order paid and grant its term. None when it was already settled."""
+    lock_account(session, order.account_id)
+    # Another request may have settled the order while this one waited for the lock.
+    session.refresh(order)
+    if order.status == "paid":
+        return None
+    order.status = "paid"
+    order.paid_at = datetime.now(timezone.utc)
+    return grant_subscription(session, order)
+
+
 def grant_subscription(session: Session, order: Order) -> Subscription:
+    """A paid term starts when the paid terms already owned end (ADR 0031)."""
     plan = session.get(Plan, order.plan_id)
     now = datetime.now(timezone.utc)
+    start = now
+    if plan is not None and plan.price_vnd > 0:
+        start = max(now, paid_through(session, order.account_id) or now)
     sub = Subscription(
         account_id=order.account_id,
         plan_id=order.plan_id,
         plan_code=order.plan_code,
         status="active",
-        valid_from=now,
-        valid_until=now + timedelta(days=plan.duration_days if plan else 30),
+        valid_from=start,
+        valid_until=start + timedelta(days=plan.duration_days if plan else 30),
     )
     session.add(sub)
     session.add(
@@ -1044,12 +1094,10 @@ async def payos_webhook(request: Request, session: Session = Depends(get_session
         return {"success": True}
     if code not in ("00", "0"):
         return {"success": False, "code": code}
-    if order.status == "paid":
-        return {"success": True, "already_paid": True}
-    order.status = "paid"
-    order.paid_at = datetime.now(timezone.utc)
-    sub = grant_subscription(session, order)
+    sub = settle_order(session, order)
     session.commit()
+    if sub is None:
+        return {"success": True, "already_paid": True}
     session.refresh(sub)
     return {"success": True, "subscription_id": sub.id, "plan_code": sub.plan_code}
 
@@ -1105,10 +1153,10 @@ def admin_reconcile_order(
         return {"success": True, "already_paid": True, "order": order_view(order)}
     if order.status != "pending":
         raise HTTPException(status_code=409, detail={"code": "ORDER_NOT_PENDING"})
-    order.status = "paid"
-    order.paid_at = datetime.now(timezone.utc)
-    sub = grant_subscription(session, order)
+    sub = settle_order(session, order)
     session.commit()
+    if sub is None:
+        return {"success": True, "already_paid": True, "order": order_view(order)}
     session.refresh(sub)
     session.refresh(order)
     return {
