@@ -52,7 +52,7 @@ function AlphaEvidence({ report, metrics, agreementId, compact, onSelect }: { re
   const residualReason = typeof residual.reason === "string" ? reasons[residual.reason] : undefined;
   const agreement = readableMetrics(report.sections.agreement), fcast = record(agreement.fcast);
   return <div className="grid min-w-0 gap-5">
-    <div className="max-w-4xl"><p className="text-[13px] font-medium tracking-widest text-[var(--accent)]">KẾT QUẢ CỦA {report.symbol}</p><h4 className="mt-2 text-lg font-medium leading-8">{momRead}; {forecastRead}.</h4><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]">Hurst: {regimes[regime] || "chưa có nhãn trạng thái"}. Cấu trúc chuỗi và hướng dự báo được đọc riêng.</p></div>
+    <div className="max-w-4xl"><p className="text-[13px] font-medium tracking-widest text-[var(--accent)]">KẾT QUẢ CỦA {report.symbol}</p><h4 className="mt-2 text-lg font-medium leading-8">{momRead}; {forecastRead}.</h4><p className="mt-2 text-[13px] leading-6 text-[var(--muted)]">Hurst: {regimes[regime] || "chưa có nhãn trạng thái"}. Trên mẫu ngắn, Hurst thường vượt 0,5 cả khi giá đi ngẫu nhiên, nên không dùng để kết luận xu hướng.</p></div>
     <div className={`grid min-w-0 gap-3 ${compact ? "" : "xl:grid-cols-3"}`}>
       <article aria-label="Bằng chứng Momentum" className="min-w-0 rounded border border-[var(--border)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]"><h5 className="font-medium"><TermHint id="module_momentum">Momentum</TermHint></h5><span className="text-[var(--muted)]">Điểm có dấu</span></div>

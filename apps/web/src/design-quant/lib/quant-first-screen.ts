@@ -142,14 +142,14 @@ export function buildFirstScreen(report: AnalysisReport, today: Date): FirstScre
   if (code === "BUY_NOW" && net != null && net <= 0) lines.push("Dự báo sau chi phí không dương. Dự báo này chưa chứng minh được khả năng đoán chiều giá.");
 
   const risks: FirstScreen["risks"] = [];
-  if (obj(deep.liquidity).meets_min_adv20 === false) risks.push({ value: null, text: "Thanh khoản thấp, có thể khó bán đúng giá." });
+  if (obj(deep.liquidity).meets_min_adv20 === false) risks.push({ value: null, text: "Thanh khoản thấp, có thể khó bán đúng giá" });
   const r1 = num(index.ret_1d), r5 = num(index.ret_5d), r20 = num(index.ret_20d);
-  if (regime === "CRISIS" && r1 != null && r5 != null) risks.push({ value: null, text: `VNINDEX biến động mạnh: 1 phiên ${percent(r1)}, 5 phiên ${percent(r5)}.` });
+  if (regime === "CRISIS" && r1 != null && r5 != null) risks.push({ value: null, text: `VNINDEX biến động mạnh: 1 phiên ${percent(r1)}, 5 phiên ${percent(r5)}` });
   if (regime === "BEAR" && r20 != null) risks.push({ value: percent(r20), text: "mức thay đổi của VNINDEX trong 20 phiên" });
   const loss = simulated ? num(sim.lock_risk_prob_loss_gt_3pct) : null, low = simulated ? num(sim.return_p05) : null;
   if (loss != null) risks.push({ value: percent(loss), text: `kịch bản mô phỏng có giá giảm hơn 3% sau ${horizon} phiên, chưa tính phí` });
   if (low != null) risks.push({ value: percent(low), text: `cận dưới của dải dự báo ${horizon} phiên${low < 0 ? ". Giá vẫn có thể giảm sâu hơn" : ""}` });
-  if (loss == null && low == null) risks.push({ value: null, text: "Chưa tính được rủi ro mô phỏng. Không có nghĩa là không có rủi ro." });
+  if (loss == null && low == null) risks.push({ value: null, text: "Chưa tính được rủi ro mô phỏng. Không có nghĩa là không có rủi ro" });
   const drawdown = num(stats.max_drawdown);
   if (drawdown != null && drawdown < 0) risks.push({ value: percent(drawdown), text: "mức giảm sâu nhất từ đỉnh trong dữ liệu đã dùng" });
 
@@ -160,7 +160,7 @@ export function buildFirstScreen(report: AnalysisReport, today: Date): FirstScre
       title: "Để thành tín hiệu tích cực cần đủ ba điều",
       items: [
         { met: rawScore != null && rawScore >= SCORE_HIGH, text: `Điểm từ ${SCORE_HIGH} trở lên (hiện ${now})` },
-        { met: ["BULL", "NEUTRAL", "WEAK"].includes(regime), text: `VNINDEX không giảm mạnh và xác định được (hiện: ${REGIMES[regime] ?? "Chưa xác định"})` },
+        { met: ["BULL", "NEUTRAL", "WEAK"].includes(regime), text: `VNINDEX không ở trạng thái Giảm, Biến động mạnh hay Chưa xác định (hiện: ${REGIMES[regime] ?? "Chưa xác định"})` },
         { met: valid, text: "Kế hoạch giá hợp lệ trong mô phỏng", note: valid ? undefined : PLAN_NOTES[String(plan.reason ?? "")] },
       ],
     };
@@ -171,7 +171,7 @@ export function buildFirstScreen(report: AnalysisReport, today: Date): FirstScre
     }
     change = { title: "Để ra khỏi nhóm điểm thấp", items };
   } else if (known && code === "BUY_NOW") {
-    change = { title: "Khi nào kết luận đổi", items: [], text: `Điểm dưới ${SCORE_HIGH}, VNINDEX giảm mạnh hoặc chưa xác định, hoặc kế hoạch giá không hợp lệ.` };
+    change = { title: "Khi nào kết luận đổi", items: [], text: `Điểm dưới ${SCORE_HIGH}, VNINDEX chuyển sang Giảm, Biến động mạnh hay Chưa xác định, hoặc kế hoạch giá không hợp lệ.` };
   }
 
   const factors = obj(final.factors), weights = obj(final.weights);
