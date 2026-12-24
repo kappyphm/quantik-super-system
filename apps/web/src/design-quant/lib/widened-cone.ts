@@ -1,7 +1,8 @@
 /**
  * The published 90% band is already widened by `band_scale`; the per-session cone is not.
- * Widening the cone with the same factor and formula keeps every chart equal to the band
- * (ADR 0028, ADR 0030). A session can never leave the compounded daily price limit.
+ * Widening P05 and P95 with the same factor and formula keeps every chart equal to the band
+ * (ADR 0030). The factor was validated for those two only, so P25, P50 and P75 stay as
+ * simulated. A session can never leave the compounded daily price limit.
  */
 export type ConeRow = { session: number; p05: number; p25: number; p50: number; p75: number; p95: number };
 
@@ -21,8 +22,7 @@ export function widenedCone(cone: unknown, sim: Record<string, unknown>): ConeRo
     const lowest = limit == null ? -Infinity : (1 - limit) ** session - 1;
     const highest = limit == null ? Infinity : (1 + limit) ** session - 1;
     const wide = (x: number) => Math.min(highest, Math.max(lowest, Math.expm1(mid + k * (Math.log1p(x) - mid))));
-    // The median keeps its simulated value, so the inner band must not cross it.
-    return [{ session, p05: wide(p05), p25: Math.min(wide(p25), p50), p50, p75: Math.max(wide(p75), p50), p95: wide(p95) }];
+    return [{ session, p05: Math.min(wide(p05), p25), p25, p50, p75, p95: Math.max(wide(p95), p75) }];
   });
   const last = out[out.length - 1];
   if (last && isNum(sim.return_p05) && isNum(sim.return_p95) && last.session === sim.horizon_sessions) {

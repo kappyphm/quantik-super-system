@@ -188,18 +188,19 @@ function BlockView({ block, width }: { block: Block; width: number }): ReactNode
 
 /** Blocks that open a section: its text and the first figure stay on the page of the title. */
 function openingCount(blocks: Block[]): number {
-  const first = blocks.findIndex((b) => b.kind !== "lead" && b.kind !== "text");
-  return first >= 0 && (blocks[first].kind === "chart" || blocks[first].kind === "columns" || isShortTable(blocks[first])) ? first + 1 : Math.max(first, 0);
+  const first = blocks.findIndex((b) => b.kind !== "lead" && b.kind !== "text" && b.kind !== "note");
+  if (first < 0) return blocks.length;
+  return ["chart", "columns", "kpis", "bullets"].includes(blocks[first].kind) || isShortTable(blocks[first]) ? first + 1 : first;
 }
 
-function SectionView({ section, number }: { section: Section; number: number }) {
+function SectionView({ section, first = false }: { section: Section; first?: boolean }) {
   const opening = openingCount(section.blocks);
-  const rule = number > 1;
+  const rule = !first;
   return (
     <View style={{ marginTop: rule ? 10 : 0 }}>
       <View wrap={false} minPresenceAhead={60}>
         <View style={{ flexDirection: "row", borderTopWidth: rule ? 0.9 : 0, borderTopColor: INK, paddingTop: rule ? 8 : 0, marginBottom: 7 }}>
-          <Text style={[st.section, { color: ACCENT, marginRight: 8 }]}>{number}</Text>
+          {section.no ? <Text style={[st.section, { color: ACCENT, marginRight: 8 }]}>{section.no}</Text> : null}
           <Text style={st.section}>{section.title}</Text>
         </View>
         {section.blocks.slice(0, opening).map((block, i) => <BlockView key={i} block={block} width={CONTENT} />)}
@@ -239,9 +240,9 @@ function ReportDocument({ report, logo }: { report: FullReport; logo: string }) 
           </View>
         </View>
 
-        <SectionView section={report.sections[0]} number={1} />
+        <SectionView section={report.sections[0]} first />
         <Text style={st.note} wrap={false}>{report.disclaimer}</Text>
-        {report.sections.slice(1).map((section, i) => <SectionView key={section.id} section={section} number={i + 2} />)}
+        {report.sections.slice(1).map((section) => <SectionView key={section.id} section={section} />)}
       </Page>
     </Document>
   );

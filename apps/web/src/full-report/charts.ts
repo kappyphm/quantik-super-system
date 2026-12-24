@@ -1,4 +1,5 @@
 import type { Chart, Role, Shape } from "./types";
+import type { ConeRow } from "@/design-quant/lib/widened-cone";
 import { dayShort, num, pct, signedPct, vnd } from "./format";
 
 const FONT = 8;
@@ -201,7 +202,6 @@ export function pctBars(rows: { label: string; value: number; strong?: boolean }
   };
 }
 
-export type ConeRow = { session: number; p05: number; p25: number; p50: number; p75: number; p95: number };
 
 export function cone(rows: ConeRow[]): Chart {
   const all: ConeRow[] = [{ session: 0, p05: 0, p25: 0, p50: 0, p75: 0, p95: 0 }, ...rows];
@@ -307,6 +307,83 @@ export function autocorrelation(lags: { lag: number; value: number }[], band: nu
       });
       if (band != null) for (const v of [band, -band]) out.push({ t: "line", x1: left, y1: y(v), x2: w, y2: y(v), c: "muted", w: 1, dash: true });
       return out;
+    },
+  };
+}
+
+export type RadarAxis = { label: string; name: string; value: number | null };
+
+/** Radius that leaves room for the labels on both sides. */
+const radarRadius = (w: number) => Math.min(96, Math.max(w / 2 - 54, 34));
+
+/** Scores from 0 to 100 on equal axes. A missing score leaves its axis open instead of taking a middle value. */
+export function radar(axes: RadarAxis[]): Chart {
+  return {
+    height: (w) => radarRadius(w) * 2 + 60,
+    label: axes.map((a) => `${a.name} ${a.value == null ? "thiếu dữ liệu" : num(a.value, 0)}`).join("; "),
+    draw: (w) => {
+      const R = radarRadius(w), cx = w / 2, cy = R + 30;
+      const at = (i: number, r: number): [number, number] => {
+        const angle = -Math.PI / 2 + (Math.PI * 2 * i) / axes.length;
+        return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
+      };
+      const ring = (r: number) => [...axes.map((_, i) => at(i, r)), at(0, r)];
+      const out: Shape[] = [
+        ...axes.map((_, i): Shape => ({ t: "line", x1: cx, y1: cy, x2: at(i, R)[0], y2: at(i, R)[1], c: "grid", w: 0.7 })),
+        { t: "poly", pts: ring(R * 0.25), c: "grid", w: 0.7 },
+        { t: "poly", pts: ring(R * 0.5), c: "neutral", w: 0.9 },
+        { t: "poly", pts: ring(R * 0.75), c: "grid", w: 0.7 },
+        { t: "poly", pts: ring(R), c: "axis", w: 0.9 },
+      ];
+      const point = (i: number) => at(i, (R * Math.min(Math.max(axes[i].value ?? 0, 0), 100)) / 100);
+      if (axes.every((a) => a.value != null)) {
+        const shape = axes.map((_, i) => point(i));
+        out.push({ t: "area", pts: shape, c: "primary", o: 0.2 }, { t: "poly", pts: [...shape, shape[0]], c: "primary", w: 1.6 });
+      } else {
+        axes.forEach((a, i) => {
+          const next = (i + 1) % axes.length;
+          if (a.value != null && axes[next].value != null) out.push({ t: "poly", pts: [point(i), point(next)], c: "primary", w: 1.6 });
+        });
+      }
+      axes.forEach((a, i) => {
+        if (a.value != null) out.push({ t: "dot", x: point(i)[0], y: point(i)[1], r: 2.6, c: a.value >= 70 ? "positive" : a.value >= 50 ? "neutral" : "negative" });
+        const [x, y] = at(i, R + 9);
+        const side = Math.abs(x - cx) < 4 ? "middle" : x > cx ? "start" : "end";
+        // Two text rows: moved up above the circle, down below it, centred at the sides.
+        const top = y - 6 + ((y - cy) / (R + 9)) * 8;
+        out.push(
+          { t: "text", x, y: top + 3, s: a.label, c: "muted", a: side },
+          { t: "text", x, y: top + 12.5, s: a.value == null ? "thiếu" : num(a.value, 0), c: a.value == null ? "muted" : "ink", a: side, b: a.value != null },
+        );
+      });
+      return out;
+    },
+  };
+}
+
+/** One forecast path over the coming sessions, first point at session 1. */
+export function pathLine(values: number[], name: string, digits: number): Chart {
+  const last = values[values.length - 1];
+  return {
+    height: () => 104,
+    label: `${name}: phiên 1 ${pct(values[0], digits)}, phiên ${values.length} ${pct(last, digits)}`,
+    draw: (w) => {
+      const lo = Math.min(...values), hi = Math.max(...values), pad = (hi - lo || Math.abs(hi) || 0.001) * 0.25;
+      const left = 38, right = 38, top = 10, base = 86;
+      const y = (v: number) => top + ((hi + pad - v) / (hi - lo + pad * 2)) * (base - top);
+      const x = (i: number) => left + (i / Math.max(values.length - 1, 1)) * (w - left - right);
+      const pts = values.map((v, i): [number, number] => [x(i), y(v)]);
+      return [
+        { t: "line", x1: left, y1: base, x2: w - right, y2: base, c: "axis", w: 0.6 },
+        ...(lo - pad < 0 && hi + pad > 0 ? [{ t: "line", x1: left, y1: y(0), x2: w - right, y2: y(0), c: "grid", w: 0.6 } as Shape] : []),
+        { t: "poly", pts, c: "accent", w: 1.6 },
+        { t: "dot", x: pts[0][0], y: pts[0][1], r: 2.6, c: "accent" },
+        { t: "dot", x: pts[pts.length - 1][0], y: pts[pts.length - 1][1], r: 2.6, c: "accent" },
+        { t: "text", x: left - 6, y: pts[0][1] + 2.8, s: pct(values[0], digits), a: "end", b: true },
+        { t: "text", x: w - right + 6, y: pts[pts.length - 1][1] + 2.8, s: pct(last, digits), b: true },
+        { t: "text", x: left, y: 99, s: "Phiên 1", c: "muted" },
+        { t: "text", x: w - right, y: 99, s: `Phiên ${values.length}`, c: "muted", a: "end" },
+      ];
     },
   };
 }

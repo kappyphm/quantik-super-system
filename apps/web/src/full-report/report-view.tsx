@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Block, Cell, Chart, FullReport, Role, Section, Shape, Tone } from "./types";
+import type { Block, Cell, Chart, Role, Section, Shape, Tone } from "./types";
 
 const COLORS: Record<Role, string> = {
   ink: "var(--text)",
@@ -152,11 +152,11 @@ function BlockView({ block }: { block: Block }): ReactNode {
   }
 }
 
-function SectionView({ section, number }: { section: Section; number: number }) {
+function SectionView({ section }: { section: Section }) {
   return (
     <section aria-labelledby={`full-report-${section.id}`} className="grid gap-5">
       <h3 id={`full-report-${section.id}`} className="border-t border-[var(--border)] pt-5 text-xl font-semibold tracking-[-0.3px]">
-        <span className="mr-2.5 text-[var(--accent)]">{number}</span>
+        {section.no ? <span className="mr-2.5 text-[var(--accent)]">{section.no}</span> : null}
         {section.title}
       </h3>
       {section.blocks.map((block, i) => <BlockView key={i} block={block} />)}
@@ -164,11 +164,11 @@ function SectionView({ section, number }: { section: Section; number: number }) 
   );
 }
 
-export function FullReportView({ report, sections }: { report: FullReport; sections: Section[] }) {
+export function FullReportView({ sections }: { sections: Section[] }) {
   return (
     <div className="grid gap-9">
       {sections.map((section) => (
-        <SectionView key={section.id} section={section} number={report.sections.indexOf(section) + 1} />
+        <SectionView key={section.id} section={section} />
       ))}
     </div>
   );

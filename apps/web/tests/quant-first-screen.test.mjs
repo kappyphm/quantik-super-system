@@ -107,6 +107,8 @@ test("the widened cone ends on the published band and respects the daily limit",
   const out = widenedCone(cone, { band_scale: 1.28, price_limit_pct: 0.07, horizon_sessions: 10, return_p05: -0.1056, return_p50: 0.0015, return_p95: 0.124 });
   assert.ok(out[0].p05 >= -0.0700001 && out[0].p95 <= 0.0700001);
   assert.equal(out[1].p05, -0.1056);
+  // The factor was validated for the outer band only.
+  assert.deepEqual([out[0].p25, out[0].p75, out[1].p25, out[1].p75], [-0.02, 0.02, -0.03, 0.03]);
   assert.equal(out[1].p95, 0.124);
   for (const r of out) assert.ok(r.p05 <= r.p25 && r.p25 <= r.p50 && r.p50 <= r.p75 && r.p75 <= r.p95);
   assert.deepEqual(widenedCone(undefined, {}), []);

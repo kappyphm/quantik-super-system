@@ -39,7 +39,8 @@ export type Block =
   | { kind: "chart"; title: string; chart: Chart; legend?: { c: Role; text: string }[]; note?: string }
   | { kind: "columns"; columns: Block[][] };
 
-export type Section = { id: string; title: string; blocks: Block[] };
+/** `no` is the module number ("01"–"16"); the overview and the appendices have none. */
+export type Section = { id: string; title: string; blocks: Block[]; no?: string };
 
 export type FullReport = {
   symbol: string;

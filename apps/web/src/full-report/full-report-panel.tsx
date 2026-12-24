@@ -57,9 +57,9 @@ export function FullReportPanel({ report, createdAt }: { report: AnalysisReport;
             <p className="mt-2 text-2xl leading-[1.35] font-semibold tracking-[-0.4px] max-[640px]:text-xl">{full.headline}</p>
             <p className="mt-2 text-sm text-[var(--muted)]">{t("bao_cao_tong_quat_phien", { session: full.session, time: full.createdAt })}</p>
           </div>
-          <FullReportView report={full} sections={open ? full.sections : full.sections.slice(0, 1)} />
+          <FullReportView sections={open ? full.sections : full.sections.slice(0, 1)} />
           <button type="button" className="btn-secondary min-h-11 w-full" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            {open ? t("thu_gon_bao_cao") : t("xem_toan_bo_bao_cao", { count: full.sections.length })}
+            {open ? t("thu_gon_bao_cao") : t("xem_toan_bo_bao_cao", { count: full.sections.length - 1 })}
           </button>
           <p className="text-[13px] leading-[1.7] text-[var(--muted)]">{full.disclaimer}</p>
         </div>
