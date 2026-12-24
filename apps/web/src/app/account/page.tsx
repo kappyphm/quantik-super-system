@@ -11,6 +11,7 @@ import {
   redirectIfAuthError,
   useRequireAuth,
 } from "@/components/app-shell";
+import { ExpiryReminder } from "@/components/plan-notice";
 import { errorMessage, getMe, type MeResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { formatDate, formatVnd } from "@/lib/format";
@@ -64,6 +65,8 @@ export default function AccountPage() {
       <div className="flex flex-col gap-5">
         {error ? <ErrorNotice message={error} /> : null}
         {me === null && !error ? <p role="status">{t("dang_tai_2")}</p> : null}
+
+        <ExpiryReminder me={me} />
 
         {me ? (
           <>
