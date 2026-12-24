@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { YAW } from "./surface";
 import type { Block, Cell, Chart, Role, Section, Shape, Tone } from "./types";
 
 const COLORS: Record<Role, string> = {
@@ -32,6 +33,8 @@ function shapeNode(s: Shape, key: number): ReactNode {
       return <polyline key={key} points={s.pts.map((p) => p.join(",")).join(" ")} stroke={COLORS[s.c]} strokeWidth={s.w ?? 1.2} strokeLinejoin="round" fill="none" />;
     case "area":
       return <polygon key={key} points={s.pts.map((p) => p.join(",")).join(" ")} fill={COLORS[s.c]} fillOpacity={s.o} />;
+    case "face":
+      return <polygon key={key} points={s.pts.map((p) => p.join(",")).join(" ")} fill={s.fill} stroke={s.fill} strokeWidth={0.4} />;
     case "dot":
       return <circle key={key} cx={s.x} cy={s.y} r={s.r ?? 3.4} fill={COLORS[s.c]} stroke={COLORS.surface} strokeWidth={1.2} />;
     case "text":
@@ -42,6 +45,8 @@ function shapeNode(s: Shape, key: number): ReactNode {
 function ChartView({ chart }: { chart: Chart }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [yaw, setYaw] = useState(YAW.start);
+  const drag = useRef<{ x: number; yaw: number } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -51,14 +56,33 @@ function ChartView({ chart }: { chart: Chart }) {
   }, []);
   const units = Math.max(width / SCALE, MIN_UNITS);
   const height = chart.height(units) * SCALE;
-  return (
-    <div ref={box} className="min-w-0" style={{ height }}>
+  const turn = (value: number) => setYaw(Math.min(Math.max(value, YAW.min), YAW.max));
+  const plot = (
+    <div
+      ref={box}
+      className={`min-w-0 ${chart.orbit ? "cursor-grab touch-pan-y select-none active:cursor-grabbing" : ""}`}
+      style={{ height }}
+      onPointerDown={chart.orbit ? (e) => { drag.current = { x: e.clientX, yaw }; e.currentTarget.setPointerCapture(e.pointerId); } : undefined}
+      onPointerMove={chart.orbit ? (e) => { if (drag.current) turn(drag.current.yaw - (e.clientX - drag.current.x) / 4); } : undefined}
+      onPointerUp={chart.orbit ? () => { drag.current = null; } : undefined}
+      onPointerCancel={chart.orbit ? () => { drag.current = null; } : undefined}
+    >
       {width > 0 ? (
         <svg role="img" aria-label={chart.label} width={width} height={height} viewBox={`0 0 ${units} ${height / SCALE}`} className="block">
-          {chart.draw(units).map(shapeNode)}
+          {chart.draw(units, yaw).map(shapeNode)}
         </svg>
       ) : null}
     </div>
+  );
+  if (!chart.orbit) return plot;
+  return (
+    <>
+      {plot}
+      <label className="mt-2 flex items-center gap-3 text-[13px] text-[var(--muted)]">
+        Xoay hình
+        <input type="range" min={YAW.min} max={YAW.max} value={yaw} onChange={(e) => turn(Number(e.target.value))} className="h-6 w-40 accent-[var(--accent)]" />
+      </label>
+    </>
   );
 }
 
@@ -75,6 +99,17 @@ function BlockView({ block }: { block: Block }): ReactNode {
       return <p className="max-w-[80ch] text-sm leading-[1.75]">{block.text}</p>;
     case "note":
       return <p className="max-w-[90ch] text-[13px] leading-[1.7] text-[var(--muted)]">{block.text}</p>;
+    case "explain":
+      return (
+        <dl className="grid gap-3 rounded-md border-l-4 border-[var(--accent)] bg-[var(--raised)] p-4">
+          {block.items.map(([label, text]) => (
+            <div key={label} className="grid gap-x-4 gap-y-1 sm:grid-cols-[150px_minmax(0,1fr)]">
+              <dt className="text-sm font-semibold text-[var(--accent)]">{label}</dt>
+              <dd className="max-w-[80ch] text-sm leading-[1.75]">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      );
     case "heading":
       return <h4 className="text-base font-semibold">{block.text}</h4>;
     case "bullets":

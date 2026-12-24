@@ -33,15 +33,15 @@ const RADAR_AXES: [id: string, label: string][] = [
 ];
 
 /** Rules that turn the figures into supporting points, risks and things to watch. */
-function observe(d: Data): Reading {
+function observe(d: Data, sessions: number | null): Reading {
   const trend = d.mod("trend"), alpha = d.mod("alpha"), flow = d.mod("flow"), stats = d.mod("stats");
   const vol = d.mod("vol"), hmm = d.mod("hmm"), sr = d.mod("sr");
   const loss = n(d.sim.lock_risk_prob_loss_gt_3pct), net = n(d.agreement.net_forecast_ret), rs20 = n(alpha.rs_20d);
   const cmf = n(flow.cmf_20), er = n(trend.efficiency_ratio_20), sharpe = n(stats.sharpe), dd = n(stats.max_drawdown);
   const volRatio = n(vol.vol_ratio), regime = s(d.index.regime), up = trend.direction === "UP";
   const var95 = n(obj(d.research.risk_metrics).var_95), stretch = n(d.mod("mean_reversion").z_vs_ma20_atr);
-  // The validation sample only holds stocks above the liquidity floor.
-  const comparable = d.validated && d.liquidity.meets_min_adv20 === true;
+  // The validation sample only holds liquid stocks with a year of history.
+  const comparable = d.validated && d.liquidity.meets_min_adv20 === true && (sessions ?? 0) >= 252;
 
   const good: string[] = [], bad: string[] = [];
   const add = (when: boolean, text: string, side = good) => { if (when) side.push(text); };
@@ -116,7 +116,7 @@ function overview(d: Data, modules: Module[], risks: string[]): Section {
             kind: "chart",
             title: "Radar 12 nhân tố chấm điểm (0–100)",
             chart: radar(axes),
-            legend: [{ c: "positive", text: "Từ 70" }, { c: "neutral", text: "50 đến 70; vòng 50 là mức trung tính" }, { c: "negative", text: "Dưới 50" }],
+            legend: [{ c: "primary", text: "Điểm của từng nhân tố" }, { c: "neutral", text: "Vòng 50: nửa thang điểm" }],
             note: `Càng ra ngoài càng thuận lợi; với Rủi ro giảm, ra ngoài là rủi ro thấp.${open.length ? ` Để trống vì thiếu dữ liệu: ${list(open)}.` : ""}`,
           } as Block]
         : []),
@@ -169,7 +169,7 @@ function methodAppendix(d: Data): Section {
     blocks: [
       ...(d.validated
         ? [
-            { kind: "text", text: "Mô hình được chạy lùi trên 711 mã HOSE và HNX, 190 mốc từ 03/2019 đến 11/2026, tổng 28.894 lần chấm điểm. Mẫu chỉ gồm mã giao dịch từ 5 tỷ đồng mỗi phiên; mã UPCOM chưa được kiểm định." } as Block,
+            { kind: "text", text: "Mô hình được chạy lùi trên 711 mã HOSE và HNX, 190 mốc từ 03/2019 đến 11/2026, tổng 28.894 lần chấm điểm. Mẫu chỉ gồm mã giao dịch từ 5 tỷ đồng mỗi phiên và có ít nhất 252 phiên lịch sử; mã UPCOM chưa được kiểm định." } as Block,
             {
               kind: "table",
               columns: [{ label: "Phép đo", width: 45 }, { label: "Kết quả", align: "right", width: 12 }, { label: "Ý nghĩa", width: 43 }],
@@ -211,7 +211,7 @@ export function buildFullReport(report: AnalysisReport, createdAt?: string | nul
   const change: Block[] = first.change
     ? [{ kind: "bullets", title: first.change.title, items: first.change.text ? [first.change.text] : first.change.items.map((x) => `${x.met ? "Đạt" : "Chưa đạt"}: ${x.text}.${x.note ? ` ${x.note}` : ""}`) }]
     : [];
-  const modules = buildModules(d, sessions, d.research.end ?? report.last_session, observe(d), change);
+  const modules = buildModules(d, sessions, d.research.end ?? report.last_session, observe(d, sessions), change);
   const risks = first.risks.map((r) => (r.value ? `${r.value}: ${r.text}.` : `${r.text}.`));
   const sections: (Section | null)[] = [overview(d, modules, risks), ...modules, signalsAppendix(report), methodAppendix(d)];
   return {

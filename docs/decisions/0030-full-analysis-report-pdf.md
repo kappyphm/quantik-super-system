@@ -7,7 +7,9 @@ Trang `/analysis` có phần "Báo cáo tổng quát" sau báo cáo theo module,
 2. Mười sáu module, đánh số 01–16 theo thiết kế gốc: Hiệu suất, Phân phối, ARIMA, GARCH, HMM, Kỹ thuật, Alpha, Thị trường & ngành, Đồng thuận, Monte Carlo, Chi phí, Kế hoạch vị thế, Thanh khoản, Dữ liệu, Quyết định, Nhận định. Mỗi module nêu mô hình đo gì, toàn bộ kết quả mô hình trả về và biểu đồ khi có dữ liệu.
 3. Phụ lục: 21 dấu hiệu giá và khối lượng; kiểm định và giới hạn.
 
-Module không có kết quả vẫn giữ chỗ, ghi rõ là thiếu và vì sao. Radar để trống trục thiếu dữ liệu: engine tạm tính các nhân tố đó ở mức 50, và báo cáo nêu điều này ở module Quyết định.
+Mỗi module kết thúc bằng phần lập luận: vì sao, hiểu thế nào, ảnh hưởng tới điểm. Bốn mặt 3D (cú sốc GARCH, phân phối Monte Carlo theo phiên, tỷ lệ hoà vốn của kế hoạch, độ nhạy của điểm) được tính từ kết quả đã công bố bằng công thức ghi dưới hình; trên web xoay được, trong PDF là góc nhìn cố định. Các phép suy ra nằm ở `insight.ts`.
+
+Module không có kết quả vẫn giữ chỗ, ghi rõ là thiếu và vì sao. Radar để trống trục thiếu dữ liệu: engine tạm tính các nhân tố đó, và báo cáo nêu điều này ở module Quyết định.
 
 Báo cáo này dựng từ lần phân tích của người dùng. Báo cáo tuần của ADR 0028 do người vận hành tạo và là sản phẩm riêng.
 

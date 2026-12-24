@@ -8,21 +8,21 @@ const PAGE_X = 42;
 const CONTENT = 595.28 - PAGE_X * 2;
 const GAP = 16;
 
-const INK = "#18292f", MUTED = "#52656c", LINE = "#d3dedb", ACCENT = "#a3400a";
+const INK = "#0d1f2b", MUTED = "#43545f", LINE = "#bccad2", BAND = "#0b2f45", ON_BAND = "#ffffff", FILL = "#e6eff5", ACCENT = "#ffb15c";
 const COLORS: Record<Role, string> = {
   ink: INK,
   muted: MUTED,
-  grid: "#e6ecea",
-  axis: "#9fb0ad",
-  track: "#e1eae7",
+  grid: "#d5dfe5",
+  axis: "#7b8f9b",
+  track: "#d6e2ea",
   surface: "#ffffff",
-  primary: "#00856f",
-  accent: "#c2571a",
-  positive: "#167554",
-  negative: "#ba354b",
-  neutral: "#b98a1c",
+  primary: "#0067b8",
+  accent: "#ed5a00",
+  positive: "#00914d",
+  negative: "#d81b3c",
+  neutral: "#f0a400",
 };
-const TONES: Record<Tone, string> = { positive: "#167554", negative: "#ba354b", neutral: "#896307" };
+const TONES: Record<Tone, string> = { positive: "#00703c", negative: "#c1122f", neutral: "#8f5600" };
 
 const SANS = "IBM Plex Sans", SERIF = "Source Serif 4";
 let fontsReady = false;
@@ -48,17 +48,17 @@ const st = StyleSheet.create({
   page: { fontFamily: SANS, fontSize: 9, lineHeight: 1.45, color: INK, paddingTop: 50, paddingBottom: 46, paddingHorizontal: PAGE_X },
   running: { position: "absolute", top: 24, left: PAGE_X, right: PAGE_X, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED },
   footer: { position: "absolute", top: 806, left: PAGE_X, right: PAGE_X, borderTopWidth: 0.6, borderTopColor: LINE, paddingTop: 6, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: MUTED },
-  masthead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: -22, paddingBottom: 12, borderBottomWidth: 1.6, borderBottomColor: INK },
+  masthead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: -50, marginHorizontal: -PAGE_X, paddingHorizontal: PAGE_X, paddingVertical: 16, backgroundColor: BAND, color: ON_BAND },
   symbol: { fontFamily: SERIF, fontWeight: 600, fontSize: 38, lineHeight: 1.1, marginBottom: 6 },
   headline: { fontFamily: SERIF, fontWeight: 600, fontSize: 17, lineHeight: 1.3 },
-  section: { fontFamily: SERIF, fontWeight: 600, fontSize: 15, lineHeight: 1.3 },
+  section: { fontFamily: SERIF, fontWeight: 600, fontSize: 14, lineHeight: 1.3, color: ON_BAND },
   heading: { fontWeight: 600, fontSize: 10, marginTop: 4, marginBottom: 6 },
   lead: { fontSize: 10.5, lineHeight: 1.5, marginBottom: 12 },
   text: { marginBottom: 10 },
   note: { fontSize: 8, color: MUTED, marginBottom: 10 },
   chartTitle: { fontWeight: 600, fontSize: 8.5, marginBottom: 5 },
-  th: { fontSize: 7.5, color: MUTED, paddingBottom: 4, paddingRight: 6 },
-  td: { fontSize: 8.5, lineHeight: 1.35, paddingVertical: 3.4, paddingRight: 6 },
+  th: { fontSize: 7.5, fontWeight: 600, color: BAND, paddingVertical: 4, paddingLeft: 5, paddingRight: 6 },
+  td: { fontSize: 8.5, lineHeight: 1.35, paddingVertical: 3.4, paddingLeft: 5, paddingRight: 6 },
 });
 
 function ShapeNode({ shape: s }: { shape: Shape }) {
@@ -71,6 +71,8 @@ function ShapeNode({ shape: s }: { shape: Shape }) {
       return <Polyline points={s.pts.map((p) => p.join(",")).join(" ")} stroke={COLORS[s.c]} strokeWidth={s.w ?? 1.2} fill="none" />;
     case "area":
       return <Polygon points={s.pts.map((p) => p.join(",")).join(" ")} fill={COLORS[s.c]} fillOpacity={s.o} />;
+    case "face":
+      return <Polygon points={s.pts.map((p) => p.join(",")).join(" ")} fill={s.fill} stroke={s.fill} strokeWidth={0.4} />;
     case "dot":
       return <Circle cx={s.x} cy={s.y} r={s.r ?? 3.4} fill={COLORS[s.c]} stroke={COLORS.surface} strokeWidth={1.2} />;
     case "text":
@@ -113,19 +115,30 @@ function BlockView({ block, width }: { block: Block; width: number }): ReactNode
       return <Text style={st.heading} minPresenceAhead={70}>{block.text}</Text>;
     case "bullets":
       return (
-        <View style={{ marginBottom: 12, borderLeftWidth: 2, borderLeftColor: block.tone ? TONES[block.tone] : COLORS.axis, paddingLeft: 9 }} wrap={false}>
-          {block.title ? <Text style={{ fontWeight: 600, fontSize: 9.5, marginBottom: 4 }}>{block.title}</Text> : null}
+        <View style={{ marginBottom: 12, borderLeftWidth: 3, borderLeftColor: block.tone ? TONES[block.tone] : COLORS.axis, paddingLeft: 9 }} wrap={false}>
+          {block.title ? <Text style={{ fontWeight: 600, fontSize: 9.5, marginBottom: 4, color: block.tone ? TONES[block.tone] : INK }}>{block.title}</Text> : null}
           {block.items.map((item, i) => (
             <Text key={i} style={{ marginBottom: 3.5 }}>{item}</Text>
+          ))}
+        </View>
+      );
+    case "explain":
+      return (
+        <View style={{ marginBottom: 12, backgroundColor: "#fff3e2", borderLeftWidth: 3, borderLeftColor: COLORS.accent, paddingVertical: 7, paddingHorizontal: 9 }} wrap={false}>
+          {block.items.map(([label, text], i) => (
+            <View key={i} style={{ flexDirection: "row", marginTop: i ? 5 : 0 }}>
+              <Text style={{ width: 88, fontWeight: 600, color: "#a63c00" }}>{label}</Text>
+              <Text style={{ flex: 1 }}>{text}</Text>
+            </View>
           ))}
         </View>
       );
     case "kpis": {
       const per = block.items.length === 4 ? 4 : 3;
       return (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 12, borderTopWidth: 0.6, borderTopColor: LINE }} wrap={false}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 12, }} wrap={false}>
           {block.items.map((k, i) => (
-            <View key={i} style={{ width: width / per, paddingVertical: 7, paddingRight: 8, borderBottomWidth: 0.6, borderBottomColor: LINE }}>
+            <View key={i} style={{ width: width / per - 5, marginRight: 5, marginBottom: 5, padding: 7, backgroundColor: FILL, borderLeftWidth: 3, borderLeftColor: k.tone ? COLORS[k.tone] : COLORS.primary }}>
               <Text style={{ fontSize: 7.5, color: MUTED }}>{k.label}</Text>
               <Text style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.35, color: k.tone ? TONES[k.tone] : INK }}>{k.value}</Text>
               {k.note ? <Text style={{ fontSize: 7.5, color: MUTED }}>{k.note}</Text> : null}
@@ -137,15 +150,15 @@ function BlockView({ block, width }: { block: Block; width: number }): ReactNode
     case "table":
       return (
         <View style={{ marginBottom: 12 }} wrap={!isShortTable(block)}>
-          <View style={{ flexDirection: "row", borderBottomWidth: 0.9, borderBottomColor: INK }} wrap={false} minPresenceAhead={40}>
+          <View style={{ flexDirection: "row", backgroundColor: FILL, borderBottomWidth: 1.2, borderBottomColor: BAND }} wrap={false} minPresenceAhead={40}>
             {block.columns.map((c, i) => (
-              <Text key={i} style={[st.th, { width: `${c.width}%`, textAlign: c.align ?? "left", paddingRight: i === block.columns.length - 1 ? 0 : c.align === "right" ? 12 : 6 }]}>{c.label}</Text>
+              <Text key={i} style={[st.th, { width: `${c.width}%`, textAlign: c.align ?? "left", paddingRight: i === block.columns.length - 1 ? 5 : c.align === "right" ? 12 : 6 }]}>{c.label}</Text>
             ))}
           </View>
           {block.rows.map((row, r) => (
             <View key={r} style={{ flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINE }} wrap={false}>
               {row.map((c, i) => (
-                <View key={i} style={[st.td, { width: `${block.columns[i].width}%`, paddingRight: i === row.length - 1 ? 0 : block.columns[i].align === "right" ? 12 : 6 }]}>
+                <View key={i} style={[st.td, { width: `${block.columns[i].width}%`, paddingRight: i === row.length - 1 ? 5 : block.columns[i].align === "right" ? 12 : 6 }]}>
                   <CellText cell={c} align={block.columns[i].align} />
                 </View>
               ))}
@@ -199,7 +212,7 @@ function SectionView({ section, first = false }: { section: Section; first?: boo
   return (
     <View style={{ marginTop: rule ? 10 : 0 }}>
       <View wrap={false} minPresenceAhead={60}>
-        <View style={{ flexDirection: "row", borderTopWidth: rule ? 0.9 : 0, borderTopColor: INK, paddingTop: rule ? 8 : 0, marginBottom: 7 }}>
+        <View style={{ flexDirection: "row", backgroundColor: BAND, borderRadius: 2, paddingVertical: 4, paddingHorizontal: 9, marginBottom: 8 }}>
           {section.no ? <Text style={[st.section, { color: ACCENT, marginRight: 8 }]}>{section.no}</Text> : null}
           <Text style={st.section}>{section.title}</Text>
         </View>
@@ -227,7 +240,7 @@ function ReportDocument({ report, logo }: { report: FullReport; logo: string }) 
             <Image src={logo} style={{ width: 34, height: 34, borderRadius: 4, marginRight: 9 }} />
             <Text style={{ fontSize: 13, fontWeight: 600 }}>QuanTik</Text>
           </View>
-          <Text style={{ fontSize: 9, color: MUTED }}>{name}</Text>
+          <Text style={{ fontSize: 9 }}>{name}</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: 14, marginBottom: 14 }}>
           <View>

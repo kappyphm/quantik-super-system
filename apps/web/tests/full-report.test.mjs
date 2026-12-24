@@ -42,7 +42,7 @@ function report(deep = {}) {
       agreement: { forecast_ret: -0.013, net_forecast_ret: -0.018, active_models: 1, agreement: 1, coverage: 0.5, support: 0.5, timing: "BLOCKED", voters: [{ model: "momentum", weight: 0.4, direction: -1, forecast_ret: -0.013 }] },
       simulation_risk: { available: true, horizon_sessions: 10, sims: 1000, return_p05: -0.1056, return_p50: 0.0015, return_p95: 0.124, lock_risk_prob_loss_gt_3pct: 0.273, prob_up: 0.777, price_limit_pct: 0.07, band_scale: 1.28 },
       cost: { roundtrip_bps: 48, commission_bps_per_side: 15, sell_tax_bps: 10, slippage_bps_per_side: 4 },
-      trade_plan: { valid: true, entry: 115909, stop_loss: 113000, take_profit: 127300, tp1: 121600, tp2: 127300, stop_pct: -0.025, target_pct: 0.098, reward_risk: 3.92, atr14: 2860, expectancy_net_atr: 0.0387, cost_atr: 0.19, quantity_shares: 600, position_value_vnd: 69545400, risk_vnd: 1745400, account_size_vnd: 500000000, kelly_fraction: 0.25, min_hold_sessions: 2 },
+      trade_plan: { valid: true, entry: 115909, stop_loss: 113000, take_profit: 127300, tp1: 121600, tp2: 127300, stop_pct: -0.025, target_pct: 0.098, reward_risk: 3.92, atr14: 2860, stop_atr_multiple: 1, target_atr_multiple: 4, expectancy_net_atr: 0.0387, cost_atr: 0.19, quantity_shares: 600, position_value_vnd: 69545400, risk_vnd: 1745400, account_size_vnd: 500000000, kelly_fraction: 0.25, min_hold_sessions: 2 },
       liquidity: { adv20_vnd: 346e9, tier: "A", slippage_bps_per_side: 4, meets_min_adv20: true },
       data_quality: { score: 100, status: "PASS", deductions: [], sessions: 420 },
       final_score: { score: 60.77, rank: "THEO DÕI", factors, weights, regime_multiplier: 1.08 },
@@ -78,7 +78,21 @@ test("a factor without data is left open on the radar, not drawn at 50", () => {
   const r = buildFullReport(report({ modules: { ...base.deep.modules, alpha: { available: false } }, component_errors: { alpha: "INDEX_UNAVAILABLE" } }));
   assert.match(radar(r).chart.label, /Sức mạnh tương đối thiếu dữ liệu/);
   assert.match(radar(r).note, /Để trống vì thiếu dữ liệu: sức mạnh tương đối/);
-  assert.match(words(r), /mô hình tạm tính 50/);
+  assert.match(words(r), /mô hình tạm tính/);
+});
+
+test("mean reversion has one status in modules 07 and 09", () => {
+  const vote = { model: "conditional_mean_reversion", weight: 0.1, direction: 0, forecast_ret: 0.004 };
+  const base = report();
+  const r = modules(buildFullReport(report({ agreement: { ...base.deep.agreement, active_models: 2, voters: [...base.deep.agreement.voters, vote] } })));
+  assert.match(words(r[6]), /có tham gia dự báo chung/);
+  assert.match(words(r[8]), /Hồi quy về trung bình/);
+  assert.match(words(modules(buildFullReport(base))[6]), /không tham gia dự báo chung/);
+});
+
+test("a missing VN-Index and a short history are not passed off as normal", () => {
+  assert.match(words(modules(buildFullReport(report({ index_regime: { regime: "UNKNOWN" } })))[14]), /thiếu VN-Index/);
+  assert.doesNotMatch(words(buildFullReport({ ...report(), bars_count: 45 })), /mức bình quân 33%/);
 });
 
 test("a failed ARIMA or GARCH fit is stated even when its history chart remains", () => {
@@ -116,4 +130,22 @@ test("validation averages are not compared with an illiquid stock", () => {
   assert.match(words(buildFullReport(report())), /mẫu kiểm định/);
   const thin = words(buildFullReport(report({ liquidity: { adv20_vnd: 1e9, tier: "D", meets_min_adv20: false } })));
   assert.doesNotMatch(thin, /mức bình quân 33%/);
+});
+
+test("derived figures follow their formulas", async () => {
+  const { breakEven, falls, shareBelow, normalCdf } = await import("../src/full-report/insight.ts");
+  assert.ok(Math.abs(breakEven(1, 4, 0.2) - 0.24) < 1e-9);
+  assert.ok(Math.abs(normalCdf(1.96) - 0.975) < 1e-3);
+  assert.equal(shareBelow([{ lower: -0.1, upper: 0, probability: 0.4 }, { lower: 0, upper: 0.1, probability: 0.6 }], -0.05), 0.2);
+  const f = falls([0, -0.1, -0.2, 0, -0.05].map((value, i) => ({ date: `2026-01-0${i + 1}`, value })));
+  assert.deepEqual(f.map((x) => [x.depth, x.sessions, x.recovered]), [[-0.2, 2, true], [-0.05, 1, false]]);
+});
+
+test("surfaces stay inside their frame at every width and angle", () => {
+  const charts = buildFullReport(report()).sections.flatMap((x) => x.blocks).filter((b) => b.kind === "chart" && b.chart.orbit).map((b) => b.chart);
+  assert.ok(charts.length >= 3);
+  for (const c of charts) for (const w of [170, 340, 511]) for (const yaw of [15, 38, 75]) for (const x of c.draw(w, yaw)) {
+    if (x.t !== "face") continue;
+    for (const [px, py] of x.pts) assert.ok(px >= 0 && px <= w && py >= 0 && py <= c.height(w), `${px},${py} at ${w}/${yaw}`);
+  }
 });

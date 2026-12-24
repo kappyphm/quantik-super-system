@@ -84,7 +84,7 @@ export function scoreScale(score: number, bands: { from: number; label: string }
         const last = i === asc.length - 1;
         const name: Shape[] = now || w >= 360 ? [{ t: "text", x: last ? w : x(b.from) + 1, y: 37, s: b.label, c: now ? "ink" : "muted", b: now, a: last ? "end" : "start" }] : [];
         return [
-          { t: "rect", x: x(b.from), y: 18, w: x(end - b.from) - 1.5, h: 9, c: roles[i], r: 1.5, o: now ? 0.95 : 0.22 },
+          { t: "rect", x: x(b.from), y: 18, w: x(end - b.from) - 1.5, h: 9, c: roles[i], r: 1.5, o: now ? 1 : 0.5 },
           ...name,
           { t: "text", x: x(b.from) + 1, y: 47, s: String(b.from), c: "muted" },
         ];
@@ -135,7 +135,7 @@ export function drawdownArea(points: { date: string; value: number }[]): Chart {
       const side = x(li) + textWidth(s) + 12 > f.x1 ? -1 : 1;
       return [
         ...f.shapes,
-        { t: "area", pts: [[x(0), f.y(0)], ...line, [x(points.length - 1), f.y(0)]], c: "negative", o: 0.12 },
+        { t: "area", pts: [[x(0), f.y(0)], ...line, [x(points.length - 1), f.y(0)]], c: "negative", o: 0.32 },
         { t: "poly", pts: line, c: "negative", w: 1.2 },
         { t: "dot", x: x(li), y: f.y(low.value), c: "negative" },
         { t: "text", x: x(li) + 7 * side, y: f.y(low.value) + 3, s, a: side < 0 ? "end" : "start", b: true },
@@ -148,13 +148,13 @@ export function drawdownArea(points: { date: string; value: number }[]): Chart {
 export type Bin = { lower: number; upper: number; probability: number };
 
 /** Histogram of returns; `mark` draws one named reference level. */
-export function histogram(bins: Bin[], label: string, mark?: { value: number; name: string }): Chart {
+export function histogram(bins: Bin[], label: string, mark?: { value: number; name: string }, curve?: number[]): Chart {
   return {
     height: () => 128,
     label,
     draw: (w) => {
       // The reference label sits above the plot so that it never covers a bar.
-      const f = frame(w, 128, 0, Math.max(...bins.map((b) => b.probability)), { left: 26, top: mark ? 18 : 8, count: 3 });
+      const f = frame(w, 128, 0, Math.max(...bins.map((b) => b.probability), ...(curve ?? [])), { left: 26, top: mark ? 18 : 8, count: 3 });
       const lo = bins[0].lower, hi = bins[bins.length - 1].upper;
       const x = (v: number) => f.x0 + ((v - lo) / (hi - lo || 1)) * (f.x1 - f.x0);
       const out: Shape[] = [...f.shapes];
@@ -162,9 +162,10 @@ export function histogram(bins: Bin[], label: string, mark?: { value: number; na
         if (b.probability <= 0) continue;
         out.push({
           t: "rect", x: x(b.lower) + 0.5, y: f.y(b.probability), w: Math.max(x(b.upper) - x(b.lower) - 1, 0.5), h: f.base - f.y(b.probability),
-          c: (b.lower + b.upper) / 2 < 0 ? "negative" : "primary", o: 0.85,
+          c: (b.lower + b.upper) / 2 < 0 ? "negative" : "primary",
         });
       }
+      if (curve) out.push({ t: "poly", pts: curve.map((v, i): [number, number] => [x((bins[i].lower + bins[i].upper) / 2), f.y(v)]), c: "accent", w: 2 });
       const at = ticks(lo, hi, 4).filter((v) => v >= lo && v <= hi);
       const step = at.length > 1 ? at[1] - at[0] : 0.01;
       out.push(...at.map((v): Shape => ({ t: "text", x: x(v), y: 124, s: axisPct(v, step), c: "muted", a: "middle" })));
@@ -182,7 +183,7 @@ export function histogram(bins: Bin[], label: string, mark?: { value: number; na
 }
 
 /** Horizontal bars of percentages sharing one baseline. */
-export function pctBars(rows: { label: string; value: number; strong?: boolean }[], label: string): Chart {
+export function pctBars(rows: { label: string; value: number; strong?: boolean }[], label: string, digits = 1): Chart {
   const row = 22;
   return {
     height: () => rows.length * row + 2,
@@ -195,7 +196,7 @@ export function pctBars(rows: { label: string; value: number; strong?: boolean }
         return [
           { t: "text", x: 0, y: y + 8.6, s: r.label },
           { t: "rect", x: left, y, w: Math.max(len, 0.5), h: 11, c: r.strong ? "accent" : "primary", r: 2 },
-          { t: "text", x: left + len + 5, y: y + 8.6, s: pct(r.value), b: true },
+          { t: "text", x: left + len + 5, y: y + 8.6, s: pct(r.value, digits), b: true },
         ];
       });
     },
@@ -218,8 +219,8 @@ export function cone(rows: ConeRow[]): Chart {
       ];
       const out: Shape[] = [
         ...f.shapes,
-        { t: "area", pts: band("p05", "p95"), c: "primary", o: 0.14 },
-        { t: "area", pts: band("p25", "p75"), c: "primary", o: 0.26 },
+        { t: "area", pts: band("p05", "p95"), c: "primary", o: 0.28 },
+        { t: "area", pts: band("p25", "p75"), c: "primary", o: 0.45 },
         { t: "poly", pts: all.map((r) => [x(r.session), f.y(r.p50)]), c: "accent", w: 1.6 },
         { t: "dot", x: x(last.session), y: f.y(last.p50), c: "accent" },
       ];
@@ -338,7 +339,7 @@ export function radar(axes: RadarAxis[]): Chart {
       const point = (i: number) => at(i, (R * Math.min(Math.max(axes[i].value ?? 0, 0), 100)) / 100);
       if (axes.every((a) => a.value != null)) {
         const shape = axes.map((_, i) => point(i));
-        out.push({ t: "area", pts: shape, c: "primary", o: 0.2 }, { t: "poly", pts: [...shape, shape[0]], c: "primary", w: 1.6 });
+        out.push({ t: "area", pts: shape, c: "primary", o: 0.38 }, { t: "poly", pts: [...shape, shape[0]], c: "primary", w: 1.6 });
       } else {
         axes.forEach((a, i) => {
           const next = (i + 1) % axes.length;
@@ -346,7 +347,7 @@ export function radar(axes: RadarAxis[]): Chart {
         });
       }
       axes.forEach((a, i) => {
-        if (a.value != null) out.push({ t: "dot", x: point(i)[0], y: point(i)[1], r: 2.6, c: a.value >= 70 ? "positive" : a.value >= 50 ? "neutral" : "negative" });
+        if (a.value != null) out.push({ t: "dot", x: point(i)[0], y: point(i)[1], r: 2.6, c: "primary" });
         const [x, y] = at(i, R + 9);
         const side = Math.abs(x - cx) < 4 ? "middle" : x > cx ? "start" : "end";
         // Two text rows: moved up above the circle, down below it, centred at the sides.
@@ -383,6 +384,98 @@ export function pathLine(values: number[], name: string, digits: number): Chart 
         { t: "text", x: w - right + 6, y: pts[pts.length - 1][1] + 2.8, s: pct(last, digits), b: true },
         { t: "text", x: left, y: 99, s: "Phiên 1", c: "muted" },
         { t: "text", x: w - right, y: 99, s: `Phiên ${values.length}`, c: "muted", a: "end" },
+      ];
+    },
+  };
+}
+
+/** Signed percentages around one zero line. */
+export function signedBars(rows: { label: string; value: number; strong?: boolean }[], label: string, digits = 1): Chart {
+  const row = 20;
+  return {
+    height: () => rows.length * row + 4,
+    label: `${label}: ${rows.map((r) => `${r.label} ${signedPct(r.value, digits)}`).join("; ")}`,
+    draw: (w) => {
+      const left = Math.min(150, w * 0.42), room = 38;
+      const lo = Math.min(0, ...rows.map((r) => r.value)), hi = Math.max(0, ...rows.map((r) => r.value));
+      const x0 = left + (lo < 0 ? room : 0), x1 = w - room;
+      const x = (v: number) => x0 + ((v - lo) / (hi - lo || 1)) * (x1 - x0);
+      return [
+        { t: "line", x1: x(0), y1: 0, x2: x(0), y2: rows.length * row + 2, c: "axis", w: 0.9 },
+        ...rows.flatMap((r, i): Shape[] => {
+          const y = i * row + 4, neg = r.value < 0;
+          return [
+            { t: "text", x: 0, y: y + 8.8, s: r.label, b: r.strong },
+            { t: "rect", x: Math.min(x(0), x(r.value)), y, w: Math.max(Math.abs(x(r.value) - x(0)), 0.8), h: 12, c: neg ? "negative" : "positive", r: 1.5 },
+            { t: "text", x: x(r.value) + (neg ? -4 : 4), y: y + 8.8, s: signedPct(r.value, digits), a: neg ? "end" : "start", b: true },
+          ];
+        }),
+      ];
+    },
+  };
+}
+
+/** Each value on its own fixed scale. */
+export function gauges(rows: { label: string; value: number; min: number; max: number }[]): Chart {
+  const row = 26;
+  return {
+    height: () => rows.length * row,
+    label: rows.map((r) => `${r.label} ${num(r.value)} trên thang ${num(r.min, 1)} đến ${num(r.max, 1)}`).join("; "),
+    draw: (w) => {
+      const left = Math.min(150, w * 0.42), right = 34;
+      return rows.flatMap((r, i): Shape[] => {
+        const y = i * row + 4, x = (v: number) => left + ((Math.min(Math.max(v, r.min), r.max) - r.min) / (r.max - r.min)) * (w - left - right);
+        const from = r.min < 0 ? x(0) : left;
+        return [
+          { t: "text", x: 0, y: y + 7, s: r.label },
+          { t: "rect", x: left, y, w: w - left - right, h: 8, c: "track", r: 2 },
+          { t: "rect", x: Math.min(from, x(r.value)), y, w: Math.max(Math.abs(x(r.value) - from), 0.8), h: 8, c: r.value < 0 ? "negative" : "primary", r: 1 },
+          { t: "text", x: left, y: y + 17, s: num(r.min, 1), c: "muted" },
+          { t: "text", x: w - right, y: y + 17, s: num(r.max, 1), c: "muted", a: "end" },
+          { t: "text", x: w, y: y + 7, s: num(r.value), a: "end", b: true },
+        ];
+      });
+    },
+  };
+}
+
+/** A central path inside its noise band, starting at zero. */
+export function fan(rows: { mid: number; half: number }[], label: string): Chart {
+  const all = [{ mid: 0, half: 0 }, ...rows];
+  return {
+    height: () => 128,
+    label,
+    draw: (w) => {
+      const f = frame(w, 128, Math.min(...all.map((r) => r.mid - r.half)), Math.max(...all.map((r) => r.mid + r.half)), { right: 8 });
+      const x = (i: number) => f.x0 + (i / (all.length - 1)) * (f.x1 - f.x0);
+      return [
+        ...f.shapes,
+        { t: "area", pts: [...all.map((r, i): [number, number] => [x(i), f.y(r.mid + r.half)]), ...all.map((r, i): [number, number] => [x(i), f.y(r.mid - r.half)]).reverse()], c: "primary", o: 0.3 },
+        { t: "poly", pts: all.map((r, i) => [x(i), f.y(r.mid)]), c: "accent", w: 2 },
+        ...[0, Math.round((all.length - 1) / 2), all.length - 1].map((i): Shape => ({ t: "text", x: x(i), y: 124, s: i ? String(i) : "Phiên 0", c: "muted", a: i === all.length - 1 ? "end" : i ? "middle" : "start" })),
+      ];
+    },
+  };
+}
+
+/** Row-to-column shares; the darker the cell, the larger the share. */
+export function matrix(names: string[], shares: (number | null)[][], label: string): Chart {
+  const row = 27;
+  return {
+    height: () => 18 + names.length * row,
+    label,
+    draw: (w) => {
+      const left = 58, cw = (w - left) / names.length;
+      return [
+        ...names.map((s, j): Shape => ({ t: "text", x: left + cw * (j + 0.5), y: 10, s, c: "muted", a: "middle" })),
+        ...shares.flatMap((line, i) => [
+          { t: "text", x: 0, y: 18 + row * i + 16, s: names[i] } as Shape,
+          ...line.flatMap((v, j): Shape[] => [
+            { t: "rect", x: left + cw * j + 1, y: 17 + row * i, w: cw - 2, h: row - 2, c: "track", r: 2 },
+            ...(v ? [{ t: "rect", x: left + cw * j + 1, y: 17 + row * i, w: cw - 2, h: row - 2, c: "primary", r: 2, o: v * 0.6 } as Shape] : []),
+            { t: "text", x: left + cw * (j + 0.5), y: 18 + row * i + 15.5, s: v == null ? "–" : pct(v, 0), a: "middle", b: true },
+          ]),
+        ]),
       ];
     },
   };

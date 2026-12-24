@@ -3,6 +3,7 @@ import { autocorrelation, cone, drawdownArea, factorBars, histogram, pathLine, p
 import { DASH, capitalize, day, isNum, num, pct, signedPct, vnd, vndShort } from "./format";
 import { ACTIONS, COMPONENTS, COMPONENT_REASONS, DATA_ISSUES, FACTORS, PLAN_REASONS, REGIMES, STATES, VOTERS } from "./labels";
 import { bins, cell, columns, list, n, obj, plus, readings, rows, s, type Data } from "./read";
+import { insight, normalCdf } from "./insight";
 import type { Block, Cell, Section, Tone } from "./types";
 
 /*
@@ -12,6 +13,7 @@ import type { Block, Cell, Section, Tone } from "./types";
 
 /** A module also gives one line to the overview table. */
 export type Module = Section & { no: string; result: string; reading: string; tone?: Tone };
+const ABSENT = "Thiếu dữ liệu";
 type Draft = Omit<Module, "no">;
 
 const p3 = (v: number | null) => (v == null ? DASH : v < 0.001 ? "p < 0,001" : `p = ${num(v, 3)}`);
@@ -30,7 +32,7 @@ function absent(d: Data, id: string, title: string, about: string, ...components
   return {
     id,
     title,
-    result: "Thiếu dữ liệu",
+    result: ABSENT,
     reading: why ? capitalize(why) : "Lần phân tích này không có kết quả",
     blocks: [what(about), { kind: "text", text: `Lần phân tích này không có kết quả cho phần này${why ? `: ${why}` : ""}. Thiếu kết quả không có nghĩa là trung tính.` }],
   };
@@ -70,7 +72,8 @@ function distribution(d: Data): Draft {
   const id = "distribution", title = "Phân phối", about = "Kiểm tra lợi suất ngày có theo phân phối chuẩn không, tức phiên cực mạnh hiếm hay thường gặp.";
   const m = d.mod("dist"), kurt = n(m.excess_kurtosis), skew = n(m.skew), jb = n(m.jarque_bera_p), rejects = n(m.reject_count);
   if (kurt == null && skew == null) return absent(d, id, title, about, "dist");
-  const daily = bins(d.research.return_distribution);
+  const daily = bins(d.research.return_distribution), mean = n(d.mod("stats").mean_daily), sd = n(d.mod("stats").std_daily);
+  const normal = mean != null && sd ? daily.map((b) => normalCdf((b.upper - mean) / sd) - normalCdf((b.lower - mean) / sd)) : undefined;
   const verdict = rejects == null ? "" : rejects === 0 ? "Không phép kiểm tra nào bác bỏ phân phối chuẩn" : `${rejects}/3 phép kiểm tra bác bỏ phân phối chuẩn`;
   return {
     id,
@@ -81,7 +84,7 @@ function distribution(d: Data): Draft {
     blocks: [
       what(about),
       ...text(verdict ? `${verdict}. Mô phỏng rủi ro lấy mẫu từ lịch sử nên không phụ thuộc giả định này.` : ""),
-      ...(daily.length > 1 ? [{ kind: "chart", title: "Phân bố lợi suất ngày (% số phiên)", chart: histogram(daily, "Phân bố lợi suất ngày") } as Block] : []),
+      ...(daily.length > 1 ? [{ kind: "chart", title: "Phân bố lợi suất ngày (% số phiên)", chart: histogram(daily, "Phân bố lợi suất ngày", undefined, normal), legend: normal && [{ c: "negative", text: "Phiên giảm" }, { c: "primary", text: "Phiên tăng" }, { c: "accent", text: "Đường chuẩn cùng trung bình và độ lệch chuẩn" }] } as Block] : []),
       ...readings([
         { name: "Độ lệch", value: num(skew), reading: skew == null ? "" : skew < -0.3 ? "Phiên giảm sâu nổi bật hơn phiên tăng mạnh" : skew > 0.3 ? "Phiên tăng mạnh nổi bật hơn phiên giảm sâu" : "Hai chiều tăng và giảm khá cân đối" },
         { name: "Độ nhọn vượt chuẩn", value: num(kurt), reading: kurt == null ? "" : kurt > 1 ? "Phiên biến động cực mạnh xảy ra nhiều hơn phân phối chuẩn" : "Đuôi phân phối gần với phân phối chuẩn" },
@@ -126,7 +129,7 @@ function arima(d: Data, sessions: number | null): Draft {
               legend: [{ c: "primary", text: "Trong vùng nhiễu" }, ...(beyond.length ? [{ c: "accent" as const, text: "Vượt vùng nhiễu" }] : []), ...(band == null ? [] : [{ c: "muted" as const, text: `Đường đứt: ±${num(band)}` }])],
             }]
           : [],
-        path.length > 1 ? [{ kind: "chart", title: "Lợi suất cộng dồn theo ARIMA", chart: pathLine(path, "Dự báo ARIMA", 2) }] : [],
+        path.length > 1 && m.sigma == null ? [{ kind: "chart", title: "Lợi suất cộng dồn theo ARIMA", chart: pathLine(path, "Dự báo ARIMA", 2) }] : [],
       ),
       ...readings([
         order != null && { name: "Bậc (p, d, q)", value: `(${order})`, reading: "Cấu hình có AIC thấp nhất trong các cấu hình đã thử" },
@@ -173,7 +176,7 @@ function garch(d: Data): Draft {
         { name: "Alpha (α)", value: num(m.alpha, 3), reading: "Mức phản ứng với cú sốc của phiên vừa qua" },
         { name: "Beta (β)", value: num(m.beta, 3), reading: "Phần biến động cũ còn giữ lại" },
         { name: "Độ dai dẳng (α + β)", value: num(pers), reading: pers == null ? "" : `${pers >= 0.9 ? "Cú sốc biến động tắt chậm" : "Cú sốc biến động tắt khá nhanh"}${isNum(m.half_life) ? `, giảm một nửa sau khoảng ${num(m.half_life, 1)} phiên` : ""}` },
-        { name: "Omega (ω)", value: num(m.omega, 6), reading: "Phương sai nền của mô hình" },
+        { name: "Omega (ω)", value: num(m.omega, 6), reading: "Phần phương sai cố định cộng vào mỗi phiên" },
         { name: "Log-likelihood", value: num(m.log_likelihood, 1), reading: "Độ khớp của mô hình, chỉ so được trong cùng dữ liệu" },
         { name: "Biến động 10/60 phiên", value: ratio == null ? DASH : `${num(ratio)} lần`, reading: "Trên 1 là gần đây dao động mạnh hơn nền" },
       ]),
@@ -240,8 +243,8 @@ function technical(d: Data): Draft {
         { name: "R² đường xu hướng", value: num(trend.r_squared), reading: "Phần biến động 20 phiên mà đường xu hướng giải thích được, từ 0 đến 1" },
         { name: "Độ dốc quy năm", value: slope == null ? DASH : `${slope > 0 ? "+" : ""}${num(slope, 1)}%`, tone: plus(slope), reading: "Tốc độ của đường xu hướng 20 phiên nếu kéo dài một năm, không phải dự báo" },
         { name: "Dòng tiền CMF 20", value: num(cmf), tone: cmf != null && Math.abs(cmf) >= 0.05 ? plus(cmf) : undefined, reading: cmf == null ? "" : Math.abs(cmf) < 0.05 ? "Mua và bán gần cân bằng" : cmf > 0 ? "Khối lượng tập trung ở phiên đóng cửa gần mức cao" : "Khối lượng tập trung ở phiên đóng cửa gần mức thấp" },
-        isNum(sr.support) && { name: "Hỗ trợ gần nhất", value: vnd(sr.support), reading: capitalize(`${gap(sr.support)}${isNum(sr.support_levels) ? `${num(sr.support_levels, 0)} đáy` : "đáy gần nhất"} dưới giá trong 120 phiên`) },
-        isNum(sr.resistance) && { name: "Kháng cự gần nhất", value: vnd(sr.resistance), reading: capitalize(`${gap(sr.resistance)}${isNum(sr.resistance_levels) ? `${num(sr.resistance_levels, 0)} đỉnh` : "đỉnh gần nhất"} trên giá trong 120 phiên`) },
+        isNum(sr.support) && { name: "Hỗ trợ gần nhất", value: vnd(sr.support), reading: capitalize(`${gap(sr.support)}đáy gần nhất dưới giá trong 120 phiên`) },
+        isNum(sr.resistance) && { name: "Kháng cự gần nhất", value: vnd(sr.resistance), reading: capitalize(`${gap(sr.resistance)}đỉnh gần nhất trên giá trong 120 phiên`) },
       ]),
     ],
   };
@@ -253,7 +256,8 @@ function directionalAlpha(d: Data): Draft {
   const score = n(mom.score), h = n(hurst.hurst), z = n(mr.z_vs_ma20_atr), beta = n(alpha.beta), rs10 = n(alpha.rs_10d), rs20 = n(alpha.rs_20d), jensen = n(alpha.jensen_alpha_daily);
   if (score == null && h == null && z == null && rs20 == null) return absent(d, id, title, about, "momentum_alpha", "hurst", "mean_reversion", "alpha");
   const versus = (v: number | null) => (v == null ? "" : v > 0 ? "Cổ phiếu tăng nhiều hơn hoặc giảm ít hơn chỉ số" : v < 0 ? "Cổ phiếu tăng ít hơn hoặc giảm nhiều hơn chỉ số" : "Ngang với chỉ số");
-  const active = isNum(mr.direction) && mr.direction !== 0;
+  // The engine decides which models vote; module 09 lists the same voters.
+  const votes = rows(d.agreement.voters).some((v) => v.model === "conditional_mean_reversion" && v.available !== false && (n(v.weight) ?? 0) > 0);
   return {
     id,
     title,
@@ -266,7 +270,7 @@ function directionalAlpha(d: Data): Draft {
       ...readings([
         { name: "Động lượng", value: num(score), tone: plus(score), reading: `Thang −1 đến +1, đã chia cho biến động${isNum(mom.proj_pct_10) ? `; dự phóng 10 phiên ${signedPct(mom.proj_pct_10)}` : ""}` },
         { name: "Chỉ số Hurst", value: num(h), reading: "Trên mẫu ngắn thường vượt 0,5 cả khi giá đi ngẫu nhiên; không dùng để kết luận xu hướng" },
-        { name: "Khoảng cách tới MA20", value: z == null ? DASH : `${num(z)} ATR`, reading: z == null ? "" : `${Math.abs(z) > 1.5 ? "Giá đã lệch xa trung bình 20 phiên" : "Giá còn gần trung bình 20 phiên"}; mô hình hồi quy ${active ? `đang kích hoạt, dự phóng ${signedPct(mr.proj_pct_10)}` : "chưa kích hoạt"}` },
+        { name: "Khoảng cách tới MA20", value: z == null ? DASH : `${num(z)} ATR`, reading: z == null ? "" : `${Math.abs(z) > 1.5 ? "Giá đã lệch xa trung bình 20 phiên" : "Giá còn gần trung bình 20 phiên"}; mô hình hồi quy ${votes ? `có tham gia dự báo chung, dự phóng ${signedPct(mr.proj_pct_10)}` : "không tham gia dự báo chung"}` },
         { name: "Chênh lệch VN-Index 10 phiên", value: signedPct(rs10), tone: plus(rs10), reading: versus(rs10) },
         { name: "Chênh lệch VN-Index 20 phiên", value: signedPct(rs20), tone: plus(rs20), reading: versus(rs20) },
         { name: "Beta", value: num(beta), reading: beta == null ? "" : Math.abs(beta) < 0.2 ? "Hầu như không đi theo VN-Index" : `VN-Index đổi 1% thì cổ phiếu đổi khoảng ${num(Math.abs(beta))}% ${beta > 0 ? "cùng" : "ngược"} chiều` },
@@ -422,7 +426,6 @@ function costs(d: Data): Draft {
       ...readings([
         { name: "Dự báo trước phí", value: signedPct(gross, 2), tone: plus(gross), reading: `Dự báo ${d.horizon} phiên của các mô hình có hướng` },
         { name: "Dự báo sau phí", value: signedPct(net, 2), tone: plus(net), reading: net == null ? "" : net > 0 ? "Còn dương sau phí, chưa bảo đảm có lãi" : "Không còn dương sau phí" },
-        { name: "Mức sau phí tối thiểu", value: signedPct(c.min_net_forecast, 2), reading: "Mốc tham chiếu của mô hình cho dự báo sau phí" },
       ]),
     ],
   };
@@ -584,7 +587,7 @@ function decision(d: Data, change: Block[]): Draft {
       what(about),
       {
         kind: "text",
-        text: `${parts.length} nhân tố cộng lại được ${num(raw, 1)} điểm. Nhân với hệ số thị trường ${num(multiplier)} cho điểm cuối ${num(d.score, 1)}. ${best ? `Điểm mạnh nhất là ${lower(best)}, đạt ${num(best.got, 1)} trên ${num(best.weight * 100, 0)} điểm. ` : ""}Phần điểm chưa đạt nhiều nhất nằm ở ${list(lost.map(lower))}.`,
+        text: `${parts.length} nhân tố cộng lại được ${num(raw)} điểm. Nhân với hệ số thị trường ${num(multiplier)}${REGIMES[s(d.index.regime)] ? "" : " (thiếu VN-Index nên hệ số tạm lấy mức này)"} cho điểm cuối ${num(d.score, 1)}, làm tròn xuống. ${best ? `Điểm mạnh nhất là ${lower(best)}, đạt ${num(best.got, 1)} trên ${num(best.weight * 100, 0)} điểm. ` : ""}Phần điểm chưa đạt nhiều nhất nằm ở ${list(lost.map(lower))}.`,
       },
       ...change,
       {
@@ -602,9 +605,9 @@ function decision(d: Data, change: Block[]): Draft {
           { label: "Trọng số", align: "right", width: 10 },
           { label: "Đóng góp", align: "right", width: 11 },
         ],
-        rows: parts.map((x) => [x.label, x.known ? x.measures : `${x.measures}. Thiếu dữ liệu, mô hình tạm tính 50`, num(x.value, 0), pct(x.weight, 0), cell(num(x.got, 1))]),
+        rows: parts.map((x) => [x.label, x.known ? x.measures : `${x.measures}. Thiếu dữ liệu, mô hình tạm tính ${num(x.value, 0)}`, num(x.value, 0), pct(x.weight, 0), cell(num(x.got, 1))]),
       },
-      { kind: "note", text: `Điểm mô tả trạng thái hiện tại theo thang tuyệt đối, không phải xác suất tăng giá.${guessed.length ? ` ${guessed.length} nhân tố thiếu dữ liệu được tạm tính ở mức 50.` : ""}` },
+      { kind: "note", text: `Điểm mô tả trạng thái hiện tại theo thang tuyệt đối, không phải xác suất tăng giá.${guessed.length ? ` ${guessed.length} nhân tố thiếu dữ liệu được mô hình tạm tính, không phải kết quả đo.` : ""}` },
     ],
   };
 }
@@ -637,9 +640,10 @@ function commentary(d: Data, view: Reading): Draft {
 }
 
 export function buildModules(d: Data, sessions: number | null, end: unknown, view: Reading, change: Block[]): Module[] {
+  const factors = scoringFactors(d);
   const drafts = [
     statistics(d), distribution(d), arima(d, sessions), garch(d), hmm(d), technical(d), directionalAlpha(d), context(d),
     agreement(d), monteCarlo(d), costs(d), tradePlan(d), liquidity(d), dataQuality(d, sessions, end), decision(d, change), commentary(d, view),
   ];
-  return drafts.map((draft, i) => ({ ...draft, no: String(i + 1).padStart(2, "0") }));
+  return drafts.map((draft, i) => ({ ...draft, blocks: draft.result === ABSENT ? draft.blocks : [...draft.blocks, ...insight(draft.id, d, factors)], no: String(i + 1).padStart(2, "0") }));
 }
