@@ -1,5 +1,8 @@
-from conftest import make_bars
+import pytest
+
+from app import market
 from app.market import MarketDataError
+from conftest import make_bars
 
 
 def test_market_requires_auth(make_client):
@@ -69,3 +72,66 @@ def test_market_candles_limit_and_errors(make_client):
         "/api/v1/market/candles?symbol=FPT", headers=failing["headers"]
     )
     assert response.status_code == 502
+
+
+class _Provider:
+    """vnstock stand-in: `answers` maps a symbol to bars or to the exception to raise."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.calls: list[str] = []
+        self.sources = self
+
+    def use(self, name):
+        return None
+
+    def Market(self):
+        return self
+
+    def equity(self, symbol):
+        self.calls.append(symbol)
+        self.symbol = symbol
+        return self
+
+    index = equity
+
+    def ohlcv(self, **kwargs):
+        answer = self.answers[self.symbol]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class _HttpError(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.status_code = status
+
+
+def _use_provider(monkeypatch, answers):
+    provider = _Provider(answers)
+    monkeypatch.setattr(market, "_import_vnstock", lambda: provider)
+    monkeypatch.setattr(market, "_normalize_rows", lambda rows: rows)
+    monkeypatch.setattr(market.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(market, "_limiter", market._RateLimiter(0))
+    return provider
+
+
+@pytest.mark.parametrize("error", [_HttpError(400), _HttpError(404), RuntimeError("Invalid symbol XYZ")])
+def test_a_rejected_symbol_does_not_pause_other_readers(monkeypatch, error):
+    provider = _use_provider(monkeypatch, {"XYZ": error, "FPT": make_bars(5)})
+    with pytest.raises(MarketDataError) as caught:
+        market.fetch_bars("XYZ")
+    assert caught.value.code == "NO_DATA"
+    assert provider.calls == ["XYZ"]  # no retry
+    assert market._limiter._next_allowed <= market.time.monotonic()
+    assert len(market.fetch_bars("FPT")) == 5
+
+
+@pytest.mark.parametrize("error,seconds", [(_HttpError(500), 60), (_HttpError(401), 60), (RuntimeError("auth failed"), 300)])
+def test_a_provider_failure_still_cools_down(monkeypatch, error, seconds):
+    _use_provider(monkeypatch, {"FPT": error})
+    with pytest.raises(MarketDataError) as caught:
+        market.fetch_bars("FPT")
+    assert caught.value.code in ("PROVIDER_ERROR", "VNSTOCK_AUTH_FAILED")
+    assert market._limiter._next_allowed - market.time.monotonic() > seconds - 5
