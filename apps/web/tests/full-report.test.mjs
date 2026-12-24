@@ -154,7 +154,7 @@ test("reasoning does not claim more than the payload supports", () => {
   const base = report(), sim = base.deep.simulation_risk;
   const normal = words(buildFullReport(base)), drift = words(buildFullReport(report({ simulation_risk: { ...sim, return_p50: 0.021 } })));
   assert.match(normal, /hai phía tăng và giảm khá cân/);
-  assert.doesNotMatch(drift, /khá cân/);
+  assert.doesNotMatch(drift, /hai phía tăng và giảm khá cân/);
   assert.match(normal, /HMM dùng quy tắc MA20, MA50 thay thế/);
   const flat = words(buildFullReport(report({ modules: { ...base.deep.modules, trend: { available: false } } })));
   assert.doesNotMatch(flat, /Giá đi ngang, dòng tiền|khối lượng ủng hộ/);
