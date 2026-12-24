@@ -15,7 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ inputs.ref || github.sha }}
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,17 +45,10 @@ jobs:
         run: |
           TS=$(date +%Y%m%d-%H%M%S)
           echo "DEPLOY_TS=$TS" >> "$GITHUB_ENV"
-          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
-            set -e
-            mkdir -p /opt/quantik-super/backups/$TS
-            cd /opt/quantik-super
-            tar --exclude=infra/.env --exclude=infra/secrets --exclude=backups --exclude=.git -czf backups/$TS/source.tgz . || true
-            for db in identity screening analysis; do
-              docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env exec -T \${db}-db pg_dump -U postgres \$db > backups/$TS/\$db.sql || echo \"backup skipped for \$db\"
-            done
-          "
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "bash -s -- $TS" < infra/backup-databases.sh
 
       - name: Sync source to VPS
+        id: sync
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -97,7 +96,8 @@ jobs:
           curl -fsS https://quantik.io.vn/api/identity/api/v1/plans >/dev/null && echo "plans OK"
 
       - name: Rollback on failure
-        if: failure()
+        # Nothing changed on the VPS unless the sync step ran.
+        if: failure() && steps.sync.outcome != 'skipped'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}

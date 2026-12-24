@@ -6,16 +6,25 @@
 - Repo clone tại `/opt/quantik-super`, file `infra/.env` và thư mục `infra/secrets/` đặt trên VPS, không commit vào git.
 - TLS kết thúc tại nginx trên host VPS: cài `infra/host-nginx-quantik.conf` thành `/etc/nginx/sites-available/quantik` (symlink vào `sites-enabled`), chứng chỉ certbot tại `/etc/letsencrypt/live/quantik.io.vn/`, gia hạn bằng `certbot renew` (webroot `/var/www/html`). Gateway container chỉ bind `127.0.0.1:8080` và nhận traffic từ nginx host.
 
-## Deploy
+## Deploy tự động
 
-Chạy từ máy người vận hành:
+Push vào `develop` chạy `.github/workflows/deploy.yml`:
+1. Chạy toàn bộ CI. CI đỏ thì không deploy.
+2. `infra/backup-databases.sh` chạy trên VPS: nén mã nguồn, chờ phiên quét đang chạy kết thúc (tối đa 30 phút), dump 3 database và kiểm tra bản dump đầy đủ. Lỗi ở bất kỳ bước nào thì dừng, VPS giữ nguyên bản đang chạy.
+3. Đồng bộ mã, build, chờ `/health/ready`, kiểm tra trang công khai. Lỗi sau khi đã đồng bộ thì khôi phục mã nguồn trước đó.
+
+Bản sao lưu nằm trên cùng VPS nên không bảo vệ được khi mất máy.
+
+## Deploy bằng tay
+
+Chạy từ máy người vận hành khi GitHub Actions không dùng được. Đường này không chờ CI:
 
 ```
-DEPLOY_KEY=<đường dẫn khoá SSH> infra/deploy.sh --dry-run main   # xem trước các lệnh
-DEPLOY_KEY=<đường dẫn khoá SSH> infra/deploy.sh main             # deploy thật
+DEPLOY_KEY=<đường dẫn khoá SSH> infra/deploy.sh --dry-run develop   # xem trước các lệnh
+DEPLOY_KEY=<đường dẫn khoá SSH> infra/deploy.sh develop             # deploy thật
 ```
 
-Script thực hiện: tạo thư mục backup theo thời gian, ghi ref hiện tại, dump 3 database (identity, screening, analysis) bằng `pg_dump`, checkout ref yêu cầu, build và khởi động stack production (`infra/docker-compose.yml` + `infra/docker-compose.prod.yml`), restart gateway, chờ `/health/ready` của 3 service qua gateway.
+Script thực hiện: tạo thư mục backup theo thời gian, ghi ref hiện tại, sao lưu bằng `infra/backup-databases.sh`, checkout ref yêu cầu, build và khởi động stack production (`infra/docker-compose.yml` + `infra/docker-compose.prod.yml`), restart gateway, chờ `/health/ready` của 3 service qua gateway.
 
 ## Kiểm chứng sau deploy
 
