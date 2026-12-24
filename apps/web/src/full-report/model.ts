@@ -1,7 +1,9 @@
 import { CRITERIA } from "@/app/screener/evidence";
 import type { AnalysisReport } from "@/lib/api";
 import { DICTIONARY } from "@/lib/dictionary";
-import { autocorrelation, cone, drawdownArea, factorBars, histogram, pctBars, priceLadder, regimeStrip, scoreScale, type Bin, type ConeRow, type Level } from "./charts";
+import { NOT_PROVEN, floorScore } from "@/design-quant/lib/quant-first-screen";
+import { widenedCone } from "@/design-quant/lib/widened-cone";
+import { autocorrelation, cone, drawdownArea, factorBars, histogram, pctBars, priceLadder, regimeStrip, scoreScale, type Bin, type Level } from "./charts";
 import { DASH, capitalize, dateTime, day, isNum, num, pct, signedPct, vnd, vndShort } from "./format";
 import type { Block, Cell, FullReport, Section, Tone } from "./types";
 
@@ -18,13 +20,13 @@ const n = (v: unknown): number | null => (isNum(v) ? v : null);
 const s = (v: unknown): string => (typeof v === "string" ? v : "");
 
 const VALIDATED_POLICY = "absolute-deep-2";
-/** Average simulated chance of losing more than 3% across the validation sample. */
+/** Average simulated share of paths falling more than 3% across the validation sample. */
 const TYPICAL_LOSS_PROB = 0.33;
 
 const ACTIONS: Record<string, { text: string; tone: Tone }> = {
   BUY_NOW: { text: "Tín hiệu tích cực", tone: "positive" },
   WATCH: { text: "Theo dõi", tone: "neutral" },
-  AVOID: { text: "Rủi ro cao", tone: "negative" },
+  AVOID: { text: "Điểm thấp", tone: "negative" },
 };
 
 const RANKS: Record<string, { text: string; tone: Tone }> = {
@@ -117,7 +119,7 @@ const COMPONENT_REASONS: Record<string, string> = {
 };
 
 const FACTORS: Record<string, { label: string; measures: string }> = {
-  lock_safety: { label: "Rủi ro giảm giá", measures: "Khả năng lỗ quá 3% sau 10 phiên; thấp thì điểm cao" },
+  lock_safety: { label: "Rủi ro giảm giá", measures: "Tỷ lệ kịch bản giảm hơn 3% sau 10 phiên; thấp thì điểm cao" },
   trend_quality: { label: "Chất lượng xu hướng", measures: "Độ thẳng và độ dốc của giá 20 phiên" },
   liquidity: { label: "Thanh khoản", measures: "Giá trị giao dịch bình quân 20 phiên" },
   forecast_ret: { label: "Dự báo lợi suất", measures: "Dự báo 10 phiên trước phí" },
@@ -180,7 +182,7 @@ function read(report: AnalysisReport) {
     sim: sim.available === false ? {} : sim,
     horizon: n(sim.horizon_sessions) ?? 10,
     final,
-    score: n(final.score),
+    score: isNum(final.score) ? floorScore(final.score) : null,
     rank: RANKS[s(final.rank)],
     action: ACTIONS[s(obj(deep.action).action)],
     reasonCodes: Array.isArray(obj(deep.action).reason_codes) ? (obj(deep.action).reason_codes as unknown[]).map(String) : [],
@@ -197,29 +199,6 @@ type Data = ReturnType<typeof read>;
 
 const reasonText = (code: string): string | null =>
   REASONS[code] ?? (code.startsWith("PLAN_") ? (PLAN_REASONS[code.slice(5)] ? "kế hoạch giao dịch chưa hợp lệ" : null) : null);
-
-/**
- * The published 90% band is already widened by `band_scale`; the per-session cone is not.
- * Widening the cone with the same factor and formula keeps the chart and the band equal (ADR 0028).
- */
-function widenedCone(d: Data): ConeRow[] {
-  const k = n(d.sim.band_scale) ?? 1;
-  const out = rows(d.research.cone).flatMap((r): ConeRow[] => {
-    const v = [r.session, r.p05, r.p25, r.p50, r.p75, r.p95];
-    if (!v.every(isNum)) return [];
-    const [session, p05, p25, p50, p75, p95] = v as number[];
-    const mid = (Math.log1p(p05) + Math.log1p(p95)) / 2;
-    const wide = (x: number) => Math.expm1(mid + k * (Math.log1p(x) - mid));
-    return [{ session, p05: wide(p05), p25: wide(p25), p50, p75: wide(p75), p95: wide(p95) }];
-  });
-  const last = out[out.length - 1];
-  if (last && isNum(d.sim.return_p05) && isNum(d.sim.return_p95) && last.session === d.horizon) {
-    last.p05 = d.sim.return_p05;
-    last.p95 = d.sim.return_p95;
-    if (isNum(d.sim.return_p50)) last.p50 = d.sim.return_p50;
-  }
-  return out;
-}
 
 const bins = (v: unknown): Bin[] =>
   rows(v).flatMap((b) => (isNum(b.lower) && isNum(b.upper) && isNum(b.probability) ? [{ lower: b.lower, upper: b.upper, probability: b.probability }] : []));
@@ -245,7 +224,7 @@ function summary(d: Data): Section {
   if (loss != null) {
     const gap = Math.round(loss * 100) - TYPICAL_LOSS_PROB * 100;
     const mean = d.validated ? `, ${gap < 0 ? "thấp hơn" : gap > 0 ? "cao hơn" : "bằng"} mức bình quân ${pct(TYPICAL_LOSS_PROB, 0)} của mẫu kiểm định` : "";
-    add(true, `Mô phỏng cho ${pct(loss, 0)} khả năng lỗ quá 3% sau ${d.horizon} phiên${mean}.`, d.validated && gap < 0 ? good : bad);
+    add(true, `${pct(loss)} kịch bản mô phỏng có giá giảm hơn 3% sau ${d.horizon} phiên${mean}.`, d.validated && gap < 0 ? good : bad);
   }
   if (net != null) add(true, `Dự báo ${d.horizon} phiên sau phí là ${signedPct(net)}.`, net > 0 ? good : bad);
   if (cmf != null) add(Math.abs(cmf) >= 0.05, `Dòng tiền 20 phiên nghiêng về bên ${cmf > 0 ? "mua" : "bán"}, CMF ${num(cmf)}.`, cmf > 0 ? good : bad);
@@ -272,7 +251,7 @@ function summary(d: Data): Section {
   const reasons = d.reasonCodes.map(reasonText).filter((r): r is string => !!r);
   const band = isNum(d.sim.return_p05) && isNum(d.sim.return_p95);
   const lead = [
-    d.action ? `Mô hình xếp ${d.symbol} vào trạng thái “${d.action.text}”${reasons.length ? ` vì ${list([...new Set(reasons)])}` : ""}.` : "",
+    d.action ? `Mô hình xếp ${d.symbol} vào trạng thái “${d.action.text}”${reasons.length ? ` vì ${list([...new Set(reasons)])}` : ""}. ${NOT_PROVEN}` : "",
     band ? `Dải dự báo 90% cho ${d.horizon} phiên tới đi từ ${signedPct(d.sim.return_p05)} đến ${signedPct(d.sim.return_p95)}.` : "",
   ].filter(Boolean).join(" ");
   const top = (items: string[]) => items.slice(0, 6);
@@ -289,7 +268,7 @@ function summary(d: Data): Section {
           { label: "Trạng thái mô hình", value: d.action?.text ?? DASH, tone: d.action?.tone },
           { label: "Giá đóng cửa", value: d.close == null ? DASH : `${vnd(d.close)} đ`, note: `Phiên ${day(d.session)}` },
           { label: `Dải 90% sau ${d.horizon} phiên`, value: band ? `${signedPct(d.sim.return_p05)} / ${signedPct(d.sim.return_p95)}` : DASH, note: isNum(d.sim.return_p50) ? `Trung vị ${signedPct(d.sim.return_p50)}` : undefined },
-          { label: "Khả năng lỗ quá 3%", value: pct(loss, 0), note: `Sau ${d.horizon} phiên, theo mô phỏng` },
+          { label: "Kịch bản giảm hơn 3%", value: pct(loss), note: `Sau ${d.horizon} phiên, chưa tính phí` },
           { label: "Biến động năm", value: pct(garch.conditional_vol_annualized ?? stats.annualized_vol, 0), note: isNum(garch.conditional_vol_annualized) ? "Mức hiện tại theo GARCH" : "Tính trên cả cửa sổ" },
         ],
       },
@@ -450,7 +429,7 @@ function riskSection(d: Data): Section {
 }
 
 function forecastSection(d: Data): Section {
-  const path = widenedCone(d), last = path[path.length - 1];
+  const path = widenedCone(d.research.cone, d.sim), last = path[path.length - 1];
   const terminal = bins(d.research.terminal_distribution);
   const var95 = n(obj(d.research.risk_metrics).var_95);
   const scale = n(d.sim.band_scale);
@@ -552,14 +531,15 @@ function planSection(d: Data): Section {
   if (isNum(sr.support)) levels.push({ label: "Hỗ trợ", price: sr.support, role: "neutral" });
   if (isNum(sr.resistance)) levels.push({ label: "Kháng cự", price: sr.resistance, role: "neutral" });
   const account = n(p.account_size_vnd), risk = n(p.risk_vnd), value = n(p.position_value_vnd);
-  const kelly = n(p.kelly_fraction), waiting = d.action && d.action !== ACTIONS.BUY_NOW;
+  // Position size appears only once the model reaches its entry conditions.
+  const waiting = d.action !== ACTIONS.BUY_NOW;
   return {
     id: "plan",
     title: "Kế hoạch giao dịch",
     blocks: [
       {
         kind: "text",
-        text: `${waiting ? `Kế hoạch đạt điều kiện về quy mô và kỳ vọng sau phí, nhưng mô hình đang ở trạng thái “${d.action.text}”. Các mức dưới đây để tham khảo, chưa phải tín hiệu vào lệnh.` : "Kế hoạch đạt điều kiện về quy mô và kỳ vọng sau phí."} Giá vào là giá đóng cửa phiên ${day(d.session)}.`,
+        text: `${waiting ? `Kế hoạch giá đạt điều kiện trong mô phỏng, nhưng mô hình ${d.action ? `đang ở trạng thái “${d.action.text}”` : "chưa có kết luận"}. Các mức dưới đây để tham khảo, chưa phải tín hiệu vào lệnh, và báo cáo không nêu khối lượng.` : "Kế hoạch đạt điều kiện về quy mô và kỳ vọng sau phí."} Giá vào là giá đóng cửa phiên ${day(d.session)}.`,
       },
       ...(levels.length > 1
         ? [{ kind: "chart", title: "Các mức giá (đồng)", chart: priceLadder(levels), legend: [{ c: "negative", text: "Vùng lỗ" }, { c: "positive", text: "Vùng lãi" }, { c: "neutral", text: "Hỗ trợ, kháng cự" }] } as Block]
@@ -570,9 +550,8 @@ function planSection(d: Data): Section {
         { name: tp1 != null ? "Mục tiêu 2" : "Mục tiêu", value: vnd(tp2), tone: "positive", reading: `${signedPct(p.target_pct)} so với giá vào, bằng ${num(p.target_atr_multiple, 1)} lần ATR` },
         { name: "Lãi trên lỗ", value: `${num(p.reward_risk)} lần`, reading: "Khoảng cách tới mục tiêu xa nhất chia cho khoảng cách tới dừng lỗ, trước phí" },
         { name: "Kỳ vọng sau phí", value: `${num(p.expectancy_net_atr)} ATR`, tone: plus(n(p.expectancy_net_atr)), reading: isNum(p.expectancy_net_atr) && p.expectancy_net_atr < 0.1 ? "Lãi lỗ bình quân trong mô phỏng, chỉ cao hơn hoà vốn một chút" : "Lãi lỗ bình quân trong mô phỏng" },
-        { name: "Khối lượng", value: `${num(p.quantity_shares, 0)} cp`, reading: `${vndShort(value)} đồng${account && value != null ? `, bằng ${pct(value / account)} vốn tham chiếu ${vndShort(account)}` : ""}` },
-        { name: "Lỗ tối đa nếu dừng lỗ", value: `${vndShort(risk)}`, reading: `${account && risk != null ? `${pct(risk / account, 2)} vốn tham chiếu` : "Theo vốn tham chiếu"}, chưa tính phí và trượt giá` },
-        kelly != null && { name: "Tỷ lệ Kelly", value: pct(kelly, 0), reading: "Tính từ mô phỏng, đã chặn ở 25%; không phải tỷ trọng khuyến nghị" },
+        !waiting && { name: "Khối lượng", value: `${num(p.quantity_shares, 0)} cp`, reading: `${vndShort(value)} đồng${account && value != null ? `, bằng ${pct(value / account)} vốn tham chiếu ${vndShort(account)}` : ""}` },
+        !waiting && { name: "Lỗ ước tính nếu dừng lỗ", value: `${vndShort(risk)}`, reading: `${account && risk != null ? `${pct(risk / account, 2)} vốn tham chiếu` : "Theo vốn tham chiếu"}, chưa tính phí và trượt giá` },
       ]),
       { kind: "note", text: `Cổ phiếu về tài khoản sau T+2, nên lệnh dừng lỗ không thực hiện được trong ${num(p.min_hold_sessions, 0)} phiên đầu. Biên độ và bước giá tính theo quy tắc ${s(p.tick_assumption) || "HOSE"}.` },
       ...costs,
@@ -679,10 +658,10 @@ function methodSection(d: Data, report: AnalysisReport, sessions: number | null)
               kind: "table",
               columns: [{ label: "Phép đo", width: 45 }, { label: "Kết quả", align: "right", width: 12 }, { label: "Ý nghĩa", width: 43 }],
               rows: [
-                ["Rank IC giữa điểm và lợi suất 10 phiên sau", cell("0,047"), "Có liên hệ nhưng yếu (t = 3,0); giai đoạn 2023–2026 còn 0,029 (t = 1,8)"],
-                ["Dải 90% chứa kết quả thật", cell("92,6%"), "Độ rộng của dải khớp với thực tế"],
-                ["Lợi suất vượt của nhóm Tín hiệu tích cực", cell("+0,99%"), "So với bình quân các mã, 10 phiên, trước phí; từng giai đoạn chưa đủ ý nghĩa thống kê"],
-                ["Lợi suất vượt của nhóm Rủi ro cao", cell("−0,39%"), "Cùng cách đo như trên"],
+                ["Rank IC giữa điểm và lợi suất 10 phiên sau, 2023–2026", cell("0,029"), "Liên hệ yếu (t = 1,8); cả giai đoạn từ 2019 là 0,047 (t = 3,0)"],
+                ["Dải 90% chứa kết quả thật, 2023–2026", cell("94%"), "Dải hơi rộng so với thực tế. Cả giai đoạn từ 2019 là 92,6%, gồm cả những năm dùng để chỉnh dải"],
+                ["Nhóm Tín hiệu tích cực so với thị trường", cell("Chưa đủ"), "Chưa đủ bằng chứng nhóm này tốt hơn thị trường sau phí"],
+                ["Đoán chiều giá", cell("Không đạt"), "Xác suất tăng của mô phỏng không hơn mức nền"],
               ],
             } as Block,
           ]

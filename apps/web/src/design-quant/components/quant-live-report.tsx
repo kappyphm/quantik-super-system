@@ -9,7 +9,7 @@ import { QuantActionSummary } from "./quant-action-summary";
 import styles from "./quant-reader.styles";
 
 const card = "min-w-0 rounded border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6";
-export function LiveQuantReport({ report, compact = false, showAction = true }: { report: AnalysisReport; compact?: boolean; showAction?: boolean }) {
+export function LiveQuantReport({ report, compact = false }: { report: AnalysisReport; compact?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = root.current;
@@ -57,7 +57,7 @@ export function LiveQuantReport({ report, compact = false, showAction = true }: 
     });
   };
   return <div ref={root} className={`quant-report ${styles.report} grid min-w-0 gap-6 ${compact ? "is-compact" : ""}`}>
-    <QuantActionSummary report={report} compact={compact} showAction={showAction}/>
+    <QuantActionSummary report={report}/>
     <section id={sectionId("navigation")} aria-label="Phân tích từng module" className="grid min-w-0 gap-5">
       <div><p className={styles.eyebrow}>ĐỌC HIỂU KẾT QUẢ</p><h3 className="mt-2 text-2xl font-medium">Phân tích từng mô hình</h3><p className="mt-2 text-sm leading-7 text-[var(--muted)]">Chọn một module để xem biểu đồ, kết quả và ý nghĩa đối với {report.symbol}.</p></div>
       <QuantModuleNavigation sections={report.sections} selected={selectedModule} onSelect={selectModule}/>

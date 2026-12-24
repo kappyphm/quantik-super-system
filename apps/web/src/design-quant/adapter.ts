@@ -1,6 +1,7 @@
 import type { AnalysisReport as Ours, DeepReport } from "@/lib/api";
 import type { AnalysisReport as Design, QuantResearch, ReportSection } from "./lib/api/analysis";
 import { factorLabels } from "./lib/quant-factors";
+import { widenedCone } from "./lib/widened-cone";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
@@ -79,7 +80,6 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
   const drawdown = rows(rs.drawdown).flatMap((p) => (typeof p.date === "string" && num(p.value) != null ? [{ date: p.date, value: num(p.value) as number }] : []));
   const ddByDate = new Map(drawdown.map((p) => [p.date, p.value * 100]));
   const tp1 = valid ? num(plan.tp1) : null, tp2 = valid ? num(plan.tp2) : null;
-  const kellyFraction = valid ? num(plan.kelly_fraction) : null;
   const account = num(plan.account_size_vnd);
   const roundtrip = num(cost.roundtrip_bps);
   const stop = num(plan.stop_loss), target = tp2 ?? num(plan.take_profit);
@@ -193,7 +193,8 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
         net_ret_pct: pct(agr.net_forecast_ret),
         direction: dir(agr.direction),
         active_models: num(agr.active_models),
-        agreement_pct: pct(agr.agreement),
+        // One voter always agrees with itself, so its 100% says nothing.
+        agreement_pct: (num(agr.active_models) ?? 0) >= 2 ? pct(agr.agreement) : null,
         coverage_pct: pct(agr.coverage),
         support_pct: pct(agr.support),
         signal_strong: typeof agr.signal_strong === "boolean" ? agr.signal_strong : null,
@@ -265,7 +266,8 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
         cost: num(plan.cost_atr),
         expectancy_net: num(plan.expectancy_net_atr),
       },
-      pos: valid
+      // Position size is only meaningful once the model itself reaches its entry conditions.
+      pos: valid && executable
         ? {
             shares: num(plan.quantity_shares),
             value: vnd(plan.position_value_vnd),
@@ -274,14 +276,13 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
             pct_acct: account && num(plan.position_value_vnd) != null ? ((num(plan.position_value_vnd) as number) / account) * 100 : null,
           }
         : {},
-      kelly: kellyFraction == null ? { available: false } : { available: true, full_pct: kellyFraction * 100, half_pct: (kellyFraction * 100) / 2 },
       account: {
         size: vnd(plan.account_size_vnd),
         max_risk_pct: pct(plan.max_position_risk_pct),
         settlement: plan.settlement ?? null,
         min_hold: num(plan.min_hold_sessions),
       },
-      sizing_mode: valid ? "ATR · rủi ro cố định trên vốn tham chiếu" : null,
+      sizing_mode: valid && executable ? "ATR · rủi ro cố định trên vốn tham chiếu" : null,
     }),
     liquidity: section(Object.keys(liq).length > 0, {
       liquidity: { pass: liq.meets_min_adv20 ?? null, adv20_value_vnd: vnd(liq.adv20_vnd), tier: liq.tier ?? null },
@@ -306,11 +307,11 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
     end: typeof rs.end === "string" ? rs.end : report.last_session ?? null,
     horizon_sessions: num(rs.horizon_sessions) ?? horizon,
     simulation_count: num(rs.simulation_count) ?? num(sim.sims) ?? undefined,
-    cone: rows(rs.cone).flatMap((p) => {
+    cone: widenedCone(rs.cone, sim).flatMap((p) => {
       const q = [p.p05, p.p25, p.p50, p.p75, p.p95].map(toPrice);
-      return num(p.session) == null || q.some((x) => x == null)
+      return q.some((x) => x == null)
         ? []
-        : [{ session: num(p.session) as number, p05: q[0] as number, p25: q[1] as number, p50: q[2] as number, p75: q[3] as number, p95: q[4] as number }];
+        : [{ session: p.session, p05: q[0] as number, p25: q[1] as number, p50: q[2] as number, p75: q[3] as number, p95: q[4] as number }];
     }),
     distribution: bins(rs.terminal_distribution),
     return_distribution: bins(rs.return_distribution),
@@ -325,7 +326,7 @@ export function toDesignReport(report: Ours, meta: { reportId?: string | null; j
     risk_metrics: [
       ["var_95", "VaR 95% cuối kỳ", obj(rs.risk_metrics).var_95],
       ["cvar_95", "CVaR 95% cuối kỳ", obj(rs.risk_metrics).cvar_95],
-      ["lock_risk", "Lỗ trên 3% cuối kỳ", sim.lock_risk_prob_loss_gt_3pct],
+      ["lock_risk", "Giá giảm hơn 3% cuối kỳ", sim.lock_risk_prob_loss_gt_3pct],
     ].flatMap(([id, label, v]) => (num(v) == null ? [] : [{ id: id as string, label: label as string, value: pct(v) as number, unit: "%" }])),
   };
 

@@ -22,3 +22,8 @@ Báo cáo này dựng từ lần phân tích của người dùng. Báo cáo tu�
 
 ## Lý do
 Lệnh in của trình duyệt không cho tải một chạm và khó dùng trên điện thoại. Tạo PDF ở máy chủ cần thêm trình duyệt không giao diện trong image và nơi giữ file. Dựng trong trình duyệt tránh cả hai và không đổi service nào.
+
+## Mức bằng chứng
+- Báo cáo không in tỷ lệ Kelly. Khối lượng, giá trị vị thế và mức lỗ chỉ in khi kết luận là Tín hiệu tích cực, kèm vốn tham chiếu.
+- Báo cáo không nêu lợi suất của các nhóm khuyến nghị. Phần kiểm định dùng số ngoài mẫu 2023–2026 và ghi rõ điều chưa chứng minh được.
+- Điểm làm tròn xuống một chữ số thập phân ở mọi nơi, để điểm sát mốc không hiện như đã đạt mốc.

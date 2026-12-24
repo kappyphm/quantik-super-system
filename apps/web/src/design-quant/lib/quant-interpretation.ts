@@ -83,15 +83,15 @@ export function moduleAnalysis(name: string, input: unknown, report: AnalysisRep
     case 'agreement': {
       if (!exists('fcast.ensemble_ret_pct','fcast.agreement_pct','fcast.coverage_pct')) return unavailable();
       const coverage=n('fcast.coverage_pct');
-      return build(`Dự báo tổng hợp ${v('fcast.ensemble_ret_pct','%')} trong ${v('fcast.horizon',' phiên')} đi cùng đồng thuận ${v('fcast.agreement_pct','%')}, tuy nhiên độ phủ ${v('fcast.coverage_pct','%')} ${coverage==null ? 'chưa cho biết có bao nhiêu bằng chứng khả dụng' : coverage<limits.agreement.fullCoveragePct ? 'cho thấy vẫn có thành phần dự báo chưa tham gia' : 'đã đạt mức đầy đủ theo cách tính của báo cáo'}. Đồng thuận đo sự nhất trí, không phải xác suất có lời. Cần kiểm tra các nguồn đang tham gia và dự báo sau chi phí trước khi dùng kết quả này.`,
+      return build(`Dự báo tổng hợp ${v('fcast.ensemble_ret_pct','%')} trong ${v('fcast.horizon',' phiên')} ${n('fcast.agreement_pct')==null ? 'chỉ đến từ một mô hình, nên không đo được mức đồng thuận' : `đi cùng đồng thuận ${v('fcast.agreement_pct','%')}`}; độ phủ ${v('fcast.coverage_pct','%')} ${coverage==null ? 'chưa cho biết có bao nhiêu bằng chứng khả dụng' : coverage<limits.agreement.fullCoveragePct ? 'cho thấy vẫn có thành phần dự báo chưa tham gia' : 'đã đạt mức đầy đủ theo cách tính của báo cáo'}. Đồng thuận đo sự nhất trí, không phải xác suất có lời. Cần kiểm tra các nguồn đang tham gia và dự báo sau chi phí trước khi dùng kết quả này.`,
         `Mức ủng hộ ${v('fcast.support_pct','%')} là chỉ tiêu riêng của pipeline, không tự đồng nhất với đồng thuận hay độ phủ. Không có một ngưỡng đồng thuận chung nào ở giao diện thay thế quyết định do hệ thống trả về.`,
         'Khi các nguồn cùng dùng dữ liệu tương tự, việc cùng chiều không đồng nghĩa có nhiều bằng chứng độc lập. Nguồn thiếu hoặc không đủ điều kiện không được tính như một phiếu xác nhận; Monte Carlo mô tả rủi ro, không phải một phiếu có hướng.');
     }
     case 'simulation_risk': {
-      if (!exists('simulation_risk.mc.prob_up','simulation_risk.horizon','simulation_risk.lock_risk.max_dd_lock_pct','simulation_risk.lock_risk.prob_loss_gt_3pct')) return unavailable();
-      const prob=n('simulation_risk.mc.prob_up');
-      return build(`Xác suất giá tăng cuối kỳ là ${v('simulation_risk.mc.prob_up','%')} trong ${v('simulation_risk.horizon',' phiên')}${prob==null ? '' : prob>limits.simulation_risk.balancedUpPct ? ', cao hơn mốc cân bằng 50% trong mô phỏng' : prob<50 ? ', thấp hơn mốc cân bằng 50% trong mô phỏng' : ', đúng mốc cân bằng 50% trong mô phỏng'}; khả năng lỗ trên 3% cuối kỳ là ${v('simulation_risk.lock_risk.prob_loss_gt_3pct','%')}. Cả hai đo tại phiên cuối kỳ. Sụt giảm trong thời gian chờ cổ phiếu về là phép đo khác: ${v('simulation_risk.lock_risk.max_dd_lock_pct','%')}. Cần đánh giá cả rủi ro trong thời gian khóa thanh toán, không chỉ kết quả cuối kỳ.`,
-        prob!=null&&prob>=0&&prob<=100 ? `Tỷ lệ ${number(prob,'%')} tương ứng khoảng ${number(prob)} trên 100 kết quả mô phỏng có giá cuối kỳ cao hơn ban đầu theo giả định mô hình, không phải 100 giao dịch thật. Nguồn biến động là ${v('simulation_risk.mc.vol_source')}.` : 'Chưa có tỷ lệ tăng cuối kỳ hợp lệ trong miền 0–100% để minh họa.',
+      const low=n('simulation_risk.mc.p05_pct'), high=n('simulation_risk.mc.p95_pct'), loss=n('simulation_risk.lock_risk.prob_loss_gt_3pct');
+      if (low==null && loss==null) return unavailable();
+      return build(`Dải dự báo 90% sau ${v('simulation_risk.horizon',' phiên')} đi từ ${v('simulation_risk.mc.p05_pct','%')} đến ${v('simulation_risk.mc.p95_pct','%')}. ${loss==null ? '' : `${number(loss,'%')} kịch bản có giá giảm hơn 3% ở phiên cuối kỳ, chưa tính phí. `}Con số này đo ở cuối kỳ, không phải rủi ro trong thời gian chờ cổ phiếu về.`,
+        `Nguồn biến động là ${v('simulation_risk.mc.vol_source')}.${low==null||high==null ? '' : ` Với khoản cổ phiếu 100 triệu đồng, dải này tương ứng khoảng ${number(100+low)} đến ${number(100+high)} triệu đồng.`} Kiểm định lịch sử chưa cho thấy mô phỏng đoán được chiều giá, nên báo cáo không nêu xác suất tăng.`,
         'Dải P05–P95 thể hiện các phân vị đã công bố, không phải mức sàn/trần chắc chắn của giá tương lai. Animation chỉ phát lại các điểm của báo cáo; không chạy lại mô hình hoặc tạo thêm đường dự báo.');
     }
     case 'costs': {
@@ -102,11 +102,12 @@ export function moduleAnalysis(name: string, input: unknown, report: AnalysisRep
         'Chi phí khứ hồi là giả định cho cả mua và bán, có thể gồm phí, thuế và tác động giao dịch theo báo cáo. Giá khớp thực tế có thể khác; giao diện giữ nguyên ba giá trị nguồn và không tính lại dự báo ròng.');
     }
     case 'trade_plan': {
-      if (!exists('sl.entry','sl.sl_swing','sl.tp1','pos.shares')) return unavailable();
+      if (!exists('sl.entry','sl.sl_swing','sl.tp1')) return unavailable();
+      const sized=n('pos.shares')!=null;
       const entry=n('sl.entry'), sl=n('sl.sl_swing'), tp1=n('sl.tp1'),tp2=n('sl.tp2');
       const ordered=[entry,sl,tp1].every(x=>x!=null&&x>limits.trade_plan.minPrice)&&sl!<entry!&&entry!<tp1!&&(tp2==null||tp1!<=tp2);
-      return build(`Giá vào ${v('sl.entry',' VND')}, dừng lỗ ${v('sl.sl_swing',' VND')}, ${tp2==null ? `chốt lời ${v('sl.tp1',' VND')}` : `mục tiêu 1 ${v('sl.tp1',' VND')} và mục tiêu 2 ${v('sl.tp2',' VND')}`} ${ordered ? 'được sắp theo đúng thứ tự dừng lỗ < giá vào < chốt lời' : 'chưa tạo thành một kế hoạch mua có thứ tự dừng lỗ < giá vào < chốt lời hợp lệ'}. Lỗ tại SL công bố là ${v('pos.max_loss',' VND')}; đây là tổn thất ước tính, không phải mức lỗ được bảo đảm. Cần kiểm tra khả năng thực thi và rủi ro T+2 trước khi dùng kế hoạch.`,
-        `Số lượng ${v('pos.shares',' cổ phiếu')} tương ứng giá trị vị thế ${v('pos.value',' VND')}, theo ${v('sizing_mode').toLowerCase()}. Chưa có vốn cá nhân thì không nên coi quy mô tham chiếu là số lượng phù hợp cho tài khoản riêng.`,
+      return build(`Giá vào ${v('sl.entry',' VND')}, dừng lỗ ${v('sl.sl_swing',' VND')}, ${tp2==null ? `chốt lời ${v('sl.tp1',' VND')}` : `mục tiêu 1 ${v('sl.tp1',' VND')} và mục tiêu 2 ${v('sl.tp2',' VND')}`} ${ordered ? 'được sắp theo đúng thứ tự dừng lỗ < giá vào < chốt lời' : 'chưa tạo thành một kế hoạch mua có thứ tự dừng lỗ < giá vào < chốt lời hợp lệ'}. ${sized ? `Lỗ tại SL công bố là ${v('pos.max_loss',' VND')}; đây là tổn thất ước tính, không phải mức lỗ được bảo đảm. ` : ''}Cổ phiếu về sau T+2, nên có thể không bán được ở mức dừng lỗ trong 2 phiên đầu.`,
+        `${sized ? `Số lượng ${v('pos.shares',' cổ phiếu')} tương ứng giá trị vị thế ${v('pos.value',' VND')}, theo ${v('sizing_mode').toLowerCase()}. Đây là quy mô cho vốn tham chiếu ${v('account.size',' VND')}, không phải vốn của bạn.` : 'Mô hình chưa đủ điều kiện, nên báo cáo không nêu khối lượng.'}`,
         'Mục tiêu là mức giá của kế hoạch có điều kiện, không phải dự báo chắc chắn sẽ chạm. Gap giá, thanh khoản thấp hoặc thời gian chờ cổ phiếu về có thể khiến không bán được tại SL; giữ nguyên các mức do báo cáo công bố.');
     }
     case 'liquidity': {

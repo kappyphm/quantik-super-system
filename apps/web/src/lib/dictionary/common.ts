@@ -59,4 +59,9 @@ export const COMMON = {
   trang_sau: { vi: "Trang sau", en: "Next page" },
   trang_truoc: { vi: "Trang trước", en: "Previous page" },
   dashboard: { vi: "Dashboard", en: "Dashboard" },
+  khong_tim_thay_trang: { vi: "Không tìm thấy trang", en: "Page not found" },
+  khong_tim_thay_trang_mo_ta: { vi: "Đường dẫn sai hoặc trang đã chuyển.", en: "The address is wrong or the page has moved." },
+  mo_bang_dien: { vi: "Mở Bảng điện", en: "Open the price board" },
+  trang_gap_su_co: { vi: "Trang gặp sự cố", en: "This page ran into a problem" },
+  trang_gap_su_co_mo_ta: { vi: "Vui lòng tải lại. Nếu bạn vừa thanh toán, hãy xem Lịch sử đơn hàng trước khi thanh toán lần nữa.", en: "Please reload. If you have just paid, check your order history before paying again." },
 } as const;
